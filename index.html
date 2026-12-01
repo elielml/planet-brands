@@ -3067,23 +3067,51 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       if (!datalist) return;
 
       const filtrados = catalogoClientes.filter(c => c.ruta === ruta);
-      datalist.innerHTML = filtrados.map(c => `<option value="${c.nombre}">`).join('');
+      const nombresUnicos = [];
+      const vistos = new Set();
+
+      filtrados.forEach(c => {
+        const nombreLimpio = (c.nombre || '').trim();
+        const clave = nombreLimpio.toLowerCase();
+        if (nombreLimpio && !vistos.has(clave)) {
+          vistos.add(clave);
+          nombresUnicos.push(nombreLimpio);
+        }
+      });
+
+      nombresUnicos.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+      datalist.innerHTML = nombresUnicos.map(nombre => `<option value="${nombre.replace(/"/g, '&quot;')}">`).join('');
       document.getElementById('inputCliente').value = '';
       document.getElementById('cant25').value = '';
       document.getElementById('cant10').value = '';
       document.getElementById('cant5').value = '';
       document.getElementById('porcentajeComision').value = '25';
+      const badge = document.getElementById('badgeVariasMaquinas');
+      if (badge) badge.classList.add('hidden');
       calcularTodo();
     }
 
     function alCambiarCliente() {
       const ruta = document.getElementById('selectRutaForm').value;
       const nombre = document.getElementById('inputCliente').value.trim().toLowerCase();
-      const c = catalogoClientes.find(item => item.ruta === ruta && item.nombre.trim().toLowerCase() === nombre);
+      const coincidencias = catalogoClientes.filter(
+        item => item.ruta === ruta && (item.nombre || '').trim().toLowerCase() === nombre
+      );
 
-      if (c) {
-        document.getElementById('concepto').value = c.concepto;
-        document.getElementById('porcentajeComision').value = c.porcentaje;
+      const badge = document.getElementById('badgeVariasMaquinas');
+      if (badge) {
+        badge.classList.toggle('hidden', coincidencias.length <= 1);
+      }
+
+      if (coincidencias.length > 0) {
+        const conceptoActual = document.getElementById('concepto').value;
+        const matchConcepto = coincidencias.find(item => item.concepto === conceptoActual);
+        const elegido = matchConcepto || coincidencias[0];
+
+        if (!matchConcepto && elegido.concepto) {
+          document.getElementById('concepto').value = elegido.concepto;
+        }
+        document.getElementById('porcentajeComision').value = elegido.porcentaje;
       }
       calcularTodo();
     }
@@ -3093,7 +3121,9 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       const nombre = document.getElementById('inputCliente').value.trim().toLowerCase();
       const conceptoSel = document.getElementById('concepto').value;
 
-      const c = catalogoClientes.find(item => item.ruta === ruta && item.nombre.trim().toLowerCase() === nombre && item.concepto === conceptoSel);
+      const c = catalogoClientes.find(
+        item => item.ruta === ruta && (item.nombre || '').trim().toLowerCase() === nombre && item.concepto === conceptoSel
+      );
 
       if (c) {
         document.getElementById('porcentajeComision').value = c.porcentaje;
