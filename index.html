@@ -147,36 +147,38 @@
   <!-- MODAL DE CAPTURA MANUSCRITA (FIRMA PERSONAL O FIRMA DEL REPRESENTANTE DEL NEGOCIO) -->
   <div id="modalCapturaFirma" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-1.5 sm:p-3 backdrop-blur-sm">
     <div id="panelCapturaFirma" class="bg-white w-full max-w-none sm:max-w-5xl h-[96dvh] sm:h-[82vh] max-h-[96dvh] rounded-2xl shadow-2xl p-2.5 sm:p-4 border border-slate-200 flex flex-col justify-between gap-2">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
-        <div>
+      <div class="space-y-1.5 border-b border-slate-100 pb-2">
+        <div class="flex items-center justify-between gap-2">
           <h3 id="tituloModalCapturaFirma" class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
-            <span>✍️</span> Captura de Firma
+            <span>✍️</span> FIRMA DEL REPRESENTANTE DEL NEGOCIO
           </h3>
-          <p id="subtituloModalCapturaFirma" class="text-[11px] text-slate-500 font-semibold">Orientación horizontal · Dibuja con el dedo, lápiz óptico o mouse</p>
+          <span id="fechaHoraCapturaFirma" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
         </div>
-        <span id="fechaHoraCapturaFirma" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <button type="button" onclick="limpiarCanvasCaptura()" class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
+            🧹 Limpiar
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="cerrarModalCapturaFirma()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
+              Cancelar
+            </button>
+            <button type="button" id="btnConfirmarCapturaFirma" onclick="confirmarCapturaFirma()" class="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
+              💾 Guardar Firma
+            </button>
+          </div>
+        </div>
       </div>
 
-      <div id="marcoCanvasFirma" class="relative flex-1 min-h-[200px] bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden select-none">
+      <div id="marcoCanvasFirma" class="relative flex-1 min-h-[220px] bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden select-none">
         <canvas id="canvasCapturaFirma" class="w-full h-full block cursor-crosshair" style="touch-action: none;"></canvas>
-        <span id="placeholderCanvasCaptura" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider">
-          Firme aquí
-        </span>
-      </div>
-
-      <div class="flex flex-wrap justify-between items-center gap-2 pt-1.5 border-t border-slate-100">
-        <button type="button" onclick="limpiarCanvasCaptura()" class="px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
-          🧹 Limpiar
-        </button>
-        <div class="flex gap-2">
-          <button type="button" onclick="cerrarModalCapturaFirma()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
-            Cancelar
-          </button>
-          <button type="button" id="btnConfirmarCapturaFirma" onclick="confirmarCapturaFirma()" class="px-5 py-2 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
-            💾 Guardar Firma
-          </button>
+        <div id="placeholderCanvasCaptura" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <span id="textoPlaceholderFirma" class="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-widest">
+            FIRME AQUÍ
+          </span>
         </div>
       </div>
+    </div>
+  </div>
     </div>
   </div>
     </div>
@@ -6590,6 +6592,7 @@ function cambiarPestana(p) {
       const logH = Math.max(140, Math.round(rotacionVisual90 ? rect.width : rect.height));
       const dpr = window.devicePixelRatio || 1;
 
+      const phSpan = document.getElementById('textoPlaceholderFirma');
       if (rotacionVisual90) {
         canvas.style.position = 'absolute';
         canvas.style.left = '50%';
@@ -6598,6 +6601,11 @@ function cambiarPestana(p) {
         canvas.style.height = `${logH}px`;
         canvas.style.transform = 'translate(-50%, -50%) rotate(90deg)';
         canvas.style.transformOrigin = 'center center';
+        if (phSpan) {
+          phSpan.style.display = 'inline-block';
+          phSpan.style.transform = 'rotate(90deg)';
+          phSpan.style.transformOrigin = 'center center';
+        }
       } else {
         canvas.style.position = 'relative';
         canvas.style.left = '0';
@@ -6606,6 +6614,11 @@ function cambiarPestana(p) {
         canvas.style.height = '100%';
         canvas.style.transform = 'none';
         canvas.style.transformOrigin = 'center center';
+        if (phSpan) {
+          phSpan.style.display = 'inline-block';
+          phSpan.style.transform = 'none';
+          phSpan.style.transformOrigin = 'center center';
+        }
       }
 
       canvas.width = Math.max(300, Math.floor(logW * dpr));
@@ -6785,12 +6798,12 @@ function cambiarPestana(p) {
       document.getElementById('placeholderCanvasCaptura').classList.remove('hidden');
       document.getElementById('fechaHoraCapturaFirma').textContent = pbFechaHoraActual();
 
+      const subEl = document.getElementById('subtituloModalCapturaFirma');
+      if (subEl) subEl.remove();
       if (modo === 'personal') {
-        document.getElementById('tituloModalCapturaFirma').innerHTML = '<span>✍️</span> Mi Firma Personal';
-        document.getElementById('subtituloModalCapturaFirma').textContent = 'Orientación horizontal · Esta será tu firma personal vigente en los recibos que incluyan firmas';
+        document.getElementById('tituloModalCapturaFirma').innerHTML = '<span>✍️</span> MI FIRMA PERSONAL';
       } else {
-        document.getElementById('tituloModalCapturaFirma').innerHTML = '<span>✍️</span> Firma del Representante del Negocio';
-        document.getElementById('subtituloModalCapturaFirma').textContent = 'Orientación horizontal · Captura manuscrita para este recibo (opcional)';
+        document.getElementById('tituloModalCapturaFirma').innerHTML = '<span>✍️</span> FIRMA DEL REPRESENTANTE DEL NEGOCIO';
       }
 
       document.getElementById('modalCapturaFirma').classList.remove('hidden');
