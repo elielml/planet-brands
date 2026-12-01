@@ -64,47 +64,80 @@
     </div>
   </div>
 
-  <!-- MODAL DE FIRMA MANUSCRITA (HORIZONTAL / LANDSCAPE) -->
-  <div id="modalFirmaRecibo" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
+  <!-- MODAL MI PERFIL (SOLO LECTURA DE DATOS + FIRMA PERSONAL VIGENTE) -->
+  <div id="modalMiPerfil" class="hidden fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl p-5 border border-slate-200 space-y-4 my-6">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+            <span>👤</span> Mi Perfil
+          </h3>
+          <p class="text-[11px] text-slate-500">Datos de cuenta administrados y firma personal vigente</p>
+        </div>
+        <button type="button" onclick="cerrarMiPerfil()" class="text-rose-500 hover:bg-rose-50 rounded-lg px-3 py-1 font-bold text-xs transition">Cerrar ✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Nombre</span>
+          <p id="perfilNombreValor" class="font-bold text-slate-800 mt-0.5">-</p>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Apellido</span>
+          <p id="perfilApellidoValor" class="font-bold text-slate-800 mt-0.5">-</p>
+        </div>
+        <div class="sm:col-span-2">
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Correo electrónico</span>
+          <p id="perfilEmailValor" class="font-bold text-slate-800 mt-0.5 break-all">-</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-black uppercase text-slate-700">Firma personal</span>
+          <span id="perfilFirmaFechaLabel" class="text-[10px] font-mono text-slate-400"></span>
+        </div>
+        <div id="perfilFirmaPreview" class="bg-white border border-slate-200 rounded-xl min-h-[110px] flex items-center justify-center p-3">
+          <span id="perfilFirmaSinRegistro" class="text-xs text-slate-400 font-medium">Sin firma personal registrada aún.</span>
+        </div>
+        <div class="flex justify-end pt-1">
+          <button type="button" id="btnAccionFirmaPersonal" onclick="abrirLienzoFirma('personal')" class="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
+            ✍️ Registrar Firma
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CAPTURA MANUSCRITA (FIRMA PERSONAL O FIRMA DEL REPRESENTANTE DEL NEGOCIO) -->
+  <div id="modalCapturaFirma" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
     <div class="bg-white w-full max-w-4xl h-[92vh] sm:h-auto sm:max-h-[92vh] rounded-2xl shadow-2xl p-3 sm:p-5 border border-slate-200 flex flex-col justify-between gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
         <div>
-          <h3 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
-            <span>✍️</span> Firma del Representante del Negocio
+          <h3 id="tituloModalCapturaFirma" class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+            <span>✍️</span> Captura de Firma
           </h3>
-          <p id="firmaSubtituloInfo" class="text-[11px] text-slate-500 font-semibold">Opcional · Gira tu dispositivo horizontalmente para mayor comodidad</p>
+          <p id="subtituloModalCapturaFirma" class="text-[11px] text-slate-500 font-semibold">Orientación horizontal · Dibuja con el dedo o lápiz óptico</p>
         </div>
-        <span id="firmaFechaHoraLabel" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
+        <span id="fechaHoraCapturaFirma" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Nombre de quien firma (Representante) *</label>
-          <input type="text" id="firmaNombreRepresentante" placeholder="Ej: Carlos Pérez" class="w-full p-2.5 border rounded-xl text-sm font-bold bg-slate-50 border-slate-300 focus:bg-white focus:border-blue-600 outline-none">
-        </div>
-        <div class="flex items-end">
-          <p class="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200 w-full">
-            Usa el dedo o lápiz óptico dentro del recuadro. La firma se guardará en formato SVG asociado únicamente a este recibo.
-          </p>
-        </div>
-      </div>
-
-      <div class="relative flex-1 min-h-[180px] sm:min-h-[240px] bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden select-none">
-        <canvas id="canvasFirma" class="w-full h-full block cursor-crosshair" style="touch-action: none;"></canvas>
-        <span id="firmaPlaceholderCanvas" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider">
+      <div class="relative flex-1 min-h-[190px] sm:min-h-[250px] bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden select-none">
+        <canvas id="canvasCapturaFirma" class="w-full h-full block cursor-crosshair" style="touch-action: none;"></canvas>
+        <span id="placeholderCanvasCaptura" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider">
           Firme aquí
         </span>
       </div>
 
       <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="limpiarCanvasFirma()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
+        <button type="button" onclick="limpiarCanvasCaptura()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
           🧹 Limpiar
         </button>
         <div class="flex gap-2">
-          <button type="button" onclick="cerrarModalFirma()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
+          <button type="button" onclick="cerrarModalCapturaFirma()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
             Cancelar
           </button>
-          <button type="button" onclick="confirmarGuardarFirma()" class="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
+          <button type="button" id="btnConfirmarCapturaFirma" onclick="confirmarCapturaFirma()" class="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
             💾 Guardar Firma
           </button>
         </div>
@@ -207,17 +240,16 @@
       </div>
     </div>
 
-    <div class="pt-6 pb-2 text-center text-[9px] space-y-4">
+    <div id="ticketSeccionFirmas" class="hidden pt-5 pb-2 text-center text-[9px] space-y-4">
       <div>
+        <div id="ticketFirmaEmpleadoContenedor" class="hidden w-full flex justify-center items-center mb-0.5 max-h-12 overflow-hidden"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
         <p class="uppercase font-bold">REPRESENTANTE PLANET BRANDS</p>
       </div>
       <div>
-        <div id="ticketFirmaContenedor" class="hidden w-full flex justify-center items-center mb-0.5 max-h-14 overflow-hidden"></div>
+        <div id="ticketFirmaNegocioContenedor" class="hidden w-full flex justify-center items-center mb-0.5 max-h-12 overflow-hidden"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
         <p class="uppercase font-bold">REPRESENTANTE DEL NEGOCIO</p>
-        <p id="ticketFirmanteNombre" class="hidden text-[9px] font-bold uppercase mt-0.5"></p>
-        <p id="ticketFirmadoEn" class="hidden text-[8px] text-gray-700"></p>
       </div>
     </div>
   </div>
@@ -270,7 +302,9 @@
         <div>
           <h1 class="font-black text-lg tracking-wide leading-tight">PLANET BRANDS</h1>
           <p class="text-[11px] text-blue-200 uppercase font-semibold tracking-wider flex items-center gap-1.5">
-            <span id="labelUsuarioActivo">Cargando...</span>
+            <button type="button" onclick="abrirMiPerfil()" title="Ver Mi Perfil" class="hover:text-white underline-offset-2 hover:underline cursor-pointer text-left uppercase font-semibold tracking-wider">
+              <span id="labelUsuarioActivo">Cargando...</span>
+            </button>
           </p>
         </div>
       </div>
@@ -430,12 +464,12 @@
           </div>
         </div>
 
-        <!-- BOTONES: GUARDAR, IMPRIMIR, FIRMA Y LIMPIAR -->
+        <!-- BOTONES: GUARDAR, IMPRIMIR, FIRMA NEGOCIO Y LIMPIAR -->
         <div id="botonesFormCuadre" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
           <button type="button" onclick="limpiarFormulario()" class="py-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 transition text-xs uppercase">
             🗑 Borrar
           </button>
-          <button type="button" id="btnAgregarFirmaCuadre" onclick="abrirModalFirma('cuadre')" class="py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-300 transition text-xs uppercase flex items-center justify-center gap-1.5">
+          <button type="button" id="btnFirmaNegocioCuadre" onclick="abrirLienzoFirma('negocio')" title="Agregar firma del representante del negocio (opcional)" class="py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-300 transition text-xs uppercase flex items-center justify-center gap-1.5">
             <span>✍️ Firma</span>
           </button>
           <button type="button" onclick="imprimirTicketActual()" class="py-3.5 bg-blue-700 hover:bg-blue-800 text-white font-black rounded-xl shadow transition text-xs uppercase flex items-center justify-center gap-1.5">
@@ -1517,10 +1551,11 @@
     let liquidacionesGuardadas = [];
     let gastosGuardados = [];
     let arqueosSemanalesGuardados = {};
-    let firmasPorLiquidacion = {};
-    let firmaSvgCache = {};
-    let firmaTemporalCuadre = null;
-    let contextoFirmaActual = null;
+    let firmaPersonalVigente = null;
+    let firmasVersionesCache = {};
+    let firmasRecibosPorLiquidacion = {};
+    let firmaNegocioTemporal = null;
+    let modoCapturaFirmaActual = null;
 
     let totalNetoDepositoCalculado = 0;
     let debounceTimerArqueo = null;
@@ -1821,6 +1856,19 @@ function formatearFechaDMY(fechaStr) {
             if (error) {
               restantes.push(op);
               continue;
+            }
+            if (op.firmaRecibo && op.firmaRecibo.incluirFirmas && op.firmaRecibo.firmaNegocioSvg && nuevaLiq && nuevaLiq.id) {
+              const okFirmaSync = await guardarFirmaReciboEnSupabase(
+                nuevaLiq.id,
+                op.firmaRecibo.zonaId || nuevaLiq.zona_id,
+                op.firmaRecibo.firmaNegocioSvg,
+                op.firmaRecibo.firmaUsuarioId || null,
+                op.firmaRecibo.creadoEn
+              );
+              if (!okFirmaSync) {
+                restantes.push(op);
+                continue;
+              }
             }
             huboCambios = true;
             try {
@@ -2219,26 +2267,30 @@ function formatearFechaDMY(fechaStr) {
         qGastos = qGastos.eq('zona_id', zonaActiva);
       }
 
-      let qFirmas = sbClient.from('pb_firmas_recibos').select('*').eq('eliminado', false);
+      let qFirmasRec = sbClient.from('pb_firmas_recibos').select('*');
       if (!esSuperAdmin) {
         const zPerm = permisosUsuario.filter(p => Boolean(p.puede_leer ?? p.leer)).map(p => String(p.zona_id).toLowerCase());
         if (zonaActiva === 'todas' && puedeVerResumenConsolidado()) {
-          qFirmas = qFirmas.in('zona_id', ['cibao', 'sur']);
+          qFirmasRec = qFirmasRec.in('zona_id', ['cibao', 'sur']);
         } else if (zonaActiva !== 'todas' && zPerm.length > 0) {
-          qFirmas = qFirmas.eq('zona_id', zonaActiva);
+          qFirmasRec = qFirmasRec.eq('zona_id', zonaActiva);
         } else if (zPerm.length > 0) {
-          qFirmas = qFirmas.in('zona_id', zPerm);
+          qFirmasRec = qFirmasRec.in('zona_id', zPerm);
         }
       } else if (zonaActiva !== 'todas') {
-        qFirmas = qFirmas.eq('zona_id', zonaActiva);
+        qFirmasRec = qFirmasRec.eq('zona_id', zonaActiva);
       }
 
-      const [resRutas, resClientes, resLiq, resGastos, resFirmas] = await Promise.all([qRutas, qClientes, qLiq, qGastos, qFirmas]);
-      firmasPorLiquidacion = {};
-      if (resFirmas && Array.isArray(resFirmas.data)) {
-        resFirmas.data.forEach(f => {
-          firmasPorLiquidacion[f.liquidacion_id] = f;
+      const [resRutas, resClientes, resLiq, resGastos, resFirmasRec] = await Promise.all([qRutas, qClientes, qLiq, qGastos, qFirmasRec]);
+      firmasRecibosPorLiquidacion = {};
+      if (resFirmasRec && Array.isArray(resFirmasRec.data)) {
+        resFirmasRec.data.forEach(fr => {
+          firmasRecibosPorLiquidacion[fr.liquidacion_id] = fr;
         });
+      }
+
+      if (usuarioActual && usuarioActual.id) {
+        await cargarFirmaPersonalVigenteUsuario(usuarioActual.id);
       }
 
      rutasGuardadas = (resRutas.data || []).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }));
@@ -3022,35 +3074,27 @@ function formatearNombreUsuario(valor) {
       document.getElementById('checkPeluches').textContent = c.includes('peluche') ? '☑ Peluches' : '☐ Peluches';
       document.getElementById('checkBoxing').textContent = c.includes('boxing') ? '☑ Boxing Machine' : '☐ Boxing Machine';
 
-      const contFirma = document.getElementById('ticketFirmaContenedor');
-      const elFirmante = document.getElementById('ticketFirmanteNombre');
-      const elFirmadoEn = document.getElementById('ticketFirmadoEn');
+      const secFirmas = document.getElementById('ticketSeccionFirmas');
+      const contEmp = document.getElementById('ticketFirmaEmpleadoContenedor');
+      const contNeg = document.getElementById('ticketFirmaNegocioContenedor');
 
-      if (data.firmaSvg) {
-        contFirma.innerHTML = data.firmaSvg;
-        contFirma.classList.remove('hidden');
-        if (data.firmanteNombre) {
-          elFirmante.textContent = data.firmanteNombre;
-          elFirmante.classList.remove('hidden');
+      if (data.incluirFirmas && data.firmaNegocioSvg) {
+        secFirmas.classList.remove('hidden');
+        if (data.firmaEmpleadoSvg) {
+          contEmp.innerHTML = data.firmaEmpleadoSvg;
+          contEmp.classList.remove('hidden');
         } else {
-          elFirmante.classList.add('hidden');
+          contEmp.innerHTML = '';
+          contEmp.classList.add('hidden');
         }
-        if (data.firmadoEn) {
-          const fObj = new Date(data.firmadoEn);
-          elFirmadoEn.textContent = !isNaN(fObj.getTime())
-            ? `Firmado: ${fObj.toLocaleString('es-DO')}`
-            : `Firmado: ${data.firmadoEn}`;
-          elFirmadoEn.classList.remove('hidden');
-        } else {
-          elFirmadoEn.classList.add('hidden');
-        }
+        contNeg.innerHTML = data.firmaNegocioSvg;
+        contNeg.classList.remove('hidden');
       } else {
-        contFirma.innerHTML = '';
-        contFirma.classList.add('hidden');
-        elFirmante.textContent = '';
-        elFirmante.classList.add('hidden');
-        elFirmadoEn.textContent = '';
-        elFirmadoEn.classList.add('hidden');
+        secFirmas.classList.add('hidden');
+        contEmp.innerHTML = '';
+        contEmp.classList.add('hidden');
+        contNeg.innerHTML = '';
+        contNeg.classList.add('hidden');
       }
 
       window.print();
@@ -3078,6 +3122,11 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       const comision = (bruto * porc) / 100;
       const ganancia = bruto - comision;
 
+      const incluirFirmasActual = Boolean(firmaNegocioTemporal && firmaNegocioTemporal.svg);
+      const firmaEmpSvgActual = (incluirFirmasActual && firmaPersonalVigente && firmaPersonalVigente.svg)
+        ? firmaPersonalVigente.svg
+        : null;
+
       poblarYDispararTicket({
         id: Math.floor(1000 + Math.random() * 9000),
         fecha: document.getElementById('fechaCuadre').value,
@@ -3091,40 +3140,34 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         bruto: bruto,
         comision: comision,
         gananciaEmpresa: ganancia,
-        firmaSvg: firmaTemporalCuadre ? firmaTemporalCuadre.svg : null,
-        firmanteNombre: firmaTemporalCuadre ? firmaTemporalCuadre.firmanteNombre : null,
-        firmadoEn: firmaTemporalCuadre ? firmaTemporalCuadre.firmadoEn : null
+        incluirFirmas: incluirFirmasActual,
+        firmaEmpleadoSvg: firmaEmpSvgActual,
+        firmaNegocioSvg: incluirFirmasActual ? firmaNegocioTemporal.svg : null
       });
-    }
-
-    async function obtenerSvgFirmaPorMeta(meta) {
-      if (!meta || !meta.storage_path) return null;
-      if (firmaSvgCache[meta.storage_path]) return firmaSvgCache[meta.storage_path];
-      try {
-        const { data, error } = await sbClient.storage.from('firmas-recibos').download(meta.storage_path);
-        if (error || !data) return null;
-        const svgText = await data.text();
-        firmaSvgCache[meta.storage_path] = svgText;
-        return svgText;
-      } catch (e) {
-        return null;
-      }
     }
 
     async function reimprimirLiquidacion(id) {
       const liq = liquidacionesGuardadas.find(item => item.id === id);
       if (!liq) return;
-      const metaFirma = firmasPorLiquidacion[id];
-      if (metaFirma) {
-        const svg = await obtenerSvgFirmaPorMeta(metaFirma);
+      const recFirma = firmasRecibosPorLiquidacion[id];
+      if (recFirma && recFirma.incluir_firmas && recFirma.firma_negocio_path) {
+        const svgNegocio = await descargarSvgFirmaDesdeStorage(recFirma.firma_negocio_path);
+        const svgEmpleado = recFirma.firma_usuario_id
+          ? await obtenerSvgFirmaUsuarioPorId(recFirma.firma_usuario_id)
+          : null;
         poblarYDispararTicket({
           ...liq,
-          firmaSvg: svg,
-          firmanteNombre: metaFirma.firmante_nombre,
-          firmadoEn: metaFirma.firmado_en
+          incluirFirmas: Boolean(svgNegocio),
+          firmaEmpleadoSvg: svgEmpleado,
+          firmaNegocioSvg: svgNegocio
         });
       } else {
-        poblarYDispararTicket(liq);
+        poblarYDispararTicket({
+          ...liq,
+          incluirFirmas: false,
+          firmaEmpleadoSvg: null,
+          firmaNegocioSvg: null
+        });
       }
     }
 
@@ -3290,10 +3333,10 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       document.getElementById('totalEmpresaCard').textContent = `$ ${totalEmpresa.toLocaleString('es-DO', { minimumFractionDigits: 2 })}`;
     }
 
-    function actualizarBotonFirmaCuadre() {
-      const btn = document.getElementById('btnAgregarFirmaCuadre');
+    function actualizarBotonFirmaNegocioCuadre() {
+      const btn = document.getElementById('btnFirmaNegocioCuadre');
       if (!btn) return;
-      if (firmaTemporalCuadre) {
+      if (firmaNegocioTemporal && firmaNegocioTemporal.svg) {
         btn.innerHTML = '<span>✍️ Firma Lista ✓</span>';
         btn.className = 'py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold rounded-xl border border-emerald-300 transition text-xs uppercase flex items-center justify-center gap-1.5';
       } else {
@@ -3308,8 +3351,8 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       document.getElementById('cant10').value = '';
       document.getElementById('cant5').value = '';
       document.getElementById('porcentajeComision').value = '25';
-      firmaTemporalCuadre = null;
-      actualizarBotonFirmaCuadre();
+      firmaNegocioTemporal = null;
+      actualizarBotonFirmaNegocioCuadre();
       calcularTodo();
     }
 
@@ -3410,7 +3453,16 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         };
 
         if (!navigator.onLine) {
-          encolarOperacionOffline({ tipo: 'INSERT_LIQUIDACION', payload: payloadLiq });
+          const firmaAdjuntaOffline = (firmaNegocioTemporal && firmaNegocioTemporal.svg)
+            ? {
+                incluirFirmas: true,
+                zonaId: zonaDestino,
+                firmaUsuarioId: (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null,
+                firmaNegocioSvg: firmaNegocioTemporal.svg,
+                creadoEn: firmaNegocioTemporal.creadoEn || new Date().toISOString()
+              }
+            : null;
+          encolarOperacionOffline({ tipo: 'INSERT_LIQUIDACION', payload: payloadLiq, firmaRecibo: firmaAdjuntaOffline });
           liquidacionesGuardadas.push({
             id: 'offline_' + Date.now(),
             fecha: fechaVal,
@@ -3461,8 +3513,15 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           console.error("Error en auditoría:", errAud);
         }
 
-        if (firmaTemporalCuadre && nuevaLiq && nuevaLiq.id) {
-          await guardarFirmaEnSupabase(nuevaLiq.id, zonaDestino, firmaTemporalCuadre, false);
+        if (firmaNegocioTemporal && firmaNegocioTemporal.svg && nuevaLiq && nuevaLiq.id) {
+          const firmaEmpIdVigente = (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null;
+          await guardarFirmaReciboEnSupabase(
+            nuevaLiq.id,
+            zonaDestino,
+            firmaNegocioTemporal.svg,
+            firmaEmpIdVigente,
+            firmaNegocioTemporal.creadoEn
+          );
         }
 
         limpiarFormulario();
@@ -3704,8 +3763,7 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             </td>
            <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap accion-eliminar-col">
               <div class="flex items-center justify-center gap-2 md:gap-1">
-                ${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirModalFirma('registro', ${item.id})" title="${firmasPorLiquidacion[item.id] ? 'Ver/Cambiar Firma' : 'Agregar Firma'}" class="${firmasPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-600 bg-slate-100'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
-                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro(${item.id}, '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
+${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro(${item.id}, '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
                 ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro(${item.id}, '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
                 ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro(${item.id})" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
               </div>
@@ -6315,17 +6373,169 @@ function cambiarPestana(p) {
       }
     }
 
+    // =========================================================
+    // MI PERFIL, FIRMA PERSONAL VIGENTE Y FIRMAS DE RECIBOS
+    // =========================================================
+    const BUCKET_FIRMAS_PB = 'firmas-planet-brands';
+    const CLAVE_CACHE_FIRMA_PERSONAL = 'pb_firma_personal_cache_v1';
 
-    // ==========================================
-    // MÓDULO DE FIRMA DIGITAL MANUSCRITA (SVG)
-    // ==========================================
-    let trazosFirma = [];
-    let trazoActual = null;
-    let dibujandoFirma = false;
-    let canvasFirmaListenersReady = false;
+    let trazosCaptura = [];
+    let trazoCapturaActual = null;
+    let dibujandoCaptura = false;
+    let canvasCapturaReady = false;
 
-    function inicializarCanvasFirma() {
-      const canvas = document.getElementById('canvasFirma');
+    function leerCacheFirmaPersonalLocal(userId) {
+      if (!userId) return null;
+      try {
+        const raw = localStorage.getItem(CLAVE_CACHE_FIRMA_PERSONAL);
+        const mapa = raw ? JSON.parse(raw) : {};
+        return mapa[String(userId)] || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function guardarCacheFirmaPersonalLocal(userId, obj) {
+      if (!userId) return;
+      try {
+        const raw = localStorage.getItem(CLAVE_CACHE_FIRMA_PERSONAL);
+        const mapa = raw ? JSON.parse(raw) : {};
+        mapa[String(userId)] = obj;
+        localStorage.setItem(CLAVE_CACHE_FIRMA_PERSONAL, JSON.stringify(mapa));
+      } catch (e) {}
+    }
+
+    async function descargarSvgFirmaDesdeStorage(storagePath) {
+      if (!storagePath) return null;
+      if (firmasVersionesCache[storagePath]) return firmasVersionesCache[storagePath];
+      try {
+        const { data, error } = await sbClient.storage.from(BUCKET_FIRMAS_PB).download(storagePath);
+        if (error || !data) return null;
+        const svgText = await data.text();
+        firmasVersionesCache[storagePath] = svgText;
+        return svgText;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function obtenerSvgFirmaUsuarioPorId(firmaUsuarioId) {
+      if (!firmaUsuarioId) return null;
+      try {
+        const { data, error } = await sbClient
+          .from('pb_firmas_usuario')
+          .select('id, usuario_id, storage_path')
+          .eq('id', firmaUsuarioId)
+          .maybeSingle();
+        if (error || !data || !data.storage_path) return null;
+        return await descargarSvgFirmaDesdeStorage(data.storage_path);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function cargarFirmaPersonalVigenteUsuario(userId) {
+      if (!userId) {
+        firmaPersonalVigente = null;
+        return null;
+      }
+      const cacheLocal = leerCacheFirmaPersonalLocal(userId);
+      if (!navigator.onLine) {
+        firmaPersonalVigente = cacheLocal;
+        return firmaPersonalVigente;
+      }
+      try {
+        const { data, error } = await sbClient
+          .from('pb_firmas_usuario')
+          .select('id, usuario_id, storage_path, es_vigente, creado_en')
+          .eq('usuario_id', userId)
+          .eq('es_vigente', true)
+          .maybeSingle();
+
+        if (!error && data && data.storage_path) {
+          const svgText = await descargarSvgFirmaDesdeStorage(data.storage_path);
+          firmaPersonalVigente = {
+            id: data.id,
+            usuarioId: data.usuario_id,
+            storagePath: data.storage_path,
+            creadoEn: data.creado_en,
+            svg: svgText || (cacheLocal ? cacheLocal.svg : null)
+          };
+          guardarCacheFirmaPersonalLocal(userId, firmaPersonalVigente);
+          return firmaPersonalVigente;
+        }
+      } catch (e) {}
+
+      firmaPersonalVigente = cacheLocal || null;
+      return firmaPersonalVigente;
+    }
+
+    function obtenerDatosConsultaPerfil() {
+      const meta = (usuarioActual && usuarioActual.user_metadata) ? usuarioActual.user_metadata : {};
+      const email = (usuarioActual && usuarioActual.email) ? usuarioActual.email : '';
+      const emailLower = email.trim().toLowerCase();
+
+      let nombre = meta.primer_nombre || '';
+      let apellido = meta.primer_apellido || '';
+
+      if (!nombre && !apellido) {
+        if (emailLower === 'elieldejesusml@gmail.com') {
+          nombre = 'ADMIN';
+        } else if (emailLower === 'dejesuseliel12@gmail.com') {
+          nombre = 'ELIEL';
+          apellido = 'MARTINEZ';
+        } else if (email) {
+          nombre = email.split('@')[0];
+        }
+      }
+
+      return {
+        nombre: nombre || '-',
+        apellido: apellido || '-',
+        email: email || '-'
+      };
+    }
+
+    async function abrirMiPerfil() {
+      if (!usuarioActual || !usuarioActual.id) return;
+      registrarActividad();
+      const datos = obtenerDatosConsultaPerfil();
+      document.getElementById('perfilNombreValor').textContent = datos.nombre;
+      document.getElementById('perfilApellidoValor').textContent = datos.apellido;
+      document.getElementById('perfilEmailValor').textContent = datos.email;
+
+      await cargarFirmaPersonalVigenteUsuario(usuarioActual.id);
+      renderizarBloqueFirmaPerfil();
+      document.getElementById('modalMiPerfil').classList.remove('hidden');
+    }
+
+    function cerrarMiPerfil() {
+      document.getElementById('modalMiPerfil').classList.add('hidden');
+    }
+
+    function renderizarBloqueFirmaPerfil() {
+      const preview = document.getElementById('perfilFirmaPreview');
+      const btnAccion = document.getElementById('btnAccionFirmaPersonal');
+      const lblFecha = document.getElementById('perfilFirmaFechaLabel');
+
+      if (firmaPersonalVigente && firmaPersonalVigente.svg) {
+        preview.innerHTML = firmaPersonalVigente.svg;
+        btnAccion.textContent = '🔄 Actualizar Firma';
+        if (firmaPersonalVigente.creadoEn) {
+          const fObj = new Date(firmaPersonalVigente.creadoEn);
+          lblFecha.textContent = !isNaN(fObj.getTime()) ? `Vigente: ${fObj.toLocaleString('es-DO')}` : '';
+        } else {
+          lblFecha.textContent = '';
+        }
+      } else {
+        preview.innerHTML = '<span id="perfilFirmaSinRegistro" class="text-xs text-slate-400 font-medium">Sin firma personal registrada aún.</span>';
+        btnAccion.textContent = '✍️ Registrar Firma';
+        lblFecha.textContent = '';
+      }
+    }
+
+    function inicializarCanvasCaptura() {
+      const canvas = document.getElementById('canvasCapturaFirma');
       if (!canvas) return;
       const rect = canvas.parentElement.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
@@ -6337,10 +6547,10 @@ function cambiarPestana(p) {
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2.6;
-      redibujarCanvasFirma();
+      redibujarCanvasCaptura();
 
-      if (canvasFirmaListenersReady) return;
-      canvasFirmaListenersReady = true;
+      if (canvasCapturaReady) return;
+      canvasCapturaReady = true;
 
       const obtenerPunto = (ev) => {
         const r = canvas.getBoundingClientRect();
@@ -6353,42 +6563,42 @@ function cambiarPestana(p) {
       canvas.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
         canvas.setPointerCapture(ev.pointerId);
-        dibujandoFirma = true;
-        trazoActual = [obtenerPunto(ev)];
-        trazosFirma.push(trazoActual);
-        document.getElementById('firmaPlaceholderCanvas').classList.add('hidden');
-        redibujarCanvasFirma();
+        dibujandoCaptura = true;
+        trazoCapturaActual = [obtenerPunto(ev)];
+        trazosCaptura.push(trazoCapturaActual);
+        document.getElementById('placeholderCanvasCaptura').classList.add('hidden');
+        redibujarCanvasCaptura();
       });
 
       canvas.addEventListener('pointermove', (ev) => {
-        if (!dibujandoFirma || !trazoActual) return;
+        if (!dibujandoCaptura || !trazoCapturaActual) return;
         ev.preventDefault();
         const pt = obtenerPunto(ev);
-        const ultimo = trazoActual[trazoActual.length - 1];
+        const ultimo = trazoCapturaActual[trazoCapturaActual.length - 1];
         if (!ultimo || Math.hypot(pt.x - ultimo.x, pt.y - ultimo.y) >= 1.5) {
-          trazoActual.push(pt);
-          redibujarCanvasFirma();
+          trazoCapturaActual.push(pt);
+          redibujarCanvasCaptura();
         }
       });
 
-      const finalizarTrazo = (ev) => {
-        if (!dibujandoFirma) return;
+      const terminar = (ev) => {
+        if (!dibujandoCaptura) return;
         ev.preventDefault();
-        dibujandoFirma = false;
-        trazoActual = null;
+        dibujandoCaptura = false;
+        trazoCapturaActual = null;
       };
-      canvas.addEventListener('pointerup', finalizarTrazo);
-      canvas.addEventListener('pointercancel', finalizarTrazo);
+      canvas.addEventListener('pointerup', terminar);
+      canvas.addEventListener('pointercancel', terminar);
     }
 
-    function redibujarCanvasFirma() {
-      const canvas = document.getElementById('canvasFirma');
+    function redibujarCanvasCaptura() {
+      const canvas = document.getElementById('canvasCapturaFirma');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const dpr = window.devicePixelRatio || 1;
       ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
 
-      trazosFirma.forEach(trazo => {
+      trazosCaptura.forEach(trazo => {
         if (trazo.length === 0) return;
         ctx.beginPath();
         ctx.moveTo(trazo[0].x, trazo[0].y);
@@ -6407,22 +6617,22 @@ function cambiarPestana(p) {
       });
     }
 
-    function limpiarCanvasFirma() {
-      trazosFirma = [];
-      trazoActual = null;
-      dibujandoFirma = false;
-      document.getElementById('firmaPlaceholderCanvas').classList.remove('hidden');
-      redibujarCanvasFirma();
+    function limpiarCanvasCaptura() {
+      trazosCaptura = [];
+      trazoCapturaActual = null;
+      dibujandoCaptura = false;
+      document.getElementById('placeholderCanvasCaptura').classList.remove('hidden');
+      redibujarCanvasCaptura();
     }
 
-    function generarSvgOptimizadoDesdeTrazos() {
-      if (!trazosFirma || trazosFirma.length === 0) return null;
-      const canvas = document.getElementById('canvasFirma');
+    function construirSvgOptimizadoCaptura() {
+      if (!trazosCaptura || trazosCaptura.length === 0) return null;
+      const canvas = document.getElementById('canvasCapturaFirma');
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(300, Math.round(rect.width));
       const h = Math.max(150, Math.round(rect.height));
 
-      const paths = trazosFirma.map(trazo => {
+      const paths = trazosCaptura.map(trazo => {
         if (trazo.length === 0) return '';
         if (trazo.length === 1) {
           return `<path d="M${trazo[0].x} ${trazo[0].y}l0.1 0.1" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -6438,23 +6648,27 @@ function cambiarPestana(p) {
         return `<path d="${d}" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
       }).join('');
 
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" class="max-h-14 w-auto mx-auto">${paths}</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" class="max-h-12 w-auto mx-auto">${paths}</svg>`;
     }
 
-    async function abrirModalFirma(modo, liquidacionId = null) {
-      contextoFirmaActual = { modo, liquidacionId };
-      trazosFirma = [];
-      document.getElementById('firmaPlaceholderCanvas').classList.remove('hidden');
-      document.getElementById('firmaFechaHoraLabel').textContent = pbFechaHoraActual();
+    async function abrirLienzoFirma(modo) {
+      if (!usuarioActual || !usuarioActual.id) return;
+      modoCapturaFirmaActual = modo;
+      trazosCaptura = [];
+      trazoCapturaActual = null;
+      dibujandoCaptura = false;
+      document.getElementById('placeholderCanvasCaptura').classList.remove('hidden');
+      document.getElementById('fechaHoraCapturaFirma').textContent = pbFechaHoraActual();
 
-      if (modo === 'cuadre') {
-        document.getElementById('firmaNombreRepresentante').value = firmaTemporalCuadre ? firmaTemporalCuadre.firmanteNombre : '';
+      if (modo === 'personal') {
+        document.getElementById('tituloModalCapturaFirma').innerHTML = '<span>✍️</span> Mi Firma Personal';
+        document.getElementById('subtituloModalCapturaFirma').textContent = 'Orientación horizontal · Esta será tu firma personal vigente en los recibos que incluyan firmas';
       } else {
-        const meta = firmasPorLiquidacion[liquidacionId];
-        document.getElementById('firmaNombreRepresentante').value = meta ? meta.firmante_nombre : '';
+        document.getElementById('tituloModalCapturaFirma').innerHTML = '<span>✍️</span> Firma del Representante del Negocio';
+        document.getElementById('subtituloModalCapturaFirma').textContent = 'Orientación horizontal · Captura manuscrita para este recibo (opcional)';
       }
 
-      document.getElementById('modalFirmaRecibo').classList.remove('hidden');
+      document.getElementById('modalCapturaFirma').classList.remove('hidden');
 
       try {
         if (screen.orientation && screen.orientation.lock) {
@@ -6462,63 +6676,144 @@ function cambiarPestana(p) {
         }
       } catch (e) {}
 
-      setTimeout(() => inicializarCanvasFirma(), 60);
+      setTimeout(() => inicializarCanvasCaptura(), 60);
     }
 
-    function cerrarModalFirma() {
-      document.getElementById('modalFirmaRecibo').classList.add('hidden');
+    function cerrarModalCapturaFirma() {
+      document.getElementById('modalCapturaFirma').classList.add('hidden');
       try {
         if (screen.orientation && screen.orientation.unlock) {
           screen.orientation.unlock();
         }
       } catch (e) {}
-      contextoFirmaActual = null;
+      modoCapturaFirmaActual = null;
     }
 
-    async function guardarFirmaEnSupabase(liquidacionId, zonaId, firmaData, esReemplazo = false) {
-      const zonaLimpia = String(zonaId || 'cibao').toLowerCase();
-      const rutaArchivo = `${zonaLimpia}/${liquidacionId}/firma_${Date.now()}.svg`;
-      const svgBlob = new Blob([firmaData.svg], { type: 'image/svg+xml' });
-
-      const { error: errUpload } = await sbClient.storage
-        .from('firmas-recibos')
-        .upload(rutaArchivo, svgBlob, { contentType: 'image/svg+xml', upsert: false });
-
-      if (errUpload) {
-        mostrarMensaje("Error al subir la firma: " + errUpload.message, "❌", 4000);
+    async function guardarFirmaPersonalEnSupabase(svgText) {
+      if (!usuarioActual || !usuarioActual.id) return false;
+      if (!navigator.onLine) {
+        mostrarMensaje("Necesitas conexión a internet para guardar o actualizar tu firma personal.", "📴", 3500);
         return false;
       }
 
-      const payloadDb = {
+      const uid = usuarioActual.id;
+      const ahoraIso = new Date().toISOString();
+      const rutaArchivo = `personales/${uid}/firma_${Date.now()}.svg`;
+      const blob = new Blob([svgText], { type: 'image/svg+xml' });
+
+      const { error: errUp } = await sbClient.storage
+        .from(BUCKET_FIRMAS_PB)
+        .upload(rutaArchivo, blob, { contentType: 'image/svg+xml', upsert: false });
+
+      if (errUp) {
+        mostrarMensaje("Error al subir firma personal: " + errUp.message, "❌", 4000);
+        return false;
+      }
+
+      const eraActualizacion = Boolean(firmaPersonalVigente && firmaPersonalVigente.id);
+
+      // Desmarcar vigencia anterior de forma interna (historial preservado)
+      await sbClient
+        .from('pb_firmas_usuario')
+        .update({ es_vigente: false })
+        .eq('usuario_id', uid)
+        .eq('es_vigente', true);
+
+      const { data: nuevaVersion, error: errIns } = await sbClient
+        .from('pb_firmas_usuario')
+        .insert({
+          usuario_id: uid,
+          storage_path: rutaArchivo,
+          es_vigente: true,
+          creado_en: ahoraIso,
+          actualizado_por: uid
+        })
+        .select()
+        .single();
+
+      if (errIns || !nuevaVersion) {
+        mostrarMensaje("Error al guardar firma personal: " + (errIns ? errIns.message : ''), "❌", 4000);
+        return false;
+      }
+
+      firmasVersionesCache[rutaArchivo] = svgText;
+      firmaPersonalVigente = {
+        id: nuevaVersion.id,
+        usuarioId: uid,
+        storagePath: rutaArchivo,
+        creadoEn: ahoraIso,
+        svg: svgText
+      };
+      guardarCacheFirmaPersonalLocal(uid, firmaPersonalVigente);
+
+      try {
+        await sbClient.from('pb_auditoria').insert({
+          tabla: 'pb_firmas_usuario',
+          registro_id: nuevaVersion.id,
+          accion: eraActualizacion ? 'ACTUALIZAR_FIRMA_PERSONAL' : 'CREAR_FIRMA_PERSONAL',
+          datos_nuevos: { usuario_id: uid, storage_path: rutaArchivo },
+          usuario_id: uid,
+          usuario_email: window.nombreMostrar
+        });
+      } catch (eAud) {}
+
+      return true;
+    }
+
+    async function guardarFirmaReciboEnSupabase(liquidacionId, zonaId, firmaNegocioSvg, firmaUsuarioId, creadoEnIso) {
+      if (!liquidacionId || !firmaNegocioSvg || !usuarioActual || !usuarioActual.id) return false;
+      const existente = firmasRecibosPorLiquidacion[liquidacionId];
+      if (existente && existente.firma_negocio_path) {
+        return true;
+      }
+
+      const zonaLimpia = String(zonaId || 'cibao').toLowerCase();
+      const ts = Date.now();
+      const rutaNegocio = `recibos/${zonaLimpia}/${liquidacionId}/negocio_${ts}.svg`;
+      const svgBlob = new Blob([firmaNegocioSvg], { type: 'image/svg+xml' });
+
+      const { error: errUp } = await sbClient.storage
+        .from(BUCKET_FIRMAS_PB)
+        .upload(rutaNegocio, svgBlob, { contentType: 'image/svg+xml', upsert: false });
+
+      if (errUp) {
+        mostrarMensaje("Error al subir firma del negocio: " + errUp.message, "❌", 4000);
+        return false;
+      }
+
+      const payloadRecibo = {
         liquidacion_id: liquidacionId,
         zona_id: zonaLimpia,
-        firmante_nombre: firmaData.firmanteNombre,
-        storage_path: rutaArchivo,
-        firmado_en: firmaData.firmadoEn,
+        incluir_firmas: true,
+        firma_usuario_id: firmaUsuarioId || null,
+        firma_negocio_path: rutaNegocio,
+        creado_en: creadoEnIso || new Date().toISOString(),
         creado_por: usuarioActual.id,
-        creado_por_email: window.nombreMostrar,
-        actualizado_en: esReemplazo ? new Date().toISOString() : null,
-        actualizado_por: esReemplazo ? usuarioActual.id : null
+        creado_por_email: window.nombreMostrar
       };
 
       const { error: errDb } = await sbClient
         .from('pb_firmas_recibos')
-        .upsert(payloadDb, { onConflict: 'liquidacion_id' });
+        .insert(payloadRecibo);
 
       if (errDb) {
-        mostrarMensaje("Error al registrar firma en base de datos: " + errDb.message, "❌", 4000);
+        mostrarMensaje("Error al asociar firma al recibo: " + errDb.message, "❌", 4000);
         return false;
       }
 
-      firmaSvgCache[rutaArchivo] = firmaData.svg;
-      firmasPorLiquidacion[liquidacionId] = payloadDb;
+      firmasVersionesCache[rutaNegocio] = firmaNegocioSvg;
+      firmasRecibosPorLiquidacion[liquidacionId] = payloadRecibo;
 
       try {
         await sbClient.from('pb_auditoria').insert({
           tabla: 'pb_firmas_recibos',
           registro_id: liquidacionId,
-          accion: esReemplazo ? 'MODIFICAR_FIRMA' : 'CREAR_FIRMA',
-          datos_nuevos: { firmante_nombre: firmaData.firmanteNombre, storage_path: rutaArchivo },
+          accion: 'CREAR_FIRMA_RECIBO',
+          datos_nuevos: {
+            liquidacion_id: liquidacionId,
+            firma_usuario_id: firmaUsuarioId || null,
+            firma_negocio_path: rutaNegocio
+          },
           usuario_id: usuarioActual.id,
           usuario_email: window.nombreMostrar
         });
@@ -6527,53 +6822,31 @@ function cambiarPestana(p) {
       return true;
     }
 
-    async function confirmarGuardarFirma() {
-      const nombre = document.getElementById('firmaNombreRepresentante').value.trim();
-      if (!nombre) {
-        mostrarMensaje("Escribe el nombre del representante que firma.", "⚠️");
-        return;
-      }
-      const svg = generarSvgOptimizadoDesdeTrazos();
+    async function confirmarCapturaFirma() {
+      const svg = construirSvgOptimizadoCaptura();
       if (!svg) {
         mostrarMensaje("Dibuja la firma antes de guardar.", "⚠️");
         return;
       }
 
-      const firmaData = {
-        svg,
-        firmanteNombre: nombre,
-        firmadoEn: new Date().toISOString()
-      };
-
-      if (contextoFirmaActual && contextoFirmaActual.modo === 'cuadre') {
-        firmaTemporalCuadre = firmaData;
-        actualizarBotonFirmaCuadre();
-        cerrarModalFirma();
-        mostrarMensaje("Firma preparada para este recibo.", "✅");
+      if (modoCapturaFirmaActual === 'personal') {
+        const ok = await guardarFirmaPersonalEnSupabase(svg);
+        if (ok) {
+          cerrarModalCapturaFirma();
+          renderizarBloqueFirmaPerfil();
+          mostrarMensaje("Firma personal guardada.", "✅");
+        }
         return;
       }
 
-      if (contextoFirmaActual && contextoFirmaActual.modo === 'registro') {
-        const liqId = contextoFirmaActual.liquidacionId;
-        const liq = liquidacionesGuardadas.find(x => x.id === liqId);
-        if (!liq) return;
-
-        const yaExiste = Boolean(firmasPorLiquidacion[liqId]);
-        if (yaExiste) {
-          const okReemplazar = await pedirConfirmacion(
-            "Este recibo ya tiene una firma confirmada. ¿Deseas reemplazarla?",
-            "REEMPLAZAR FIRMA",
-            "⚠️"
-          );
-          if (!okReemplazar) return;
-        }
-
-        const ok = await guardarFirmaEnSupabase(liqId, liq.zona_id, firmaData, yaExiste);
-        if (ok) {
-          cerrarModalFirma();
-          renderizarHistorial();
-          mostrarMensaje("Firma guardada correctamente.", "✅");
-        }
+      if (modoCapturaFirmaActual === 'negocio') {
+        firmaNegocioTemporal = {
+          svg,
+          creadoEn: new Date().toISOString()
+        };
+        actualizarBotonFirmaNegocioCuadre();
+        cerrarModalCapturaFirma();
+        mostrarMensaje("Firma del representante del negocio agregada al recibo.", "✅");
       }
     }
   </script>
