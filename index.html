@@ -37,6 +37,41 @@
     }
     
   html { font-size: 17px !important; } /* Aumenta el tamaño base de la letra */
+
+    #ticketSeccionFirmas .pb-firma-slot {
+      width: 44mm;
+      height: 12mm;
+      margin: 0 auto 2px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #ticketSeccionFirmas .pb-firma-slot svg {
+      width: 44mm;
+      height: 12mm;
+      max-width: 44mm;
+      max-height: 12mm;
+      display: block;
+    }
+    @media print {
+      #ticketSeccionFirmas {
+        padding-top: 8px !important;
+        padding-bottom: 2px !important;
+      }
+      #ticketSeccionFirmas .pb-firma-slot {
+        width: 44mm !important;
+        height: 12mm !important;
+        max-width: 44mm !important;
+        max-height: 12mm !important;
+      }
+      #ticketSeccionFirmas .pb-firma-slot svg {
+        width: 44mm !important;
+        height: 12mm !important;
+        max-width: 44mm !important;
+        max-height: 12mm !important;
+      }
+    }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen pb-12">
@@ -110,38 +145,40 @@
   </div>
 
   <!-- MODAL DE CAPTURA MANUSCRITA (FIRMA PERSONAL O FIRMA DEL REPRESENTANTE DEL NEGOCIO) -->
-  <div id="modalCapturaFirma" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
-    <div class="bg-white w-full max-w-4xl h-[92vh] sm:h-auto sm:max-h-[92vh] rounded-2xl shadow-2xl p-3 sm:p-5 border border-slate-200 flex flex-col justify-between gap-3">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+  <div id="modalCapturaFirma" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-1.5 sm:p-3 backdrop-blur-sm">
+    <div id="panelCapturaFirma" class="bg-white w-full max-w-none sm:max-w-5xl h-[96dvh] sm:h-[82vh] max-h-[96dvh] rounded-2xl shadow-2xl p-2.5 sm:p-4 border border-slate-200 flex flex-col justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
         <div>
           <h3 id="tituloModalCapturaFirma" class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
             <span>✍️</span> Captura de Firma
           </h3>
-          <p id="subtituloModalCapturaFirma" class="text-[11px] text-slate-500 font-semibold">Orientación horizontal · Dibuja con el dedo o lápiz óptico</p>
+          <p id="subtituloModalCapturaFirma" class="text-[11px] text-slate-500 font-semibold">Orientación horizontal · Dibuja con el dedo, lápiz óptico o mouse</p>
         </div>
         <span id="fechaHoraCapturaFirma" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
       </div>
 
-      <div class="relative flex-1 min-h-[190px] sm:min-h-[250px] bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden select-none">
+      <div id="marcoCanvasFirma" class="relative flex-1 min-h-[200px] bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden select-none">
         <canvas id="canvasCapturaFirma" class="w-full h-full block cursor-crosshair" style="touch-action: none;"></canvas>
         <span id="placeholderCanvasCaptura" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-wider">
           Firme aquí
         </span>
       </div>
 
-      <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="limpiarCanvasCaptura()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-1.5 border-t border-slate-100">
+        <button type="button" onclick="limpiarCanvasCaptura()" class="px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
           🧹 Limpiar
         </button>
         <div class="flex gap-2">
-          <button type="button" onclick="cerrarModalCapturaFirma()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
+          <button type="button" onclick="cerrarModalCapturaFirma()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
             Cancelar
           </button>
-          <button type="button" id="btnConfirmarCapturaFirma" onclick="confirmarCapturaFirma()" class="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
+          <button type="button" id="btnConfirmarCapturaFirma" onclick="confirmarCapturaFirma()" class="px-5 py-2 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition">
             💾 Guardar Firma
           </button>
         </div>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 
@@ -240,14 +277,14 @@
       </div>
     </div>
 
-    <div id="ticketSeccionFirmas" class="hidden pt-5 pb-2 text-center text-[9px] space-y-4">
+    <div id="ticketSeccionFirmas" class="hidden pt-5 pb-2 text-center text-[9px] space-y-3">
       <div>
-        <div id="ticketFirmaEmpleadoContenedor" class="hidden w-full flex justify-center items-center mb-0.5 max-h-12 overflow-hidden"></div>
+        <div id="ticketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
         <p class="uppercase font-bold">REPRESENTANTE PLANET BRANDS</p>
       </div>
       <div>
-        <div id="ticketFirmaNegocioContenedor" class="hidden w-full flex justify-center items-center mb-0.5 max-h-12 overflow-hidden"></div>
+        <div id="ticketFirmaNegocioContenedor" class="hidden pb-firma-slot"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
         <p class="uppercase font-bold">REPRESENTANTE DEL NEGOCIO</p>
       </div>
@@ -6534,13 +6571,46 @@ function cambiarPestana(p) {
       }
     }
 
+    let rotacionVisual90 = false;
+
+    function evaluarRotacionVisualHorizontal() {
+      const esPantallaVerticalEstrecha = window.innerHeight > window.innerWidth && window.innerWidth < 768;
+      const yaEstaEnLandscape = window.innerWidth >= window.innerHeight;
+      rotacionVisual90 = Boolean(esPantallaVerticalEstrecha && !yaEstaEnLandscape);
+    }
+
     function inicializarCanvasCaptura() {
       const canvas = document.getElementById('canvasCapturaFirma');
-      if (!canvas) return;
-      const rect = canvas.parentElement.getBoundingClientRect();
+      const marco = document.getElementById('marcoCanvasFirma');
+      if (!canvas || !marco) return;
+
+      evaluarRotacionVisualHorizontal();
+      const rect = marco.getBoundingClientRect();
+      const logW = Math.max(240, Math.round(rotacionVisual90 ? rect.height : rect.width));
+      const logH = Math.max(140, Math.round(rotacionVisual90 ? rect.width : rect.height));
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(160, Math.floor(rect.height * dpr));
+
+      if (rotacionVisual90) {
+        canvas.style.position = 'absolute';
+        canvas.style.left = '50%';
+        canvas.style.top = '50%';
+        canvas.style.width = `${logW}px`;
+        canvas.style.height = `${logH}px`;
+        canvas.style.transform = 'translate(-50%, -50%) rotate(90deg)';
+        canvas.style.transformOrigin = 'center center';
+      } else {
+        canvas.style.position = 'relative';
+        canvas.style.left = '0';
+        canvas.style.top = '0';
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.style.transform = 'none';
+        canvas.style.transformOrigin = 'center center';
+      }
+
+      canvas.width = Math.max(300, Math.floor(logW * dpr));
+      canvas.height = Math.max(160, Math.floor(logH * dpr));
+
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.lineCap = 'round';
@@ -6553,16 +6623,32 @@ function cambiarPestana(p) {
       canvasCapturaReady = true;
 
       const obtenerPunto = (ev) => {
-        const r = canvas.getBoundingClientRect();
+        const mRect = marco.getBoundingClientRect();
+        const relX = ev.clientX - mRect.left;
+        const relY = ev.clientY - mRect.top;
+
+        if (!rotacionVisual90) {
+          return {
+            x: Number(Math.max(0, Math.min(mRect.width, relX)).toFixed(1)),
+            y: Number(Math.max(0, Math.min(mRect.height, relY)).toFixed(1))
+          };
+        }
+
+        // Transformación inversa exacta para rotación visual de +90 grados (sentido horario):
+        // pantalla_x = mRect.left + (mRect.width - v)
+        // pantalla_y = mRect.top  + u
+        // => u = relY, v = mRect.width - relX
+        const u = Math.max(0, Math.min(mRect.height, relY));
+        const v = Math.max(0, Math.min(mRect.width, mRect.width - relX));
         return {
-          x: Number((ev.clientX - r.left).toFixed(1)),
-          y: Number((ev.clientY - r.top).toFixed(1))
+          x: Number(u.toFixed(1)),
+          y: Number(v.toFixed(1))
         };
       };
 
       canvas.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        canvas.setPointerCapture(ev.pointerId);
+        try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
         dibujandoCaptura = true;
         trazoCapturaActual = [obtenerPunto(ev)];
         trazosCaptura.push(trazoCapturaActual);
@@ -6627,28 +6713,67 @@ function cambiarPestana(p) {
 
     function construirSvgOptimizadoCaptura() {
       if (!trazosCaptura || trazosCaptura.length === 0) return null;
-      const canvas = document.getElementById('canvasCapturaFirma');
-      const rect = canvas.getBoundingClientRect();
-      const w = Math.max(300, Math.round(rect.width));
-      const h = Math.max(150, Math.round(rect.height));
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let totalPuntos = 0;
+
+      trazosCaptura.forEach(trazo => {
+        trazo.forEach(pt => {
+          totalPuntos += 1;
+          if (pt.x < minX) minX = pt.x;
+          if (pt.y < minY) minY = pt.y;
+          if (pt.x > maxX) maxX = pt.x;
+          if (pt.y > maxY) maxY = pt.y;
+        });
+      });
+
+      if (totalPuntos === 0 || !isFinite(minX) || !isFinite(minY)) return null;
+
+      const pad = 4;
+      const boxW = Math.max(8, (maxX - minX) + pad * 2);
+      const boxH = Math.max(8, (maxY - minY) + pad * 2);
+      const originX = minX - pad;
+      const originY = minY - pad;
+
+      const vbW = 240;
+      const vbH = 64;
+      const maxTargetW = 216;
+      const maxTargetH = 52;
+
+      const rawScale = Math.min(maxTargetW / boxW, maxTargetH / boxH);
+      const scale = Math.min(2.2, Math.max(0.15, rawScale));
+
+      const scaledW = boxW * scale;
+      const scaledH = boxH * scale;
+      const offsetX = (vbW - scaledW) / 2;
+      const offsetY = (vbH - scaledH) / 2;
+
+      const mapPt = (pt) => ({
+        x: Number((offsetX + (pt.x - originX) * scale).toFixed(1)),
+        y: Number((offsetY + (pt.y - originY) * scale).toFixed(1))
+      });
+
+      const strokeW = Number(Math.max(1.8, Math.min(3.4, 2.5)).toFixed(1));
 
       const paths = trazosCaptura.map(trazo => {
-        if (trazo.length === 0) return '';
-        if (trazo.length === 1) {
-          return `<path d="M${trazo[0].x} ${trazo[0].y}l0.1 0.1" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+        if (!trazo || trazo.length === 0) return '';
+        const pts = trazo.map(mapPt);
+        if (pts.length === 1) {
+          return `<path d="M${pts[0].x} ${pts[0].y}l0.2 0.2" fill="none" stroke="#000" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"/>`;
         }
-        let d = `M${trazo[0].x} ${trazo[0].y}`;
-        for (let i = 1; i < trazo.length - 1; i++) {
-          const midX = ((trazo[i].x + trazo[i + 1].x) / 2).toFixed(1);
-          const midY = ((trazo[i].y + trazo[i + 1].y) / 2).toFixed(1);
-          d += ` Q${trazo[i].x} ${trazo[i].y} ${midX} ${midY}`;
+        let d = `M${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length - 1; i++) {
+          const midX = ((pts[i].x + pts[i + 1].x) / 2).toFixed(1);
+          const midY = ((pts[i].y + pts[i + 1].y) / 2).toFixed(1);
+          d += ` Q${pts[i].x} ${pts[i].y} ${midX} ${midY}`;
         }
-        const last = trazo[trazo.length - 1];
+        const last = pts[pts.length - 1];
         d += ` L${last.x} ${last.y}`;
-        return `<path d="${d}" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+        return `<path d="${d}" fill="none" stroke="#000" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"/>`;
       }).join('');
 
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" class="max-h-12 w-auto mx-auto">${paths}</svg>`;
+      if (!paths) return null;
+
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" width="166" height="44" preserveAspectRatio="xMidYMid meet">${paths}</svg>`;
     }
 
     async function abrirLienzoFirma(modo) {
@@ -6676,11 +6801,12 @@ function cambiarPestana(p) {
         }
       } catch (e) {}
 
-      setTimeout(() => inicializarCanvasCaptura(), 60);
+      setTimeout(() => inicializarCanvasCaptura(), 80);
     }
 
     function cerrarModalCapturaFirma() {
       document.getElementById('modalCapturaFirma').classList.add('hidden');
+      rotacionVisual90 = false;
       try {
         if (screen.orientation && screen.orientation.unlock) {
           screen.orientation.unlock();
@@ -6712,7 +6838,6 @@ function cambiarPestana(p) {
 
       const eraActualizacion = Boolean(firmaPersonalVigente && firmaPersonalVigente.id);
 
-      // Desmarcar vigencia anterior de forma interna (historial preservado)
       await sbClient
         .from('pb_firmas_usuario')
         .update({ es_vigente: false })
