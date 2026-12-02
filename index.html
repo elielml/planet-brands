@@ -1598,6 +1598,26 @@
     let firmasRecibosPorLiquidacion = {};
     let firmaNegocioTemporal = null;
     let modoCapturaFirmaActual = null;
+    let liquidacionIdRegistroFirma = null;
+
+    async function abrirFirmaDesdeRegistro(liquidacionId) {
+      const liq = liquidacionesGuardadas.find(x => x.id === liquidacionId);
+      if (!liq) return;
+      if (!tienePermiso('crear', liq.zona_id) && !tienePermiso('editar', liq.zona_id)) {
+        mostrarMensaje("No tienes permiso para gestionar firmas en esta zona.", "⛔", 3500);
+        return;
+      }
+      if (firmasRecibosPorLiquidacion[liquidacionId]) {
+        const okReemplazar = await pedirConfirmacion(
+          "Este recibo ya tiene una firma asociada. ¿Deseas registrar una nueva firma del negocio para este recibo?",
+          "ACTUALIZAR FIRMA",
+          "⚠️"
+        );
+        if (!okReemplazar) return;
+      }
+      liquidacionIdRegistroFirma = liquidacionId;
+      await abrirLienzoFirma('registro');
+    }
 
     let totalNetoDepositoCalculado = 0;
     let debounceTimerArqueo = null;
@@ -3805,7 +3825,8 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             </td>
            <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap accion-eliminar-col">
               <div class="flex items-center justify-center gap-2 md:gap-1">
-${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro(${item.id}, '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
+${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirFirmaDesdeRegistro(${item.id})" title="${firmasRecibosPorLiquidacion[item.id] ? 'Actualizar Firma del Recibo' : 'Agregar Firma del Recibo'}" class="${firmasRecibosPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-700 bg-slate-100 border border-slate-200'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
+                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro(${item.id}, '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
                 ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro(${item.id}, '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
                 ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro(${item.id})" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
               </div>
@@ -7003,6 +7024,54 @@ function cambiarPestana(p) {
           actualizarBotonFirmaNegocioCuadre();
           cerrarModalCapturaFirma();
           mostrarMensaje("Firma del representante del negocio agregada al recibo.", "✅");
+          return;
+        }
+
+        if (modoCapturaFirmaActual === 'registro' && liquidacionIdRegistroFirma) {
+          const liqId = liquidacionIdRegistroFirma;
+          const liq = liquidacionesGuardadas.find(x => x.id === liqId);
+          if (!liq) return;
+          const zonaLiq = liq.zona_id || zonaActiva || 'cibao';
+          const ts = Date.now();
+          const rutaNegocio = `recibos/${String(zonaLiq).toLowerCase()}/${liqId}/negocio_${ts}.svg`;
+          const svgBlob = new Blob([svg], { type: 'image/svg+xml' });
+
+          const { error: errUp } = await sbClient.storage
+            .from(BUCKET_FIRMAS_PB)
+            .upload(rutaNegocio, svgBlob, { contentType: 'image/svg+xml', upsert: false });
+
+          if (errUp) {
+            mostrarMensaje("Error al subir firma del negocio: " + errUp.message, "❌", 4000);
+            return;
+          }
+
+          const firmaEmpIdVigente = (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null;
+          const payloadRecibo = {
+            liquidacion_id: liqId,
+            zona_id: String(zonaLiq).toLowerCase(),
+            incluir_firmas: true,
+            firma_usuario_id: firmaEmpIdVigente,
+            firma_negocio_path: rutaNegocio,
+            creado_en: new Date().toISOString(),
+            creado_por: usuarioActual.id,
+            creado_por_email: window.nombreMostrar
+          };
+
+          const { error: errDb } = await sbClient
+            .from('pb_firmas_recibos')
+            .insert(payloadRecibo);
+
+          if (errDb) {
+            mostrarMensaje("Error al asociar firma al recibo: " + errDb.message, "❌", 4000);
+            return;
+          }
+
+          firmasVersionesCache[rutaNegocio] = svg;
+          firmasRecibosPorLiquidacion[liqId] = payloadRecibo;
+          liquidacionIdRegistroFirma = null;
+          cerrarModalCapturaFirma();
+          renderizarHistorial();
+          mostrarMensaje("Firma del recibo guardada.", "✅");
         }
       } catch (err) {
         mostrarMensaje("Error al guardar firma: " + (err && err.message ? err.message : err), "❌", 4000);
