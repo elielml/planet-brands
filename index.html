@@ -6946,9 +6946,12 @@ function cambiarPestana(p) {
         return false;
       }
 
+      const liqRef = liquidacionesGuardadas.find(item => item.id === liquidacionId);
+      const nombreFirmanteDefault = (liqRef && liqRef.cliente) ? liqRef.cliente : 'Representante del negocio';
       const payloadRecibo = {
         liquidacion_id: liquidacionId,
         zona_id: zonaLimpia,
+        firmante_nombre: nombreFirmanteDefault,
         incluir_firmas: true,
         firma_usuario_id: firmaUsuarioId || null,
         firma_negocio_path: rutaNegocio,
@@ -7049,6 +7052,7 @@ function cambiarPestana(p) {
           const payloadRecibo = {
             liquidacion_id: liqId,
             zona_id: String(zonaLiq).toLowerCase(),
+            firmante_nombre: liq.cliente || 'Representante del negocio',
             incluir_firmas: true,
             firma_usuario_id: firmaEmpIdVigente,
             firma_negocio_path: rutaNegocio,
