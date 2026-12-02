@@ -3012,22 +3012,61 @@ function formatearNombreUsuario(valor) {
           mostrarMensaje("Contraseña actualizada con éxito.", "✅");
           limpiarFormGestionUsuarios();
         }
-      } else {
-        // CREAR NUEVO USUARIO
-        const { error } = await sbClient.rpc('admin_crear_usuario', {
-          p_email: email, p_password: password, p_nombre: nombre, p_apellido: apellido
-        });
+} else {
+        // CREAR NUEVO USUARIO VIA EDGE FUNCTION OFICIAL DE SUPABASE AUTH
+        try {
+          if (!password || password.length < 6) {
+            mostrarMensaje("La contraseña debe tener al menos 6 caracteres.", "⚠️");
+            btn.disabled = false;
+            btn.textContent = "+ Crear Usuario";
+            return;
+          }
 
-        if (error) {
-          mostrarMensaje("Error al crear. Verifica que el correo no exista.", "❌");
-        } else {
-          mostrarMensaje("Empleado creado exitosamente.", "✅");
-          limpiarFormGestionUsuarios();
-          cargarListaUsuariosRegistrados();
+          const { data: sessionData } = await sbClient.auth.getSession();
+          const accessToken = sessionData && sessionData.session ? sessionData.session.access_token : null;
+          if (!accessToken) {
+            mostrarMensaje("Sesión no activa. Vuelve a iniciar sesión.", "⚠️", 4000);
+            btn.disabled = false;
+            btn.textContent = "+ Crear Usuario";
+            return;
+          }
+
+          const { data: fnData, error: fnError } = await sbClient.functions.invoke('admin-crear-usuario', {
+            headers: {
+              Authorization: `Bearer ${accessToken}`
+            },
+            body: {
+              email,
+              password,
+              primer_nombre: nombre,
+              primer_apellido: apellido,
+              nombre,
+              apellido
+            }
+          });
+
+          if (fnError) {
+            let detalleErr = fnError.message || "No se pudo crear el usuario.";
+            if (fnError.context && typeof fnError.context.json === 'function') {
+              try {
+                const errJson = await fnError.context.json();
+                if (errJson && (errJson.error || errJson.message)) {
+                  detalleErr = errJson.error || errJson.message;
+                }
+              } catch (eCtx) {}
+            }
+            mostrarMensaje("Error al crear: " + detalleErr, "❌", 4500);
+          } else if (fnData && fnData.error) {
+            mostrarMensaje("Error al crear: " + fnData.error, "❌", 4500);
+          } else {
+            mostrarMensaje("Empleado creado exitosamente.", "✅");
+            limpiarFormGestionUsuarios();
+            cargarListaUsuariosRegistrados();
+          }
+        } catch (errCatch) {
+          mostrarMensaje("Error al crear: " + (errCatch && errCatch.message ? errCatch.message : "Fallo de conexión."), "❌", 4500);
         }
       }
-      btn.disabled = false;
-    }
 
     function alternarBloqueZona(zona) {
       const activo = document.getElementById(zona === 'cibao' ? 'chkCibaoActivo' : 'chkSurActivo').checked;
