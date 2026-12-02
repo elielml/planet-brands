@@ -3212,8 +3212,9 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       const liq = liquidacionesGuardadas.find(item => item.id === id);
       if (!liq) return;
       const recFirma = firmasRecibosPorLiquidacion[id];
-      if (recFirma && recFirma.incluir_firmas && recFirma.firma_negocio_path) {
-        const svgNegocio = await descargarSvgFirmaDesdeStorage(recFirma.firma_negocio_path);
+      const rutaNegocioGuardada = recFirma ? (recFirma.firma_negocio_path || recFirma.storage_path) : null;
+      if (recFirma && recFirma.incluir_firmas && rutaNegocioGuardada) {
+        const svgNegocio = await descargarSvgFirmaDesdeStorage(rutaNegocioGuardada);
         const svgEmpleado = recFirma.firma_usuario_id
           ? await obtenerSvgFirmaUsuarioPorId(recFirma.firma_usuario_id)
           : null;
@@ -6954,6 +6955,7 @@ function cambiarPestana(p) {
         firmante_nombre: nombreFirmanteDefault,
         incluir_firmas: true,
         firma_usuario_id: firmaUsuarioId || null,
+        storage_path: rutaNegocio,
         firma_negocio_path: rutaNegocio,
         creado_en: creadoEnIso || new Date().toISOString(),
         creado_por: usuarioActual.id,
@@ -7055,6 +7057,7 @@ function cambiarPestana(p) {
             firmante_nombre: liq.cliente || 'Representante del negocio',
             incluir_firmas: true,
             firma_usuario_id: firmaEmpIdVigente,
+            storage_path: rutaNegocio,
             firma_negocio_path: rutaNegocio,
             creado_en: new Date().toISOString(),
             creado_por: usuarioActual.id,
