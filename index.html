@@ -3067,6 +3067,9 @@ function formatearNombreUsuario(valor) {
           mostrarMensaje("Error al crear: " + (errCatch && errCatch.message ? errCatch.message : "Fallo de conexión."), "❌", 4500);
         }
       }
+      btn.disabled = false;
+      btn.textContent = id ? "Actualizar Contraseña" : "+ Crear Usuario";
+    }
 
     function alternarBloqueZona(zona) {
       const activo = document.getElementById(zona === 'cibao' ? 'chkCibaoActivo' : 'chkSurActivo').checked;
