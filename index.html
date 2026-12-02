@@ -145,7 +145,7 @@
   </div>
 
   <!-- MODAL DE CAPTURA MANUSCRITA (FIRMA PERSONAL O FIRMA DEL REPRESENTANTE DEL NEGOCIO) -->
-  <div id="modalCapturaFirma" class="hidden fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-1.5 sm:p-3 backdrop-blur-sm">
+  <div id="modalCapturaFirma" class="hidden fixed inset-0 bg-slate-950/95 z-[60] flex items-center justify-center p-1.5 sm:p-3 backdrop-blur-sm">
     <div id="panelCapturaFirma" class="bg-white w-full max-w-none sm:max-w-5xl h-[96dvh] sm:h-[82vh] max-h-[96dvh] rounded-2xl shadow-2xl p-2.5 sm:p-4 border border-slate-200 flex flex-col justify-between gap-2">
       <div class="space-y-1.5 border-b border-slate-100 pb-2">
         <div class="flex items-center justify-between gap-2">
@@ -6961,30 +6961,50 @@ function cambiarPestana(p) {
     }
 
     async function confirmarCapturaFirma() {
+      const btn = document.getElementById('btnConfirmarCapturaFirma');
       const svg = construirSvgOptimizadoCaptura();
       if (!svg) {
         mostrarMensaje("Dibuja la firma antes de guardar.", "⚠️");
         return;
       }
 
-      if (modoCapturaFirmaActual === 'personal') {
-        const ok = await guardarFirmaPersonalEnSupabase(svg);
-        if (ok) {
-          cerrarModalCapturaFirma();
-          renderizarBloqueFirmaPerfil();
-          mostrarMensaje("Firma personal guardada.", "✅");
-        }
+      if (!usuarioActual || !usuarioActual.id) {
+        mostrarMensaje("Sesión no activa. Vuelve a iniciar sesión.", "⚠️", 3500);
         return;
       }
 
-      if (modoCapturaFirmaActual === 'negocio') {
-        firmaNegocioTemporal = {
-          svg,
-          creadoEn: new Date().toISOString()
-        };
-        actualizarBotonFirmaNegocioCuadre();
-        cerrarModalCapturaFirma();
-        mostrarMensaje("Firma del representante del negocio agregada al recibo.", "✅");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Guardando...";
+      }
+
+      try {
+        if (modoCapturaFirmaActual === 'personal') {
+          const ok = await guardarFirmaPersonalEnSupabase(svg);
+          if (ok) {
+            cerrarModalCapturaFirma();
+            renderizarBloqueFirmaPerfil();
+            mostrarMensaje("Firma personal guardada.", "✅");
+          }
+          return;
+        }
+
+        if (modoCapturaFirmaActual === 'negocio') {
+          firmaNegocioTemporal = {
+            svg,
+            creadoEn: new Date().toISOString()
+          };
+          actualizarBotonFirmaNegocioCuadre();
+          cerrarModalCapturaFirma();
+          mostrarMensaje("Firma del representante del negocio agregada al recibo.", "✅");
+        }
+      } catch (err) {
+        mostrarMensaje("Error al guardar firma: " + (err && err.message ? err.message : err), "❌", 4000);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = "💾 Guardar Firma";
+        }
       }
     }
   </script>
