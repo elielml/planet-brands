@@ -3450,12 +3450,9 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
 
       if (recFirma && recFirma.incluir_firmas && recFirma.firma_negocio_path) {
         const svgNegocio = await descargarSvgFirmaDesdeStorage(recFirma.firma_negocio_path);
-        let svgEmpleado = recFirma.firma_usuario_id
+        const svgEmpleado = recFirma.firma_usuario_id
           ? await obtenerSvgFirmaUsuarioPorId(recFirma.firma_usuario_id)
           : null;
-        if (!svgEmpleado && firmaPersonalVigente && firmaPersonalVigente.svg) {
-          svgEmpleado = firmaPersonalVigente.svg;
-        }
         poblarYDispararTicket({
           ...liq,
           incluirFirmas: Boolean(svgNegocio),
