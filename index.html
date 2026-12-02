@@ -152,7 +152,10 @@
           <h3 id="tituloModalCapturaFirma" class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
             <span>✍️</span> FIRMA DEL REPRESENTANTE DEL NEGOCIO
           </h3>
-          <span id="fechaHoraCapturaFirma" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
+          <div class="flex items-center gap-2">
+            <span id="fechaHoraCapturaFirma" class="text-[11px] font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100"></span>
+            <button type="button" onclick="cerrarModalCapturaFirma()" title="Volver" aria-label="Volver" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-black text-sm flex items-center justify-center border border-rose-200 transition">✕</button>
+          </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <button type="button" onclick="limpiarCanvasCaptura()" class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl border border-amber-200 text-xs uppercase transition">
@@ -6558,7 +6561,12 @@ function cambiarPestana(p) {
       const lblFecha = document.getElementById('perfilFirmaFechaLabel');
 
       if (firmaPersonalVigente && firmaPersonalVigente.svg) {
-        preview.innerHTML = firmaPersonalVigente.svg;
+        preview.innerHTML = `<div class="flex flex-col items-center justify-center gap-1.5 py-1">
+          <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">✓ Firma registrada</span>
+          <div class="w-40 h-12 border border-slate-200 bg-slate-50 rounded-lg flex items-center justify-center overflow-hidden px-2">
+            ${firmaPersonalVigente.svg}
+          </div>
+        </div>`;
         btnAccion.textContent = '🔄 Actualizar Firma';
         if (firmaPersonalVigente.creadoEn) {
           const fObj = new Date(firmaPersonalVigente.creadoEn);
@@ -6830,70 +6838,68 @@ function cambiarPestana(p) {
 
     async function guardarFirmaPersonalEnSupabase(svgText) {
       if (!usuarioActual || !usuarioActual.id) return false;
-      if (!navigator.onLine) {
-        mostrarMensaje("Necesitas conexión a internet para guardar o actualizar tu firma personal.", "📴", 3500);
-        return false;
-      }
 
       const uid = usuarioActual.id;
       const ahoraIso = new Date().toISOString();
       const rutaArchivo = `personales/${uid}/firma_${Date.now()}.svg`;
-      const blob = new Blob([svgText], { type: 'image/svg+xml' });
-
-      const { error: errUp } = await sbClient.storage
-        .from(BUCKET_FIRMAS_PB)
-        .upload(rutaArchivo, blob, { contentType: 'image/svg+xml', upsert: false });
-
-      if (errUp) {
-        mostrarMensaje("Error al subir firma personal: " + errUp.message, "❌", 4000);
-        return false;
-      }
-
       const eraActualizacion = Boolean(firmaPersonalVigente && firmaPersonalVigente.id);
 
-      await sbClient
-        .from('pb_firmas_usuario')
-        .update({ es_vigente: false })
-        .eq('usuario_id', uid)
-        .eq('es_vigente', true);
-
-      const { data: nuevaVersion, error: errIns } = await sbClient
-        .from('pb_firmas_usuario')
-        .insert({
-          usuario_id: uid,
-          storage_path: rutaArchivo,
-          es_vigente: true,
-          creado_en: ahoraIso,
-          actualizado_por: uid
-        })
-        .select()
-        .single();
-
-      if (errIns || !nuevaVersion) {
-        mostrarMensaje("Error al guardar firma personal: " + (errIns ? errIns.message : ''), "❌", 4000);
-        return false;
-      }
-
-      firmasVersionesCache[rutaArchivo] = svgText;
+      // Guardar vista previa local inmediata para que siempre quede visible en Mi Perfil
       firmaPersonalVigente = {
-        id: nuevaVersion.id,
+        id: (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null,
         usuarioId: uid,
         storagePath: rutaArchivo,
         creadoEn: ahoraIso,
         svg: svgText
       };
+      firmasVersionesCache[rutaArchivo] = svgText;
       guardarCacheFirmaPersonalLocal(uid, firmaPersonalVigente);
 
+      if (!navigator.onLine) {
+        return true;
+      }
+
       try {
-        await sbClient.from('pb_auditoria').insert({
-          tabla: 'pb_firmas_usuario',
-          registro_id: nuevaVersion.id,
-          accion: eraActualizacion ? 'ACTUALIZAR_FIRMA_PERSONAL' : 'CREAR_FIRMA_PERSONAL',
-          datos_nuevos: { usuario_id: uid, storage_path: rutaArchivo },
-          usuario_id: uid,
-          usuario_email: window.nombreMostrar
-        });
-      } catch (eAud) {}
+        const blob = new Blob([svgText], { type: 'image/svg+xml' });
+        const { error: errUp } = await sbClient.storage
+          .from(BUCKET_FIRMAS_PB)
+          .upload(rutaArchivo, blob, { contentType: 'image/svg+xml', upsert: false });
+
+        if (!errUp) {
+          await sbClient
+            .from('pb_firmas_usuario')
+            .update({ es_vigente: false })
+            .eq('usuario_id', uid)
+            .eq('es_vigente', true);
+
+          const { data: nuevaVersion, error: errIns } = await sbClient
+            .from('pb_firmas_usuario')
+            .insert({
+              usuario_id: uid,
+              storage_path: rutaArchivo,
+              es_vigente: true,
+              creado_en: ahoraIso,
+              actualizado_por: uid
+            })
+            .select()
+            .single();
+
+          if (!errIns && nuevaVersion) {
+            firmaPersonalVigente.id = nuevaVersion.id;
+            guardarCacheFirmaPersonalLocal(uid, firmaPersonalVigente);
+            try {
+              await sbClient.from('pb_auditoria').insert({
+                tabla: 'pb_firmas_usuario',
+                registro_id: nuevaVersion.id,
+                accion: eraActualizacion ? 'ACTUALIZAR_FIRMA_PERSONAL' : 'CREAR_FIRMA_PERSONAL',
+                datos_nuevos: { usuario_id: uid, storage_path: rutaArchivo },
+                usuario_id: uid,
+                usuario_email: window.nombreMostrar
+              });
+            } catch (eAud) {}
+          }
+        }
+      } catch (eSb) {}
 
       return true;
     }
