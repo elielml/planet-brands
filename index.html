@@ -296,6 +296,134 @@
     </div>
   </div>
 
+  <!-- MODAL DE VISTA PREVIA AMPLIABLE DEL RECIBO TÉRMICO (58 MM) -->
+  <div id="modalVistaPreviaTicket" class="hidden fixed inset-0 bg-slate-950/85 z-[65] flex flex-col items-center justify-between p-3 sm:p-5 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[94dvh] overflow-hidden">
+      <div class="px-4 py-3 bg-blue-900 text-white flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xs sm:text-sm font-black uppercase tracking-wide">🧾 Vista Previa · Recibo 58 mm</h3>
+          <p class="text-[10px] text-blue-200">Presentación visual · El zoom no altera la impresión</p>
+        </div>
+        <button type="button" onclick="cerrarVistaPreviaTicket()" aria-label="Cerrar vista previa" class="w-8 h-8 rounded-lg bg-blue-800 hover:bg-rose-600 text-white font-black text-sm flex items-center justify-center transition">✕</button>
+      </div>
+
+      <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+        <span class="font-bold text-slate-600">Zoom: <span id="labelZoomPreviewTicket" class="font-mono font-black text-blue-950">100%</span></span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="ajustarZoomPreviewTicket(-0.15)" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-black rounded-lg border border-slate-300 transition">−</button>
+          <button type="button" onclick="resetZoomPreviewTicket()" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-bold rounded-lg border border-slate-300 text-[11px] uppercase transition">100%</button>
+          <button type="button" onclick="ajustarZoomPreviewTicket(0.15)" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-black rounded-lg border border-slate-300 transition">+</button>
+        </div>
+      </div>
+
+      <div id="scrollContenedorPreviewTicket" class="flex-1 overflow-auto bg-slate-200/80 p-4 flex justify-center items-start">
+        <div id="escaladorPreviewTicket" style="transform: scale(1); transform-origin: top center; transition: transform 0.15s ease;">
+          <div id="lienzoPreview58mm" class="bg-white text-black font-mono text-[11px] leading-tight shadow-md border border-slate-300" style="width: 58mm; min-width: 58mm; max-width: 58mm; padding: 2mm;">
+            <div class="text-center pb-2 border-b border-dashed border-black">
+              <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
+              <p class="font-bold text-[11px] uppercase tracking-wider" id="prevTicketZonaRuta">RUTA CIBAO</p>
+              <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
+              <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
+              <p class="text-[9px] text-gray-700">info@pbrands.net</p>
+            </div>
+
+            <div class="py-1.5 border-b border-dashed border-black text-[10px]">
+              <div class="flex justify-between">
+                <span>COMPROBANTE:</span>
+                <span class="font-black" id="prevTicketNoComprobante">No. 7000</span>
+              </div>
+              <div class="flex justify-between">
+                <span>Fecha:</span>
+                <span class="font-bold" id="prevTicketFecha">--/--/----</span>
+              </div>
+              <div class="mt-1">
+                <span class="block">Nombre del negocio:</span>
+                <p class="font-black text-[11px] uppercase" id="prevTicketCliente">NOMBRE CLIENTE</p>
+              </div>
+            </div>
+
+            <div class="py-1.5 border-b border-dashed border-black">
+              <p class="font-black text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
+              <table class="w-full text-[10px]">
+                <thead>
+                  <tr class="border-b border-black">
+                    <th class="text-left">DENOM.</th>
+                    <th class="text-center">CANTIDAD</th>
+                    <th class="text-right">SUBTOTAL (RD$)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dotted divide-gray-400">
+                  <tr>
+                    <td>RD$ 5</td>
+                    <td class="text-center" id="prevTicketCant5">0</td>
+                    <td class="text-right" id="prevTicketSub5">$ 0</td>
+                  </tr>
+                  <tr>
+                    <td>RD$ 10</td>
+                    <td class="text-center" id="prevTicketCant10">0</td>
+                    <td class="text-right" id="prevTicketSub10">$ 0</td>
+                  </tr>
+                  <tr>
+                    <td>RD$ 25</td>
+                    <td class="text-center" id="prevTicketCant25">0</td>
+                    <td class="text-right" id="prevTicketSub25">$ 0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="py-1.5 border-b border-dashed border-black text-[11px] space-y-0.5">
+              <div class="flex justify-between font-bold">
+                <span>Total:</span>
+                <span id="prevTicketTotalBruto">$ 0</span>
+              </div>
+              <div class="flex justify-between">
+                <span id="prevTicketLabelComision">Comisión (25%):</span>
+                <span id="prevTicketComision">$ 0</span>
+              </div>
+              <div class="flex justify-between font-black text-xs pt-1 border-t border-black">
+                <span>Diferencia:</span>
+                <span id="prevTicketDiferencia">$ 0</span>
+              </div>
+            </div>
+
+            <div class="py-1.5 border-b border-dashed border-black text-[9px]">
+              <p class="font-bold uppercase mb-1">POR CONCEPTO DE:</p>
+              <div class="grid grid-cols-2 gap-1">
+                <span id="prevCheckDulces">☐ Dulces</span>
+                <span id="prevCheckKiddie">☐ Kiddie Rides</span>
+                <span id="prevCheckPeluches">☐ Peluches</span>
+                <span id="prevCheckBoxing">☐ Boxing Machine</span>
+              </div>
+            </div>
+
+            <div id="prevTicketSeccionFirmas" class="hidden pt-5 pb-2 text-center text-[9px] space-y-3">
+              <div>
+                <div id="prevTicketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
+                <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
+                <p class="uppercase font-bold">REPRESENTANTE PLANET BRANDS</p>
+              </div>
+              <div>
+                <div id="prevTicketFirmaNegocioContenedor" class="hidden pb-firma-slot"></div>
+                <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
+                <p class="uppercase font-bold">REPRESENTANTE DEL NEGOCIO</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 bg-white border-t border-slate-200 flex gap-2">
+        <button type="button" onclick="cerrarVistaPreviaTicket()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
+          Cerrar
+        </button>
+        <button type="button" onclick="imprimirDesdeVistaPrevia()" class="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
+          <span>🖨️ Imprimir</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DE ACCESO / LOGIN -->
   <div id="modalAuth" class="hidden fixed inset-0 bg-slate-900/90 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 border border-slate-200">
@@ -3139,6 +3267,88 @@ function formatearNombreUsuario(valor) {
         contNeg.classList.add('hidden');
       }
 
+      sincronizarVistaPreviaTicket();
+      resetZoomPreviewTicket();
+      const modalPrev = document.getElementById('modalVistaPreviaTicket');
+      if (modalPrev) modalPrev.classList.remove('hidden');
+    }
+
+    let zoomPreviewTicket = 1;
+
+    function sincronizarVistaPreviaTicket() {
+      const idsTexto = [
+        ['ticketZonaRuta', 'prevTicketZonaRuta'],
+        ['ticketNoComprobante', 'prevTicketNoComprobante'],
+        ['ticketFecha', 'prevTicketFecha'],
+        ['ticketCliente', 'prevTicketCliente'],
+        ['ticketCant5', 'prevTicketCant5'],
+        ['ticketSub5', 'prevTicketSub5'],
+        ['ticketCant10', 'prevTicketCant10'],
+        ['ticketSub10', 'prevTicketSub10'],
+        ['ticketCant25', 'prevTicketCant25'],
+        ['ticketSub25', 'prevTicketSub25'],
+        ['ticketTotalBruto', 'prevTicketTotalBruto'],
+        ['ticketLabelComision', 'prevTicketLabelComision'],
+        ['ticketComision', 'prevTicketComision'],
+        ['ticketDiferencia', 'prevTicketDiferencia'],
+        ['checkDulces', 'prevCheckDulces'],
+        ['checkKiddie', 'prevCheckKiddie'],
+        ['checkPeluches', 'prevCheckPeluches'],
+        ['checkBoxing', 'prevCheckBoxing']
+      ];
+      idsTexto.forEach(([srcId, dstId]) => {
+        const sEl = document.getElementById(srcId);
+        const dEl = document.getElementById(dstId);
+        if (sEl && dEl) dEl.textContent = sEl.textContent;
+      });
+
+      const secSrc = document.getElementById('ticketSeccionFirmas');
+      const secDst = document.getElementById('prevTicketSeccionFirmas');
+      const empSrc = document.getElementById('ticketFirmaEmpleadoContenedor');
+      const empDst = document.getElementById('prevTicketFirmaEmpleadoContenedor');
+      const negSrc = document.getElementById('ticketFirmaNegocioContenedor');
+      const negDst = document.getElementById('prevTicketFirmaNegocioContenedor');
+
+      if (secSrc && secDst) {
+        secDst.classList.toggle('hidden', secSrc.classList.contains('hidden'));
+      }
+      if (empSrc && empDst) {
+        empDst.innerHTML = empSrc.innerHTML;
+        empDst.classList.toggle('hidden', empSrc.classList.contains('hidden'));
+      }
+      if (negSrc && negDst) {
+        negDst.innerHTML = negSrc.innerHTML;
+        negDst.classList.toggle('hidden', negSrc.classList.contains('hidden'));
+      }
+    }
+
+    function aplicarZoomPreviewTicket() {
+      const esc = document.getElementById('escaladorPreviewTicket');
+      const lbl = document.getElementById('labelZoomPreviewTicket');
+      if (esc) {
+        esc.style.transform = `scale(${zoomPreviewTicket.toFixed(2)})`;
+      }
+      if (lbl) {
+        lbl.textContent = `${Math.round(zoomPreviewTicket * 100)}%`;
+      }
+    }
+
+    function ajustarZoomPreviewTicket(delta) {
+      zoomPreviewTicket = Math.min(2, Math.max(0.7, Number((zoomPreviewTicket + delta).toFixed(2))));
+      aplicarZoomPreviewTicket();
+    }
+
+    function resetZoomPreviewTicket() {
+      zoomPreviewTicket = 1;
+      aplicarZoomPreviewTicket();
+    }
+
+    function cerrarVistaPreviaTicket() {
+      const modalPrev = document.getElementById('modalVistaPreviaTicket');
+      if (modalPrev) modalPrev.classList.add('hidden');
+    }
+
+    function imprimirDesdeVistaPrevia() {
       window.print();
     }
 
