@@ -18,22 +18,53 @@
     .seccion-oculta { display: none !important; }
 
     /* ESTILOS DE IMPRESIÓN TÉRMICA */
+    @page {
+      size: 58mm;
+      margin: 0;
+    }
+
     @media print {
-      body * { visibility: hidden !important; }
-      #ticketImpresion, #ticketImpresion * { visibility: visible !important; }
+      html, body {
+        width: 58mm !important;
+        max-width: 58mm !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+      }
+      header,
+      #barraSelectorZona,
+      #navegacionApp,
+      #contenedorPrincipal,
+      #modalAuth,
+      #modalMiPerfil,
+      #modalCapturaFirma,
+      #modalDetallesZona,
+      #modalConfirmacionPropio,
+      #modalVistaPreviaTicket,
+      #notificacionFlotante {
+        display: none !important;
+      }
+      body > *:not(#ticketImpresion) {
+        display: none !important;
+      }
       #ticketImpresion {
         display: block !important;
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100% !important;
+        position: static !important;
+        width: 58mm !important;
+        min-width: 58mm !important;
         max-width: 58mm !important;
-        padding: 2mm !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 1.5mm 2mm !important;
+        overflow: visible !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
         font-family: 'Courier New', Courier, monospace !important;
         color: #000 !important;
         background: #fff !important;
       }
-      @page { margin: 0; size: auto; }
     }
     
   html { font-size: 17px !important; } /* Aumenta el tamaño base de la letra */
@@ -3401,12 +3432,30 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
     async function reimprimirLiquidacion(id) {
       const liq = liquidacionesGuardadas.find(item => item.id === id);
       if (!liq) return;
-      const recFirma = firmasRecibosPorLiquidacion[id];
+
+      let recFirma = firmasRecibosPorLiquidacion[id];
+      if (!recFirma && navigator.onLine && typeof id === 'number') {
+        try {
+          const { data: frRow } = await sbClient
+            .from('pb_firmas_recibos')
+            .select('*')
+            .eq('liquidacion_id', id)
+            .maybeSingle();
+          if (frRow) {
+            recFirma = frRow;
+            firmasRecibosPorLiquidacion[id] = frRow;
+          }
+        } catch (eFr) {}
+      }
+
       if (recFirma && recFirma.incluir_firmas && recFirma.firma_negocio_path) {
         const svgNegocio = await descargarSvgFirmaDesdeStorage(recFirma.firma_negocio_path);
-        const svgEmpleado = recFirma.firma_usuario_id
+        let svgEmpleado = recFirma.firma_usuario_id
           ? await obtenerSvgFirmaUsuarioPorId(recFirma.firma_usuario_id)
           : null;
+        if (!svgEmpleado && firmaPersonalVigente && firmaPersonalVigente.svg) {
+          svgEmpleado = firmaPersonalVigente.svg;
+        }
         poblarYDispararTicket({
           ...liq,
           incluirFirmas: Boolean(svgNegocio),
