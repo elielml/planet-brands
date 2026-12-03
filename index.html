@@ -2869,7 +2869,7 @@ function formatearNombreUsuario(valor) {
     // ==========================================
     // SECCIÓN DE PERMISOS SUPERADMIN 
     // ==========================================
-   async function cargarListaUsuariosRegistrados() {
+  async function cargarListaUsuariosRegistrados() {
       if (!esSuperAdmin) return;
       const cont = document.getElementById('listaTarjetasUsuarios');
       const msgVacio = document.getElementById('mensajeSinUsuarios');
@@ -2903,22 +2903,67 @@ function formatearNombreUsuario(valor) {
           fechaRegistro = partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : parteFecha;
         }
 
+        const nombreMostrarCard = (u.nombre_completo && u.nombre_completo.trim())
+          ? u.nombre_completo.trim()
+          : 'Sin nombre registrado';
+
         const card = document.createElement('div');
         card.className = "bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5 shadow-sm";
         card.innerHTML = `
           <div class="space-y-1 w-full sm:w-auto">
-            <span class="font-bold text-slate-900 text-xs block break-all">${u.email}</span>
-            <div class="flex items-center gap-2">
+            <span class="font-black text-slate-900 text-sm block">${nombreMostrarCard}</span>
+            <span class="font-semibold text-slate-600 text-xs block break-all">${u.email}</span>
+            <div class="flex items-center gap-2 pt-0.5">
               <span class="text-[10px] text-slate-400">Registrado: ${fechaRegistro}</span>
               <div class="flex items-center gap-1">${zonasEtiqueta.join(' ')}</div>
             </div>
           </div>
-          <button type="button" onclick="seleccionarUsuarioParaPermisos('${u.id}', '${u.email}')" class="w-full sm:w-auto bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center justify-center gap-1">
-            <span>⚙️ Configurar</span>
-          </button>
+          <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <button type="button" onclick="seleccionarUsuarioParaPermisos('${u.id}', '${u.email}')" class="w-full sm:w-auto bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center justify-center gap-1">
+              <span>⚙️ Configurar</span>
+            </button>
+            <button type="button" onclick="eliminarUsuarioEmpleado('${u.id}', '${u.email}')" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase transition flex items-center justify-center gap-1">
+              <span>🗑️ Eliminar</span>
+            </button>
+          </div>
         `;
         cont.appendChild(card);
       });
+    }
+
+    async function eliminarUsuarioEmpleado(userId, email) {
+      if (!esSuperAdmin) return;
+      const confirmado = await pedirConfirmacion(
+        `¿Estás seguro de que deseas eliminar permanentemente el acceso de ${email}?`,
+        "ELIMINAR EMPLEADO",
+        "🗑️"
+      );
+      if (!confirmado) return;
+
+      try {
+        const { data: sessionData } = await sbClient.auth.getSession();
+        const accessToken = sessionData && sessionData.session ? sessionData.session.access_token : null;
+        if (!accessToken) {
+          mostrarMensaje("Sesión no activa. Vuelve a iniciar sesión.", "⚠️", 4000);
+          return;
+        }
+
+        const { data: fnData, error: fnError } = await sbClient.functions.invoke('admin-eliminar-usuario', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: { user_id: userId }
+        });
+
+        if (fnError || (fnData && fnData.error)) {
+          const msg = (fnData && fnData.error) || (fnError && fnError.message) || "No se pudo eliminar.";
+          mostrarMensaje("Error al eliminar: " + msg, "❌", 4500);
+          return;
+        }
+
+        mostrarMensaje(`Acceso de ${email} eliminado.`, "✅");
+        cargarListaUsuariosRegistrados();
+      } catch (err) {
+        mostrarMensaje("Error de conexión al eliminar.", "❌", 4000);
+      }
     }
 
     async function seleccionarUsuarioParaPermisos(userId, email) {
