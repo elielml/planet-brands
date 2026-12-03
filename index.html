@@ -2953,9 +2953,21 @@ function formatearNombreUsuario(valor) {
           body: { user_id: userId }
         });
 
-        if (fnError || (fnData && fnData.error)) {
-          const msg = (fnData && fnData.error) || (fnError && fnError.message) || "No se pudo eliminar.";
-          mostrarMensaje("Error al eliminar: " + msg, "❌", 4500);
+        if (fnError) {
+          let msg = fnError.message || "No se pudo eliminar.";
+          if (fnError.context && typeof fnError.context.json === 'function') {
+            try {
+              const errJson = await fnError.context.json();
+              if (errJson && (errJson.error || errJson.message)) {
+                msg = errJson.error || errJson.message;
+              }
+            } catch (eCtx) {}
+          }
+          mostrarMensaje("Error al eliminar: " + msg, "❌", 5000);
+          return;
+        }
+        if (fnData && fnData.error) {
+          mostrarMensaje("Error al eliminar: " + fnData.error, "❌", 5000);
           return;
         }
 
