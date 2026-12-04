@@ -1751,8 +1751,11 @@
     let liquidacionIdRegistroFirma = null;
 
     async function abrirFirmaDesdeRegistro(liquidacionId) {
-      const liq = liquidacionesGuardadas.find(x => x.id === liquidacionId);
-      if (!liq) return;
+      const liq = liquidacionesGuardadas.find(x => String(x.id) === String(liquidacionId));
+      if (!liq) {
+        mostrarMensaje("No se encontró el registro seleccionado para firmar.", "⚠️", 3000);
+        return;
+      }
       if (!tienePermiso('crear', liq.zona_id) && !tienePermiso('editar', liq.zona_id)) {
         mostrarMensaje("No tienes permiso para gestionar firmas en esta zona.", "⛔", 3500);
         return;
@@ -8164,7 +8167,7 @@ function cambiarPestana(p) {
 
         if (modoCapturaFirmaActual === 'registro' && liquidacionIdRegistroFirma) {
           const liqId = liquidacionIdRegistroFirma;
-          const liq = liquidacionesGuardadas.find(x => x.id === liqId);
+          const liq = liquidacionesGuardadas.find(x => String(x.id) === String(liqId));
           if (!liq) return;
           const zonaLiq = liq.zona_id || zonaActiva || 'cibao';
           const ts = Date.now();
