@@ -1946,6 +1946,530 @@
     let colaOffline = [];
     let sincronizandoCola = false;
 
+// ================= MOTOR OFFLINE-FIRST (INDEXEDDB + IDEMPOTENCIA + SYNC) =================
+    const PB_IDB_NAME = 'PlanetBrandsOfflineDB';
+    const PB_IDB_VERSION = 1;
+    let pbIdbInstance = null;
+    let estadoSyncVisual = 'sincronizado'; // 'guardado_local' | 'pendiente' | 'sincronizando' | 'sincronizado'
+    let timerReintentoSync = null;
+    let backoffMsActual = 3000;
+
+    function generarIdOperacion() {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return 'op_' + crypto.randomUUID();
+      }
+      return 'op_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+    }
+
+    function abrirPBIndexedDB() {
+      return new Promise((resolve, reject) => {
+        if (pbIdbInstance) {
+          resolve(pbIdbInstance);
+          return;
+        }
+        if (typeof indexedDB === 'undefined') {
+          reject(new Error('IndexedDB no disponible en este navegador.'));
+          return;
+        }
+        const req = indexedDB.open(PB_IDB_NAME, PB_IDB_VERSION);
+        req.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains('operaciones_pendientes')) {
+            const storeOps = db.createObjectStore('operaciones_pendientes', { keyPath: 'idOperacion' });
+            storeOps.createIndex('ownerUserId', 'ownerUserId', { unique: false });
+            storeOps.createIndex('estado', 'estado', { unique: false });
+            storeOps.createIndex('creadoEn', 'creadoEn', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('registros_locales')) {
+            const storeReg = db.createObjectStore('registros_locales', { keyPath: 'idLocal' });
+            storeReg.createIndex('ownerUserId', 'ownerUserId', { unique: false });
+            storeReg.createIndex('tablaDestino', 'tablaDestino', { unique: false });
+            storeReg.createIndex('idOperacion', 'idOperacion', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('meta_local')) {
+            db.createObjectStore('meta_local', { keyPath: 'clave' });
+          }
+        };
+        req.onsuccess = (event) => {
+          pbIdbInstance = event.target.result;
+          resolve(pbIdbInstance);
+        };
+        req.onerror = () => {
+          reject(req.error || new Error('No se pudo abrir IndexedDB.'));
+        };
+      });
+    }
+
+    async function idbPut(storeName, value) {
+      const db = await abrirPBIndexedDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.put(value);
+        req.onsuccess = () => resolve(value);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbGetAll(storeName) {
+      const db = await abrirPBIndexedDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbDelete(storeName, key) {
+      const db = await abrirPBIndexedDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const req = store.delete(key);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function migrarColaLegacySiExiste() {
+      try {
+        const rawLegacy = localStorage.getItem(CLAVE_COLA_OFFLINE);
+        if (!rawLegacy) return;
+        const parsed = JSON.parse(rawLegacy);
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          localStorage.removeItem(CLAVE_COLA_OFFLINE);
+          return;
+        }
+        for (const item of parsed) {
+          if (!item || typeof item !== 'object') continue;
+          const idOp = item.idOperacion || item.idCola || generarIdOperacion();
+          const ownerDetectado = item.ownerUserId || (item.payload && item.payload.creado_por) || null;
+          const payloadConOp = item.payload ? { ...item.payload, id_operacion: item.payload.id_operacion || idOp } : null;
+          const opMigrada = {
+            idOperacion: idOp,
+            idCola: item.idCola || idOp,
+            tipo: item.tipo || 'INSERT_LIQUIDACION',
+            ownerUserId: ownerDetectado,
+            ownerEmail: item.ownerEmail || (item.payload && item.payload.creado_por_email) || null,
+            zonaId: item.zonaId || (item.payload && item.payload.zona_id) || 'cibao',
+            payload: payloadConOp,
+            firmaRecibo: item.firmaRecibo || null,
+            estado: ownerDetectado ? 'pendiente_sincronizacion' : 'sin_propietario_pendiente',
+            pasoActual: 0,
+            resultadoParcial: {},
+            intentos: Number(item.intentos) || 0,
+            ultimoError: null,
+            creadoEn: item.creadoEn || new Date().toISOString(),
+            actualizadoEn: new Date().toISOString()
+          };
+          await idbPut('operaciones_pendientes', opMigrada);
+        }
+        localStorage.removeItem(CLAVE_COLA_OFFLINE);
+      } catch (errMig) {
+        console.error('Error migrando cola legacy:', errMig);
+      }
+    }
+
+    async function refrescarEstadoColaLocal() {
+      try {
+        await abrirPBIndexedDB();
+        const todas = await idbGetAll('operaciones_pendientes');
+        // Si hubo cierre/reinicio mientras estaba 'sincronizando', devolver a 'pendiente_sincronizacion'
+        for (const op of todas) {
+          if (op.estado === 'sincronizando') {
+            op.estado = 'pendiente_sincronizacion';
+            op.actualizadoEn = new Date().toISOString();
+            await idbPut('operaciones_pendientes', op);
+          }
+        }
+        const uidActual = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+        colaOffline = todas
+          .filter(op => op.estado !== 'sincronizado')
+          .filter(op => !uidActual || op.ownerUserId === uidActual || op.ownerUserId === null)
+          .sort((a, b) => String(a.creadoEn || '').localeCompare(String(b.creadoEn || '')));
+
+        const sinDueno = colaOffline.filter(op => !op.ownerUserId).length;
+        if (sinDueno > 0 && esSuperAdmin) {
+          mostrarMensaje(
+            `Hay ${sinDueno} operación(es) antigua(s) sin propietario identificado en el respaldo local. Revise antes de sincronizar.`,
+            "⚠️",
+            5000
+          );
+        }
+      } catch (eRef) {
+        if (!Array.isArray(colaOffline)) colaOffline = [];
+      }
+      actualizarIndicadorSync();
+    }
+
+    function setEstadoSyncVisual(nuevoEstado, detallePendientes = null) {
+      estadoSyncVisual = nuevoEstado;
+      actualizarIndicadorSync(detallePendientes);
+    }
+
+    function actualizarIndicadorSync(detallePendientes = null) {
+      const ind = document.getElementById('indicadorAutoSync');
+      if (!ind) return;
+      const uidActual = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+      const pendientesUsuario = colaOffline.filter(op => !uidActual || op.ownerUserId === uidActual);
+      const pend = typeof detallePendientes === 'number' ? detallePendientes : pendientesUsuario.length;
+      const online = navigator.onLine;
+
+      if (estadoSyncVisual === 'sincronizando' || sincronizandoCola) {
+        ind.innerHTML = `<span>🔄</span> Sincronizando (${pend})...`;
+        ind.className = "text-[10px] bg-blue-900 text-sky-200 border border-sky-400/50 px-2 py-1 rounded-md font-bold flex items-center gap-1";
+      } else if (estadoSyncVisual === 'guardado_local' && pend > 0) {
+        ind.innerHTML = `<span>💾</span> Guardado local (${pend} pend.)`;
+        ind.className = "text-[10px] bg-amber-900/90 text-amber-200 border border-amber-500/60 px-2 py-1 rounded-md font-bold flex items-center gap-1";
+      } else if (pend > 0) {
+        ind.innerHTML = `<span>⏳</span> Pendiente sync (${pend})`;
+        ind.className = "text-[10px] bg-amber-900/80 text-amber-200 border border-amber-500/50 px-2 py-1 rounded-md font-bold flex items-center gap-1";
+      } else if (!online) {
+        ind.innerHTML = `<span>📴</span> Sin red (0 pend.)`;
+        ind.className = "text-[10px] bg-slate-800 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-bold flex items-center gap-1";
+      } else {
+        ind.innerHTML = `<span>☁️</span> Sincronizado`;
+        ind.className = "text-[10px] bg-blue-950/60 text-blue-200 border border-blue-700/50 px-2 py-1 rounded-md font-medium flex items-center gap-1";
+      }
+    }
+
+    function ejecutarConTimeout(promesaOrBuilder, msTimeout = 10000) {
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            const errTimeout = new Error('Tiempo de espera agotado al comunicarse con Supabase.');
+            errTimeout.codigoTimeout = true;
+            reject(errTimeout);
+          }
+        }, msTimeout);
+
+        Promise.resolve()
+          .then(() => (typeof promesaOrBuilder === 'function' ? promesaOrBuilder() : promesaOrBuilder))
+          .then((res) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(res);
+            }
+          })
+          .catch((err) => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              reject(err);
+            }
+          });
+      });
+    }
+
+    async function buscarRegistroPorIdOperacion(tabla, idOperacion) {
+      if (!idOperacion) return null;
+      try {
+        const res = await ejecutarConTimeout(
+          () => sbClient.from(tabla).select('*').eq('id_operacion', idOperacion).limit(1).maybeSingle(),
+          8000
+        );
+        if (!res.error && res.data) {
+          return res.data;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function encolarOperacionOffline(operacion) {
+      const uid = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+      const idOp = operacion.idOperacion || generarIdOperacion();
+      const payloadFinal = operacion.payload
+        ? { ...operacion.payload, id_operacion: operacion.payload.id_operacion || idOp }
+        : null;
+
+      const nuevaOp = {
+        idOperacion: idOp,
+        idCola: idOp,
+        tipo: operacion.tipo,
+        ownerUserId: operacion.ownerUserId || uid,
+        ownerEmail: operacion.ownerEmail || window.nombreMostrar || (usuarioActual && usuarioActual.email) || null,
+        zonaId: operacion.zonaId || (payloadFinal && payloadFinal.zona_id) || 'cibao',
+        payload: payloadFinal,
+        firmaRecibo: operacion.firmaRecibo || null,
+        estado: 'guardado_local',
+        pasoActual: 0,
+        resultadoParcial: {},
+        intentos: 0,
+        ultimoError: null,
+        creadoEn: new Date().toISOString(),
+        actualizadoEn: new Date().toISOString()
+      };
+
+      await idbPut('operaciones_pendientes', nuevaOp);
+      if (operacion.registroLocal) {
+        await idbPut('registros_locales', {
+          ...operacion.registroLocal,
+          idOperacion: idOp,
+          ownerUserId: nuevaOp.ownerUserId,
+          estadoSync: 'guardado_local'
+        });
+      }
+      await refrescarEstadoColaLocal();
+      setEstadoSyncVisual('guardado_local');
+      programarReintentoSync(1200);
+      return nuevaOp;
+    }
+
+    function programarReintentoSync(demoraMs = null) {
+      if (timerReintentoSync) {
+        clearTimeout(timerReintentoSync);
+        timerReintentoSync = null;
+      }
+      const espera = typeof demoraMs === 'number' ? demoraMs : backoffMsActual;
+      timerReintentoSync = setTimeout(async () => {
+        timerReintentoSync = null;
+        await sincronizarColaOffline();
+      }, espera);
+    }
+
+    async function sincronizarColaOffline() {
+      await refrescarEstadoColaLocal();
+      if (sincronizandoCola) return;
+      if (!usuarioActual || !usuarioActual.id) return;
+
+      const uid = usuarioActual.id;
+      const opsPendientes = (await idbGetAll('operaciones_pendientes'))
+        .filter(op => op.ownerUserId === uid && op.estado !== 'sincronizado')
+        .sort((a, b) => String(a.creadoEn || '').localeCompare(String(b.creadoEn || '')));
+
+      if (opsPendientes.length === 0) {
+        setEstadoSyncVisual('sincronizado', 0);
+        backoffMsActual = 3000;
+        return;
+      }
+
+      sincronizandoCola = true;
+      setEstadoSyncVisual('sincronizando', opsPendientes.length);
+
+      let huboCambios = false;
+      let huboFalloRed = false;
+
+      for (const op of opsPendientes) {
+        if (!tienePermiso('crear', op.zonaId || 'cibao') && !esSuperAdmin) {
+          op.estado = 'error_permiso';
+          op.ultimoError = 'Sin permiso en la zona para sincronizar esta operación.';
+          op.actualizadoEn = new Date().toISOString();
+          await idbPut('operaciones_pendientes', op);
+          continue;
+        }
+
+        op.estado = 'sincronizando';
+        op.intentos = (Number(op.intentos) || 0) + 1;
+        op.actualizadoEn = new Date().toISOString();
+        await idbPut('operaciones_pendientes', op);
+
+        try {
+          if (op.tipo === 'INSERT_LIQUIDACION') {
+            op.resultadoParcial = op.resultadoParcial || {};
+            let liqRemota = op.resultadoParcial.nuevaLiq || null;
+
+            if (!liqRemota || !liqRemota.id) {
+              liqRemota = await buscarRegistroPorIdOperacion('pb_liquidaciones', op.idOperacion);
+            }
+
+            if (!liqRemota || !liqRemota.id) {
+              const { data: insertada, error: errInsert } = await ejecutarConTimeout(
+                () => sbClient.from('pb_liquidaciones').insert(op.payload).select().single(),
+                10000
+              );
+              if (errInsert) {
+                if (errInsert.code === '23505') {
+                  liqRemota = await buscarRegistroPorIdOperacion('pb_liquidaciones', op.idOperacion);
+                }
+                if (!liqRemota || !liqRemota.id) {
+                  throw errInsert;
+                }
+              } else {
+                liqRemota = insertada;
+              }
+            }
+
+            op.resultadoParcial.nuevaLiq = liqRemota;
+            op.resultadoParcial.liquidacionId = liqRemota.id;
+            await idbPut('operaciones_pendientes', op);
+
+            if (op.firmaRecibo && op.firmaRecibo.incluirFirmas && op.firmaRecibo.firmaNegocioSvg && !op.resultadoParcial.firmaCompletada) {
+              const okFirma = await ejecutarConTimeout(
+                () => guardarFirmaReciboEnSupabase(
+                  liqRemota.id,
+                  op.firmaRecibo.zonaId || liqRemota.zona_id,
+                  op.firmaRecibo.firmaNegocioSvg,
+                  op.firmaRecibo.firmaUsuarioId || null,
+                  op.firmaRecibo.creadoEn,
+                  op.idOperacion + '_firma'
+                ),
+                15000
+              );
+              if (!okFirma) {
+                throw new Error('Firma de recibo pendiente de completar.');
+              }
+              op.resultadoParcial.firmaCompletada = true;
+              await idbPut('operaciones_pendientes', op);
+            }
+
+            if (!op.resultadoParcial.auditoriaCompletada) {
+              try {
+                await ejecutarConTimeout(
+                  () => sbClient.from('pb_auditoria').insert({
+                    tabla: 'pb_liquidaciones',
+                    registro_id: liqRemota.id,
+                    accion: 'CREAR',
+                    datos_nuevos: { ...liqRemota, id_operacion: op.idOperacion },
+                    usuario_id: uid,
+                    usuario_email: window.nombreMostrar
+                  }),
+                  8000
+                );
+              } catch (_) {}
+              op.resultadoParcial.auditoriaCompletada = true;
+              await idbPut('operaciones_pendientes', op);
+            }
+
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            await idbDelete('registros_locales', op.idOperacion);
+            huboCambios = true;
+          } else if (op.tipo === 'INSERT_GASTO') {
+            let gastoRemoto = await buscarRegistroPorIdOperacion('pb_gastos', op.idOperacion);
+            if (!gastoRemoto) {
+              const { error: errGasto } = await ejecutarConTimeout(
+                () => sbClient.from('pb_gastos').insert(op.payload),
+                10000
+              );
+              if (errGasto && errGasto.code !== '23505') {
+                throw errGasto;
+              }
+            }
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            await idbDelete('registros_locales', op.idOperacion);
+            huboCambios = true;
+          } else if (op.tipo === 'GUARDAR_ARQUEO_SEMANAL') {
+            const payloadArq = op.payload || {};
+            const { data: arqActualSrv } = await ejecutarConTimeout(
+              () => sbClient
+                .from('pb_depositos_semanales')
+                .select('id, version, total_recoleccion, total_gastos, deposito_esperado, deposito_real')
+                .eq('zona_id', payloadArq.zona_id)
+                .eq('semana_desde', payloadArq.semana_desde)
+                .eq('semana_hasta', payloadArq.semana_hasta)
+                .eq('eliminado', false)
+                .order('id', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+              8000
+            );
+
+            const versionSrv = arqActualSrv ? (Number(arqActualSrv.version) || 1) : 0;
+            const versionEsperada = Number(payloadArq.version_esperada) || 0;
+
+            if (arqActualSrv && versionSrv > versionEsperada && !payloadArq.forzar_sobreescritura) {
+              op.estado = 'conflicto_arqueo';
+              op.ultimoError = `Conflicto de versión en arqueo (servidor v${versionSrv} vs local v${versionEsperada}).`;
+              op.actualizadoEn = new Date().toISOString();
+              await idbPut('operaciones_pendientes', op);
+              mostrarMensaje(
+                "Se detectó un conflicto al sincronizar el arqueo semanal con otra versión en el servidor.",
+                "⚠️",
+                5000
+              );
+              continue;
+            }
+
+            if (arqActualSrv && arqActualSrv.id) {
+              const { error: errUpdArq } = await ejecutarConTimeout(
+                () => sbClient
+                  .from('pb_depositos_semanales')
+                  .update({
+                    arqueo_billetes: payloadArq.arqueo_billetes,
+                    arqueo_monedas: payloadArq.arqueo_monedas,
+                    total_fisico_contado: payloadArq.total_fisico_contado,
+                    diferencia: payloadArq.diferencia,
+                    version: versionSrv + 1,
+                    id_operacion: op.idOperacion,
+                    actualizado_en: new Date().toISOString(),
+                    actualizado_por: uid
+                  })
+                  .eq('id', arqActualSrv.id),
+                10000
+              );
+              if (errUpdArq) throw errUpdArq;
+            } else {
+              const { error: errInsArq } = await ejecutarConTimeout(
+                () => sbClient
+                  .from('pb_depositos_semanales')
+                  .insert({
+                    zona_id: payloadArq.zona_id,
+                    semana_desde: payloadArq.semana_desde,
+                    semana_hasta: payloadArq.semana_hasta,
+                    total_recoleccion: payloadArq.total_recoleccion ?? 0,
+                    total_gastos: payloadArq.total_gastos ?? 0,
+                    deposito_esperado: payloadArq.deposito_esperado ?? 0,
+                    deposito_real: payloadArq.deposito_real ?? 0,
+                    arqueo_billetes: payloadArq.arqueo_billetes,
+                    arqueo_monedas: payloadArq.arqueo_monedas,
+                    total_fisico_contado: payloadArq.total_fisico_contado,
+                    diferencia: payloadArq.diferencia,
+                    version: 1,
+                    id_operacion: op.idOperacion,
+                    creado_por: uid,
+                    actualizado_por: uid,
+                    actualizado_en: new Date().toISOString()
+                  }),
+                10000
+              );
+              if (errInsArq && errInsArq.code !== '23505') throw errInsArq;
+            }
+
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            huboCambios = true;
+          } else if (op.tipo === 'INSERT_RUTA') {
+            const { error: errR } = await ejecutarConTimeout(() => sbClient.from('pb_rutas').insert(op.payload), 10000);
+            if (errR) throw errR;
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            huboCambios = true;
+          } else if (op.tipo === 'INSERT_CLIENTE') {
+            const { error: errC } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(op.payload), 10000);
+            if (errC) throw errC;
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            huboCambios = true;
+          }
+        } catch (errSync) {
+          huboFalloRed = true;
+          op.estado = 'pendiente_sincronizacion';
+          op.ultimoError = errSync && errSync.message ? errSync.message : 'Error de red/sincronización';
+          op.actualizadoEn = new Date().toISOString();
+          await idbPut('operaciones_pendientes', op);
+        }
+      }
+
+      sincronizandoCola = false;
+      await refrescarEstadoColaLocal();
+
+      if (huboCambios) {
+        backoffMsActual = 3000;
+        if (typeof cargarDatosZonaActiva === 'function') {
+          await cargarDatosZonaActiva();
+        }
+        setEstadoSyncVisual('sincronizado');
+        mostrarMensaje("Sincronizado con Supabase.", "✅", 3000);
+      } else if (huboFalloRed) {
+        backoffMsActual = Math.min(backoffMsActual * 2, 60000);
+        setEstadoSyncVisual('pendiente');
+        programarReintentoSync();
+      } else {
+        setEstadoSyncVisual('sincronizado');
+      }
+    }
+    
     function cargarColaOffline() {
       try {
         const raw = localStorage.getItem(CLAVE_COLA_OFFLINE);
