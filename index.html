@@ -2557,7 +2557,8 @@ function formatearFechaDMY(fechaStr) {
         try { arqueosSemanalesGuardados = JSON.parse(arqueosLocales); } catch(e){}
       }
 
-      cargarColaOffline();
+      await migrarColaLegacySiExiste();
+await refrescarEstadoColaLocal();
 
       window.addEventListener('online', async () => {
         actualizarIndicadorSync();
