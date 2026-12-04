@@ -4088,7 +4088,7 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
     }
 
     async function reimprimirLiquidacion(id) {
-      const liq = liquidacionesGuardadas.find(item => item.id === id);
+      const liq = liquidacionesGuardadas.find(item => String(item.id) === String(id));
       if (!liq) return;
       const recFirma = firmasRecibosPorLiquidacion[id];
       const rutaNegocioGuardada = recFirma ? (recFirma.firma_negocio_path || recFirma.storage_path) : null;
@@ -4684,16 +4684,16 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-slate-600 whitespace-nowrap md:text-xs">$ ${item.bruto.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
             <td class="p-3 md:px-2 md:py-2.5 text-right font-black text-emerald-700 text-sm sm:text-base md:text-sm whitespace-nowrap">$ ${item.gananciaEmpresa.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
             <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap">
-              <button onclick="reimprimirLiquidacion(${item.id})" title="Reimprimir Comprobante" class="bg-blue-50 text-blue-700 hover:bg-blue-100 p-2 md:p-1.5 rounded-lg border border-blue-200 font-bold transition text-sm">
+              <button onclick="reimprimirLiquidacion('${item.id}')" title="Reimprimir Comprobante" class="bg-blue-50 text-blue-700 hover:bg-blue-100 p-2 md:p-1.5 rounded-lg border border-blue-200 font-bold transition text-sm">
                 🖨️
               </button>
             </td>
            <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap accion-eliminar-col">
               <div class="flex items-center justify-center gap-2 md:gap-1">
-${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirFirmaDesdeRegistro(${item.id})" title="${firmasRecibosPorLiquidacion[item.id] ? 'Actualizar Firma del Recibo' : 'Agregar Firma del Recibo'}" class="${firmasRecibosPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-700 bg-slate-100 border border-slate-200'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
-                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro(${item.id}, '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
-                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro(${item.id}, '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
-                ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro(${item.id})" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
+${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirFirmaDesdeRegistro('${item.id}')" title="${firmasRecibosPorLiquidacion[item.id] ? 'Actualizar Firma del Recibo' : 'Agregar Firma del Recibo'}" class="${firmasRecibosPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-700 bg-slate-100 border border-slate-200'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
+                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro('${item.id}', '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
+                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro('${item.id}', '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
+                ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro('${item.id}')" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
               </div>
             </td>
           `;
