@@ -4444,6 +4444,23 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           creado_por_email: window.nombreMostrar,
           id_operacion: idOpLiq
         };
+        const payloadLiqSinOp = {
+          zona_id: zonaDestino,
+          fecha: fechaVal,
+          ruta_nombre: rutaActual,
+          cliente_nombre: clienteNombre,
+          concepto: conceptoActual,
+          porcentaje: porc,
+          cant25: c25,
+          cant10: c10,
+          cant5: c5,
+          total_monedas: c25 + c10 + c5,
+          bruto: bruto,
+          comision: comision,
+          ganancia_empresa: ganancia,
+          creado_por: usuarioActual.id,
+          creado_por_email: window.nombreMostrar
+        };
 
         const firmaAdjuntaOffline = (firmaNegocioTemporal && firmaNegocioTemporal.svg)
           ? {
@@ -4481,12 +4498,24 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         };
 
         let guardadoDirecto = false;
+        let ultimoErrorSupabase = null;
         if (navigator.onLine) {
           try {
-            const { data: nuevaLiq, error: errIns } = await ejecutarConTimeout(
+            let resIns = await ejecutarConTimeout(
               () => sbClient.from('pb_liquidaciones').insert(payloadLiq).select().single(),
               10000
             );
+            if (resIns.error && String(resIns.error.message || '').toLowerCase().includes('id_operacion')) {
+              resIns = await ejecutarConTimeout(
+                () => sbClient.from('pb_liquidaciones').insert(payloadLiqSinOp).select().single(),
+                10000
+              );
+            }
+            const nuevaLiq = resIns.data;
+            const errIns = resIns.error;
+            if (errIns) {
+              ultimoErrorSupabase = errIns.message || String(errIns);
+            }
             if (!errIns && nuevaLiq && nuevaLiq.id) {
               guardadoDirecto = true;
               if (firmaAdjuntaOffline && firmaAdjuntaOffline.firmaNegocioSvg) {
@@ -4541,7 +4570,11 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           poblarFiltroColectores();
           renderizarHistorial();
           alCambiarRangoSemana();
-          mostrarMensaje("Sin señal estable: guardado en el dispositivo para sincronizar luego.", "💾", 3500);
+          if (ultimoErrorSupabase) {
+            mostrarMensaje("Supabase rechazó el guardado directo (" + ultimoErrorSupabase + "). Respaldado local.", "⚠️", 5000);
+          } else {
+            mostrarMensaje("Sin señal estable: guardado en el dispositivo para sincronizar luego.", "💾", 3500);
+          }
           programarReintentoSync(3000);
         }
       } catch (err) {
@@ -5214,10 +5247,23 @@ function fijarEstaSemanaDeposito() {
         let gastoGuardadoDirecto = false;
         if (navigator.onLine) {
           try {
-            const { error: errGastoDir } = await ejecutarConTimeout(
+            let resGastoDir = await ejecutarConTimeout(
               () => sbClient.from('pb_gastos').insert(payloadGasto),
               10000
             );
+            if (resGastoDir.error && String(resGastoDir.error.message || '').toLowerCase().includes('id_operacion')) {
+              const payloadGastoSinOp = {
+                zona_id: zonaDestino,
+                concepto, fecha, monto,
+                creado_por: usuarioActual.id,
+                creado_por_email: window.nombreMostrar
+              };
+              resGastoDir = await ejecutarConTimeout(
+                () => sbClient.from('pb_gastos').insert(payloadGastoSinOp),
+                10000
+              );
+            }
+            const errGastoDir = resGastoDir.error;
             if (!errGastoDir) {
               gastoGuardadoDirecto = true;
               document.getElementById('gastoConcepto').value = '';
