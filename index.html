@@ -5088,66 +5088,82 @@ function fijarEstaSemanaDeposito() {
 
     async function agregarGasto(e) {
       e.preventDefault();
-      registrarActividad();
-      const zonaDestinoCheck = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
-      if (!tienePermiso('crear', zonaDestinoCheck)) {
-        mostrarMensaje("No tienes permiso para CREAR gastos en esta zona.", "⛔", 3500);
-        return;
-      }
-      const concepto = document.getElementById('gastoConcepto').value.trim();
-      const fecha = document.getElementById('gastoFecha').value;
-      const monto = Number(document.getElementById('gastoMonto').value) || 0;
-      if (!concepto || monto <= 0) return;
-
-      const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
-      const idOpGasto = generarIdOperacion();
-      const payloadGasto = {
-        zona_id: zonaDestino,
-        concepto, fecha, monto,
-        creado_por: usuarioActual.id,
-        creado_por_email: window.nombreMostrar,
-        id_operacion: idOpGasto
-      };
-
-      await encolarOperacionOffline({
-        idOperacion: idOpGasto,
-        tipo: 'INSERT_GASTO',
-        ownerUserId: usuarioActual.id,
-        ownerEmail: usuarioActual.email || window.nombreMostrar,
-        zonaId: zonaDestino,
-        payload: payloadGasto,
-        registroLocal: {
-          idLocal: idOpGasto,
-          tablaDestino: 'pb_gastos',
-          zonaId: zonaDestino,
-          datos: {
-            id: idOpGasto,
-            concepto,
-            fecha,
-            monto: Number(monto),
-            zona_id: zonaDestino,
-            creadoPorEmail: formatearNombreUsuario(window.nombreMostrar),
-            esMio: true,
-            pendienteSync: true
-          }
+      try {
+        registrarActividad();
+        if (!usuarioActual || !usuarioActual.id) {
+          mostrarMensaje("Sesión no activa. Vuelve a iniciar sesión.", "⚠️", 3500);
+          return;
         }
-      });
+        const zonaDestinoCheck = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
+        if (!tienePermiso('crear', zonaDestinoCheck)) {
+          mostrarMensaje("No tienes permiso para CREAR gastos en esta zona.", "⛔", 3500);
+          return;
+        }
+        const concepto = document.getElementById('gastoConcepto').value.trim();
+        const fecha = document.getElementById('gastoFecha').value || new Date().toISOString().split('T')[0];
+        const monto = Number(document.getElementById('gastoMonto').value) || 0;
+        if (!concepto || monto <= 0) {
+          mostrarMensaje("Completa el concepto y un monto mayor a cero.", "⚠️", 3000);
+          return;
+        }
 
-      gastosGuardados.unshift({
-        id: idOpGasto,
-        concepto,
-        fecha,
-        monto: Number(monto),
-        zona_id: zonaDestino,
-        creadoPorEmail: formatearNombreUsuario(window.nombreMostrar),
-        esMio: true
-      });
+        const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
+        const idOpGasto = generarIdOperacion();
+        const nombreColector = (typeof formatearNombreUsuario === 'function')
+          ? formatearNombreUsuario(window.nombreMostrar)
+          : (window.nombreMostrar || 'Usuario');
 
-      document.getElementById('gastoConcepto').value = '';
-      document.getElementById('gastoMonto').value = '';
-      alCambiarRangoSemana();
-      mostrarMensaje("Gasto guardado en el dispositivo (pendiente de sincronización).", "💾", 3000);
-      programarReintentoSync(250);
+        const payloadGasto = {
+          zona_id: zonaDestino,
+          concepto, fecha, monto,
+          creado_por: usuarioActual.id,
+          creado_por_email: window.nombreMostrar,
+          id_operacion: idOpGasto
+        };
+
+        await encolarOperacionOffline({
+          idOperacion: idOpGasto,
+          tipo: 'INSERT_GASTO',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaDestino,
+          payload: payloadGasto,
+          registroLocal: {
+            idLocal: idOpGasto,
+            tablaDestino: 'pb_gastos',
+            zonaId: zonaDestino,
+            datos: {
+              id: idOpGasto,
+              concepto,
+              fecha,
+              monto: Number(monto),
+              zona_id: zonaDestino,
+              creadoPorEmail: nombreColector,
+              esMio: true,
+              pendienteSync: true
+            }
+          }
+        });
+
+        gastosGuardados.unshift({
+          id: idOpGasto,
+          concepto,
+          fecha,
+          monto: Number(monto),
+          zona_id: zonaDestino,
+          creadoPorEmail: nombreColector,
+          esMio: true
+        });
+
+        document.getElementById('gastoConcepto').value = '';
+        document.getElementById('gastoMonto').value = '';
+        alCambiarRangoSemana();
+        mostrarMensaje("Gasto guardado en el dispositivo (pendiente de sincronización).", "💾", 3000);
+        programarReintentoSync(250);
+      } catch (errGasto) {
+        console.error("Error al registrar gasto:", errGasto);
+        mostrarMensaje("No se pudo guardar el gasto: " + (errGasto && errGasto.message ? errGasto.message : errGasto), "❌", 4000);
+      }
     }
 
     async function eliminarGasto(id) {
