@@ -2828,6 +2828,24 @@ await refrescarEstadoColaLocal();
       await cargarDatosZonaActiva();
       await refrescarEstadoColaLocal();
       programarReintentoSync(1500);
+
+      if (!window._pbRealtimeSuscrito && typeof sbClient.channel === 'function') {
+        window._pbRealtimeSuscrito = true;
+        try {
+          sbClient.channel('pb-live-sync')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'pb_liquidaciones' }, async () => {
+              if (!sincronizandoCola && usuarioActual && typeof cargarDatosZonaActiva === 'function') {
+                await cargarDatosZonaActiva();
+              }
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'pb_gastos' }, async () => {
+              if (!sincronizandoCola && usuarioActual && typeof cargarDatosZonaActiva === 'function') {
+                await cargarDatosZonaActiva();
+              }
+            })
+            .subscribe();
+        } catch (_) {}
+      }
     }
 
     function poblarSelectorZonas() {
@@ -3123,6 +3141,32 @@ function formatearNombreUsuario(valor) {
         creadoPorEmail: formatearNombreUsuario(g.creado_por_email),
         esMio: g.creado_por === usuarioActual.id
       }));
+
+      // Reincorporar registros locales aún pendientes en IndexedDB para que no desaparezcan al recargar o sincronizar
+      try {
+        const regsLocales = await idbGetAll('registros_locales');
+        const uidAct = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+        const idsRemotosLiq = new Set(liquidacionesGuardadas.map(x => String(x.id)));
+        const idsRemotosGas = new Set(gastosGuardados.map(x => String(x.id)));
+
+        for (const rl of regsLocales) {
+          if (!rl || !rl.datos) continue;
+          if (uidAct && rl.ownerUserId && rl.ownerUserId !== uidAct) continue;
+          const zOk = esSuperAdmin
+            || (zonaActiva === 'todas' && puedeVerResumenConsolidado())
+            || zonaActiva === 'todas'
+            || String(rl.zonaId || rl.datos.zona_id || '').toLowerCase() === String(zonaActiva).toLowerCase();
+          if (!zOk) continue;
+
+          if (rl.tablaDestino === 'pb_liquidaciones' && !idsRemotosLiq.has(String(rl.datos.id))) {
+            liquidacionesGuardadas.push(rl.datos);
+            idsRemotosLiq.add(String(rl.datos.id));
+          } else if (rl.tablaDestino === 'pb_gastos' && !idsRemotosGas.has(String(rl.datos.id))) {
+            gastosGuardados.unshift(rl.datos);
+            idsRemotosGas.add(String(rl.datos.id));
+          }
+        }
+      } catch (_) {}
       
       poblarFiltroColectores();
       poblarSelectoresRuta();
