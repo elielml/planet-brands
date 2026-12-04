@@ -2816,7 +2816,8 @@ await refrescarEstadoColaLocal();
             poblarSelectorZonas();
             await cargarDatosZonaActiva();
             cambiarPestana('deposito');
-            await sincronizarColaOffline();
+            await refrescarEstadoColaLocal();
+            programarReintentoSync(1500);
             return;
           }
           cambiarPestana('historial');
@@ -2827,7 +2828,8 @@ await refrescarEstadoColaLocal();
       }
 
       await cargarDatosZonaActiva();
-      await sincronizarColaOffline();
+      await refrescarEstadoColaLocal();
+      programarReintentoSync(1500);
     }
 
     function poblarSelectorZonas() {
@@ -4381,6 +4383,7 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         const ganancia = bruto - comision;
         const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
 
+        const idOpLiq = generarIdOperacion();
         const payloadLiq = {
           zona_id: zonaDestino,
           fecha: fechaVal,
@@ -4396,22 +4399,26 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           comision: comision,
           ganancia_empresa: ganancia,
           creado_por: usuarioActual.id,
-          creado_por_email: window.nombreMostrar
+          creado_por_email: window.nombreMostrar,
+          id_operacion: idOpLiq
         };
 
-        if (!navigator.onLine) {
-          const firmaAdjuntaOffline = (firmaNegocioTemporal && firmaNegocioTemporal.svg)
-            ? {
-                incluirFirmas: true,
-                zonaId: zonaDestino,
-                firmaUsuarioId: (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null,
-                firmaNegocioSvg: firmaNegocioTemporal.svg,
-                creadoEn: firmaNegocioTemporal.creadoEn || new Date().toISOString()
-              }
-            : null;
-          encolarOperacionOffline({ tipo: 'INSERT_LIQUIDACION', payload: payloadLiq, firmaRecibo: firmaAdjuntaOffline });
-          liquidacionesGuardadas.push({
-            id: 'offline_' + Date.now(),
+        const firmaAdjuntaOffline = (firmaNegocioTemporal && firmaNegocioTemporal.svg)
+          ? {
+              incluirFirmas: true,
+              zonaId: zonaDestino,
+              firmaUsuarioId: (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null,
+              firmaNegocioSvg: firmaNegocioTemporal.svg,
+              creadoEn: firmaNegocioTemporal.creadoEn || new Date().toISOString()
+            }
+          : null;
+
+        const regLocalLiq = {
+          idLocal: idOpLiq,
+          tablaDestino: 'pb_liquidaciones',
+          zonaId: zonaDestino,
+          datos: {
+            id: idOpLiq,
             fecha: fechaVal,
             ruta: rutaActual,
             cliente: clienteNombre,
@@ -4426,54 +4433,29 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             gananciaEmpresa: ganancia,
             zona_id: zonaDestino,
             creadoPorEmail: window.nombreMostrar,
-            esMio: true
-          });
-          limpiarFormulario();
-          poblarFiltroColectores();
-          renderizarHistorial();
-          alCambiarRangoSemana();
-          mostrarMensaje("Guardado sin internet. Se sincronizará al volver la red.", "📴", 3500);
-          return;
-        }
+            esMio: true,
+            pendienteSync: true
+          }
+        };
 
-        const { data: nuevaLiq, error } = await sbClient
-          .from('pb_liquidaciones')
-          .insert(payloadLiq)
-          .select()
-          .single();
+        await encolarOperacionOffline({
+          idOperacion: idOpLiq,
+          tipo: 'INSERT_LIQUIDACION',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaDestino,
+          payload: payloadLiq,
+          firmaRecibo: firmaAdjuntaOffline,
+          registroLocal: regLocalLiq
+        });
 
-        if (error) {
-          mostrarMensaje("Error al guardar: " + error.message, "❌", 4500);
-          return;
-        }
-
-        try {
-          await sbClient.from('pb_auditoria').insert({
-            tabla: 'pb_liquidaciones',
-            registro_id: nuevaLiq.id,
-            accion: 'CREAR',
-            datos_nuevos: nuevaLiq,
-            usuario_id: usuarioActual.id,
-            usuario_email: window.nombreMostrar
-          });
-        } catch (errAud) {
-          console.error("Error en auditoría:", errAud);
-        }
-
-        if (firmaNegocioTemporal && firmaNegocioTemporal.svg && nuevaLiq && nuevaLiq.id) {
-          const firmaEmpIdVigente = (firmaPersonalVigente && firmaPersonalVigente.id) ? firmaPersonalVigente.id : null;
-          await guardarFirmaReciboEnSupabase(
-            nuevaLiq.id,
-            zonaDestino,
-            firmaNegocioTemporal.svg,
-            firmaEmpIdVigente,
-            firmaNegocioTemporal.creadoEn
-          );
-        }
-
+        liquidacionesGuardadas.push(regLocalLiq.datos);
         limpiarFormulario();
-        await cargarDatosZonaActiva();
-        mostrarMensaje("Guardado correctamente.", "✅");
+        poblarFiltroColectores();
+        renderizarHistorial();
+        alCambiarRangoSemana();
+        mostrarMensaje("Guardado localmente (pendiente de sincronización con Supabase).", "💾", 3500);
+        programarReintentoSync(250);
       } catch (err) {
         console.error("Error en guardarCuadre:", err);
         mostrarMensaje("Error al intentar guardar: " + (err.message || err), "❌", 4500);
@@ -5120,20 +5102,54 @@ function fijarEstaSemanaDeposito() {
       if (!concepto || monto <= 0) return;
 
       const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
-
-      const { error } = await sbClient.from('pb_gastos').insert({
+      const idOpGasto = generarIdOperacion();
+      const payloadGasto = {
         zona_id: zonaDestino,
         concepto, fecha, monto,
         creado_por: usuarioActual.id,
-        creado_por_email: window.nombreMostrar
+        creado_por_email: window.nombreMostrar,
+        id_operacion: idOpGasto
+      };
+
+      await encolarOperacionOffline({
+        idOperacion: idOpGasto,
+        tipo: 'INSERT_GASTO',
+        ownerUserId: usuarioActual.id,
+        ownerEmail: usuarioActual.email || window.nombreMostrar,
+        zonaId: zonaDestino,
+        payload: payloadGasto,
+        registroLocal: {
+          idLocal: idOpGasto,
+          tablaDestino: 'pb_gastos',
+          zonaId: zonaDestino,
+          datos: {
+            id: idOpGasto,
+            concepto,
+            fecha,
+            monto: Number(monto),
+            zona_id: zonaDestino,
+            creadoPorEmail: formatearNombreUsuario(window.nombreMostrar),
+            esMio: true,
+            pendienteSync: true
+          }
+        }
       });
 
-      if (error) { mostrarMensaje("Error: " + error.message, "❌"); return; }
+      gastosGuardados.unshift({
+        id: idOpGasto,
+        concepto,
+        fecha,
+        monto: Number(monto),
+        zona_id: zonaDestino,
+        creadoPorEmail: formatearNombreUsuario(window.nombreMostrar),
+        esMio: true
+      });
 
       document.getElementById('gastoConcepto').value = '';
       document.getElementById('gastoMonto').value = '';
-      await cargarDatosZonaActiva();
-      mostrarMensaje("Gasto registrado.", "✅");
+      alCambiarRangoSemana();
+      mostrarMensaje("Gasto guardado localmente (pendiente de sincronización).", "💾", 3000);
+      programarReintentoSync(250);
     }
 
     async function eliminarGasto(id) {
@@ -5178,17 +5194,60 @@ function fijarEstaSemanaDeposito() {
 
     async function guardarArqueoSemanaActual(alerta = false) {
       const zonaStr = zonaActiva === 'todas' ? 'general' : zonaActiva;
-      const clave = `${zonaStr}_${document.getElementById('depositoFechaDesde').value}_${document.getElementById('depositoFechaHasta').value}`;
+      const desdeVal = document.getElementById('depositoFechaDesde').value;
+      const hastaVal = document.getElementById('depositoFechaHasta').value;
+      const clave = `${zonaStr}_${desdeVal}_${hastaVal}`;
       const conteo = {};
-      ['b2000','b1000','b500','b200','b100','b50','m25','m10','m5','m1'].forEach(id => {
-        const el = document.getElementById(id);
-        if(el) conteo[id] = el.value;
-      });
-      arqueosSemanalesGuardados[clave] = conteo;
+      const billetesObj = {};
+      const monedasObj = {};
+      let totalFis = 0;
 
+      ['b2000','b1000','b500','b200','b100','b50'].forEach(id => {
+        const el = document.getElementById(id);
+        const rawVal = el ? el.value : '';
+        conteo[id] = rawVal;
+        const cant = Number(rawVal) || 0;
+        const denom = Number(id.slice(1)) || 0;
+        billetesObj[id] = cant;
+        totalFis += cant * denom;
+      });
+
+      ['m25','m10','m5','m1'].forEach(id => {
+        const el = document.getElementById(id);
+        const rawVal = el ? el.value : '';
+        conteo[id] = rawVal;
+        const cant = Number(rawVal) || 0;
+        const denom = Number(id.slice(1)) || 0;
+        monedasObj[id] = cant;
+        totalFis += cant * denom;
+      });
+
+      arqueosSemanalesGuardados[clave] = conteo;
       localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados));
 
-      if (alerta) mostrarMensaje("Arqueo guardado localmente.", "💾");
+      if (usuarioActual && usuarioActual.id && (zonaStr === 'cibao' || zonaStr === 'sur') && desdeVal && hastaVal) {
+        const idOpArq = generarIdOperacion();
+        await encolarOperacionOffline({
+          idOperacion: idOpArq,
+          tipo: 'GUARDAR_ARQUEO_SEMANAL',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaStr,
+          payload: {
+            zona_id: zonaStr,
+            semana_desde: desdeVal,
+            semana_hasta: hastaVal,
+            arqueo_billetes: billetesObj,
+            arqueo_monedas: monedasObj,
+            total_fisico_contado: totalFis,
+            diferencia: totalFis - totalNetoDepositoCalculado,
+            version_esperada: Number(conteo._versionBase) || 0
+          }
+        });
+        programarReintentoSync(400);
+      }
+
+      if (alerta) mostrarMensaje("Arqueo guardado localmente (pendiente de sincronización).", "💾");
     }
 
     function calcularArqueoFisico() {
