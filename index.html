@@ -2460,7 +2460,7 @@
           await cargarDatosZonaActiva();
         }
         setEstadoSyncVisual('sincronizado');
-        mostrarMensaje("Sincronizado con Supabase.", "✅", 3000);
+        mostrarMensaje("Sincronizado correctamente.", "✅", 3000);
       } else if (huboFalloRed) {
         backoffMsActual = Math.min(backoffMsActual * 2, 60000);
         setEstadoSyncVisual('pendiente');
@@ -4454,7 +4454,7 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         poblarFiltroColectores();
         renderizarHistorial();
         alCambiarRangoSemana();
-        mostrarMensaje("Guardado localmente (pendiente de sincronización con Supabase).", "💾", 3500);
+        mostrarMensaje("Guardado en el dispositivo (pendiente de sincronización).", "💾", 3500);
         programarReintentoSync(250);
       } catch (err) {
         console.error("Error en guardarCuadre:", err);
@@ -5148,7 +5148,7 @@ function fijarEstaSemanaDeposito() {
       document.getElementById('gastoConcepto').value = '';
       document.getElementById('gastoMonto').value = '';
       alCambiarRangoSemana();
-      mostrarMensaje("Gasto guardado localmente (pendiente de sincronización).", "💾", 3000);
+      mostrarMensaje("Gasto guardado en el dispositivo (pendiente de sincronización).", "💾", 3000);
       programarReintentoSync(250);
     }
 
@@ -5247,7 +5247,7 @@ function fijarEstaSemanaDeposito() {
         programarReintentoSync(400);
       }
 
-      if (alerta) mostrarMensaje("Arqueo guardado localmente (pendiente de sincronización).", "💾");
+      if (alerta) mostrarMensaje("Arqueo guardado en el dispositivo (pendiente de sincronización).", "💾");
     }
 
     function calcularArqueoFisico() {
