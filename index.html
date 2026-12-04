@@ -1382,9 +1382,7 @@
             </h3>
             <p class="text-[11px] text-slate-500">Activa zonas y permisos independientes para este usuario</p>
           </div>
-          <button type="button" onclick="marcarModoDuenoRapido()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-lg text-xs font-bold transition">
-            👔 Atajo: Modo Dueño
-          </button>
+          
         </div>
 
         <input type="hidden" id="inputUserIdSeleccionado">
@@ -5645,32 +5643,32 @@ function cambiarPestana(p) {
     // ==========================================
     function renderizarListaGlobalClientes() {
        const cuerpo = document.getElementById('cuerpoListaClientes');
-       cuerpo.innerHTML = '';
+       if (!cuerpo) return;
 
-       if(catalogoClientes.length === 0) {
+       if (!catalogoClientes || catalogoClientes.length === 0) {
           cuerpo.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No hay clientes registrados.</td></tr>';
           return;
        }
 
-       catalogoClientes.forEach(c => {
-          cuerpo.innerHTML += `
-             <tr class="hover:bg-slate-50 border-b border-slate-100">
-               <td class="p-2 font-mono text-slate-500 text-[10px]">${c.id}</td>
-               <td class="p-2 font-bold text-slate-800">${c.nombre}</td>
-               <td class="p-2 font-semibold text-blue-900">${c.ruta}</td>
-               <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${c.concepto}</td>
-               <td class="p-2 text-center font-black text-rose-600">${c.porcentaje}%</td>
-               <td class="p-2 text-[10px] text-slate-600 truncate max-w-[120px]" title="${c.direccion}">${c.direccion || '-'}</td>
-               <td class="p-2 text-[10px] text-slate-600">${c.sector || '-'}</td>
-               <td class="p-2 text-[10px] text-slate-600">${c.provincia || '-'}</td>
-               <td class="p-2 text-[10px] font-semibold text-slate-700">${c.representante || '-'}</td>
-               <td class="p-2 text-[10px] text-slate-600">${c.telefono || '-'}</td>
-               <td class="p-2 text-center">
-                 <button onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>
-               </td>
-             </tr>
-          `;
-       });
+       const filasHtml = catalogoClientes.map(c => `
+          <tr class="hover:bg-slate-50 border-b border-slate-100">
+            <td class="p-2 font-mono text-slate-500 text-[10px]">${c.id}</td>
+            <td class="p-2 font-bold text-slate-800">${c.nombre}</td>
+            <td class="p-2 font-semibold text-blue-900">${c.ruta}</td>
+            <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${c.concepto}</td>
+            <td class="p-2 text-center font-black text-rose-600">${c.porcentaje}%</td>
+            <td class="p-2 text-[10px] text-slate-600 truncate max-w-[120px]" title="${c.direccion || ''}">${c.direccion || '-'}</td>
+            <td class="p-2 text-[10px] text-slate-600">${c.sector || '-'}</td>
+            <td class="p-2 text-[10px] text-slate-600">${c.provincia || '-'}</td>
+            <td class="p-2 text-[10px] font-semibold text-slate-700">${c.representante || '-'}</td>
+            <td class="p-2 text-[10px] text-slate-600">${c.telefono || '-'}</td>
+            <td class="p-2 text-center">
+              <button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>
+            </td>
+          </tr>
+       `);
+
+       cuerpo.innerHTML = filasHtml.join('');
     }
 
     function abrirModalEditarInfoCliente(id) {
