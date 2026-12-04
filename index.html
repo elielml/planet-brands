@@ -4480,24 +4480,70 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           }
         };
 
-        await encolarOperacionOffline({
-          idOperacion: idOpLiq,
-          tipo: 'INSERT_LIQUIDACION',
-          ownerUserId: usuarioActual.id,
-          ownerEmail: usuarioActual.email || window.nombreMostrar,
-          zonaId: zonaDestino,
-          payload: payloadLiq,
-          firmaRecibo: firmaAdjuntaOffline,
-          registroLocal: regLocalLiq
-        });
+        let guardadoDirecto = false;
+        if (navigator.onLine) {
+          try {
+            const { data: nuevaLiq, error: errIns } = await ejecutarConTimeout(
+              () => sbClient.from('pb_liquidaciones').insert(payloadLiq).select().single(),
+              10000
+            );
+            if (!errIns && nuevaLiq && nuevaLiq.id) {
+              guardadoDirecto = true;
+              if (firmaAdjuntaOffline && firmaAdjuntaOffline.firmaNegocioSvg) {
+                await ejecutarConTimeout(
+                  () => guardarFirmaReciboEnSupabase(
+                    nuevaLiq.id,
+                    zonaDestino,
+                    firmaAdjuntaOffline.firmaNegocioSvg,
+                    firmaAdjuntaOffline.firmaUsuarioId,
+                    firmaAdjuntaOffline.creadoEn
+                  ),
+                  12000
+                );
+              }
+              try {
+                await ejecutarConTimeout(
+                  () => sbClient.from('pb_auditoria').insert({
+                    tabla: 'pb_liquidaciones',
+                    registro_id: nuevaLiq.id,
+                    accion: 'CREAR',
+                    datos_nuevos: nuevaLiq,
+                    usuario_id: usuarioActual.id,
+                    usuario_email: window.nombreMostrar
+                  }),
+                  6000
+                );
+              } catch (_) {}
 
-        liquidacionesGuardadas.push(regLocalLiq.datos);
-        limpiarFormulario();
-        poblarFiltroColectores();
-        renderizarHistorial();
-        alCambiarRangoSemana();
-        mostrarMensaje("Guardado en el dispositivo (pendiente de sincronización).", "💾", 3500);
-        programarReintentoSync(250);
+              limpiarFormulario();
+              await cargarDatosZonaActiva();
+              mostrarMensaje("Guardado correctamente.", "✅", 3000);
+            }
+          } catch (_) {
+            guardadoDirecto = false;
+          }
+        }
+
+        if (!guardadoDirecto) {
+          await encolarOperacionOffline({
+            idOperacion: idOpLiq,
+            tipo: 'INSERT_LIQUIDACION',
+            ownerUserId: usuarioActual.id,
+            ownerEmail: usuarioActual.email || window.nombreMostrar,
+            zonaId: zonaDestino,
+            payload: payloadLiq,
+            firmaRecibo: firmaAdjuntaOffline,
+            registroLocal: regLocalLiq
+          });
+
+          liquidacionesGuardadas.push(regLocalLiq.datos);
+          limpiarFormulario();
+          poblarFiltroColectores();
+          renderizarHistorial();
+          alCambiarRangoSemana();
+          mostrarMensaje("Sin señal estable: guardado en el dispositivo para sincronizar luego.", "💾", 3500);
+          programarReintentoSync(3000);
+        }
       } catch (err) {
         console.error("Error en guardarCuadre:", err);
         mostrarMensaje("Error al intentar guardar: " + (err.message || err), "❌", 4500);
@@ -5165,45 +5211,66 @@ function fijarEstaSemanaDeposito() {
           id_operacion: idOpGasto
         };
 
-        await encolarOperacionOffline({
-          idOperacion: idOpGasto,
-          tipo: 'INSERT_GASTO',
-          ownerUserId: usuarioActual.id,
-          ownerEmail: usuarioActual.email || window.nombreMostrar,
-          zonaId: zonaDestino,
-          payload: payloadGasto,
-          registroLocal: {
-            idLocal: idOpGasto,
-            tablaDestino: 'pb_gastos',
-            zonaId: zonaDestino,
-            datos: {
-              id: idOpGasto,
-              concepto,
-              fecha,
-              monto: Number(monto),
-              zona_id: zonaDestino,
-              creadoPorEmail: nombreColector,
-              esMio: true,
-              pendienteSync: true
+        let gastoGuardadoDirecto = false;
+        if (navigator.onLine) {
+          try {
+            const { error: errGastoDir } = await ejecutarConTimeout(
+              () => sbClient.from('pb_gastos').insert(payloadGasto),
+              10000
+            );
+            if (!errGastoDir) {
+              gastoGuardadoDirecto = true;
+              document.getElementById('gastoConcepto').value = '';
+              document.getElementById('gastoMonto').value = '';
+              await cargarDatosZonaActiva();
+              mostrarMensaje("Gasto guardado correctamente.", "✅", 3000);
             }
+          } catch (_) {
+            gastoGuardadoDirecto = false;
           }
-        });
+        }
 
-        gastosGuardados.unshift({
-          id: idOpGasto,
-          concepto,
-          fecha,
-          monto: Number(monto),
-          zona_id: zonaDestino,
-          creadoPorEmail: nombreColector,
-          esMio: true
-        });
+        if (!gastoGuardadoDirecto) {
+          await encolarOperacionOffline({
+            idOperacion: idOpGasto,
+            tipo: 'INSERT_GASTO',
+            ownerUserId: usuarioActual.id,
+            ownerEmail: usuarioActual.email || window.nombreMostrar,
+            zonaId: zonaDestino,
+            payload: payloadGasto,
+            registroLocal: {
+              idLocal: idOpGasto,
+              tablaDestino: 'pb_gastos',
+              zonaId: zonaDestino,
+              datos: {
+                id: idOpGasto,
+                concepto,
+                fecha,
+                monto: Number(monto),
+                zona_id: zonaDestino,
+                creadoPorEmail: nombreColector,
+                esMio: true,
+                pendienteSync: true
+              }
+            }
+          });
 
-        document.getElementById('gastoConcepto').value = '';
-        document.getElementById('gastoMonto').value = '';
-        alCambiarRangoSemana();
-        mostrarMensaje("Gasto guardado en el dispositivo (pendiente de sincronización).", "💾", 3000);
-        programarReintentoSync(250);
+          gastosGuardados.unshift({
+            id: idOpGasto,
+            concepto,
+            fecha,
+            monto: Number(monto),
+            zona_id: zonaDestino,
+            creadoPorEmail: nombreColector,
+            esMio: true
+          });
+
+          document.getElementById('gastoConcepto').value = '';
+          document.getElementById('gastoMonto').value = '';
+          alCambiarRangoSemana();
+          mostrarMensaje("Sin señal estable: gasto guardado en el dispositivo.", "💾", 3000);
+          programarReintentoSync(3000);
+        }
       } catch (errGasto) {
         console.error("Error al registrar gasto:", errGasto);
         mostrarMensaje("No se pudo guardar el gasto: " + (errGasto && errGasto.message ? errGasto.message : errGasto), "❌", 4000);
