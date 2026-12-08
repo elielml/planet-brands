@@ -725,7 +725,7 @@
         <!-- BUSCADOR LIBRE DE CLIENTE -->
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">🔍 Buscar Cliente por Nombre</label>
-          <input type="text" id="inputBuscadorClienteLibre" oninput="renderizarHistorial()" placeholder="Escribe parte del nombre del negocio..." class="w-full p-2 border rounded-lg text-xs font-bold bg-slate-50 border-slate-300 outline-none">
+          <input type="text" id="inputBuscadorClienteLibre" oninput="filtrarHistorialConDebounce()" placeholder="Escribe parte del nombre del negocio..." class="w-full p-2 border rounded-lg text-xs font-bold bg-slate-50 border-slate-300 outline-none">
         </div>
 
         <div id="contenedorFiltroDia" class="hidden pt-1">
@@ -744,10 +744,7 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-          <button type="button" id="btnCargarRegistrosHistorial" onclick="cargarRegistrosHistorialManual()" class="bg-blue-900 hover:bg-blue-800 text-white px-4 py-2.5 rounded-lg text-xs font-black uppercase shadow transition flex items-center gap-2">
-            <span>📥 Cargar Registros</span>
-          </button>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <div class="flex flex-wrap gap-2">
           <button type="button" onclick="exportarSeccion('historial', 'pdf')" class="bg-rose-700 hover:bg-rose-800 text-white px-4 py-2.5 rounded-lg text-xs font-bold uppercase shadow transition flex items-center gap-2">
             <span>📕 Exportar PDF</span>
@@ -3180,11 +3177,7 @@ function formatearNombreUsuario(valor) {
       poblarSelectoresRuta();
       renderizarAdminRutas();
       actualizarClientesSegunRuta();
-      if (window._historialCargadoBajoDemanda) {
-        renderizarHistorial();
-      } else {
-        prepararVistaHistorialBajoDemanda();
-      }
+      renderizarHistorial();
       renderizarListaClientesConfig();
       alCambiarRangoSemana();
 
@@ -4707,27 +4700,17 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       renderizarHistorial();
     }
 
-    window._historialCargadoBajoDemanda = false;
-    function prepararVistaHistorialBajoDemanda() {
-      const cuerpo = document.getElementById('cuerpoHistorial');
-      const msgVacio = document.getElementById('mensajeHistorialVacio');
-      if (!window._historialCargadoBajoDemanda) {
-        if (cuerpo) cuerpo.innerHTML = '';
-        if (msgVacio) {
-          msgVacio.textContent = 'Presiona "Cargar Registros" para consultar los registros.';
-          msgVacio.classList.remove('hidden');
-        }
-        document.getElementById('resumenCantRegistros').textContent = '0';
-        document.getElementById('resumenTotalMonedas').textContent = '0';
-        document.getElementById('resumenComisiones').textContent = '$ 0';
-        document.getElementById('resumenGananciaEmpresa').textContent = '$ 0';
-      } else {
+    let _timerDebounceHistorial = null;
+    let _limiteFilasHistorial = 60;
+    function filtrarHistorialConDebounce() {
+      _limiteFilasHistorial = 60;
+      clearTimeout(_timerDebounceHistorial);
+      _timerDebounceHistorial = setTimeout(() => {
         renderizarHistorial();
-      }
+      }, 120);
     }
-    async function cargarRegistrosHistorialManual() {
-      window._historialCargadoBajoDemanda = true;
-      await cargarDatosZonaActiva();
+    function mostrarMasRegistrosHistorial() {
+      _limiteFilasHistorial += 60;
       renderizarHistorial();
     }
 
@@ -4811,53 +4794,71 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       let totalEmpresa = 0;
 
       if (lista.length === 0) {
+        msgVacio.textContent = 'No hay liquidaciones registradas bajo este filtro.';
         msgVacio.classList.remove('hidden');
       } else {
         msgVacio.classList.add('hidden');
-        lista.forEach(item => {
+        const filasHtml = [];
+        const limite = Math.min(lista.length, _limiteFilasHistorial);
+
+        for (let idx = 0; idx < lista.length; idx++) {
+          const item = lista[idx];
           totalMonedas += item.totalMonedas;
           totalComisiones += item.comision;
           totalEmpresa += item.gananciaEmpresa;
 
-         const badgeColector = `<span class="text-[10px] sm:text-[11px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold">${item.creadoPorEmail}</span>`;
+          if (idx >= limite) continue;
 
-          // CONVERTIR FECHA DE AAAA-MM-DD A DD/MM/AAAA
+          const badgeColector = `<span class="text-[10px] sm:text-[11px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold">${item.creadoPorEmail}</span>`;
           let fechaFormateada = item.fecha;
           if (item.fecha && item.fecha.includes('-')) {
             const [anio, mes, dia] = item.fecha.split('-');
             fechaFormateada = `${dia}/${mes}/${anio}`;
           }
 
-          const fila = document.createElement('tr');
-          fila.className = "hover:bg-slate-50 transition border-b border-slate-100 text-xs sm:text-sm text-slate-700";
-          fila.innerHTML = `
-            <td class="p-3 md:px-2.5 md:py-2.5 md:max-w-[215px] md:whitespace-normal break-words">
-              <span class="font-bold text-slate-800 block text-sm sm:text-base md:text-sm leading-snug">${item.cliente}</span>
-              <span class="text-[11px] sm:text-xs text-slate-500 font-semibold uppercase">${item.concepto} (${item.porcentaje}%)</span>
-            </td>
-            <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-semibold text-[11px] sm:text-xs uppercase md:max-w-[130px] md:whitespace-normal break-words">
-              ${item.ruta} <br/> <div class="mt-1">${badgeColector}</div>
-            </td>
-            <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-medium whitespace-nowrap md:text-xs">${fechaFormateada}</td>
-            <td class="p-3 md:px-2 md:py-2.5 text-center font-mono font-bold text-slate-600 whitespace-nowrap md:text-xs">${item.cant25} / ${item.cant10} / ${item.cant5}</td>
-            <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-slate-600 whitespace-nowrap md:text-xs">$ ${item.bruto.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
-            <td class="p-3 md:px-2 md:py-2.5 text-right font-black text-emerald-700 text-sm sm:text-base md:text-sm whitespace-nowrap">$ ${item.gananciaEmpresa.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
-            <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap">
-              <button onclick="reimprimirLiquidacion('${item.id}')" title="Reimprimir Comprobante" class="bg-blue-50 text-blue-700 hover:bg-blue-100 p-2 md:p-1.5 rounded-lg border border-blue-200 font-bold transition text-sm">
-                🖨️
-              </button>
-            </td>
-           <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap accion-eliminar-col">
-              <div class="flex items-center justify-center gap-2 md:gap-1">
-${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirFirmaDesdeRegistro('${item.id}')" title="${firmasRecibosPorLiquidacion[item.id] ? 'Actualizar Firma del Recibo' : 'Agregar Firma del Recibo'}" class="${firmasRecibosPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-700 bg-slate-100 border border-slate-200'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
-                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro('${item.id}', '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
-                ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro('${item.id}', '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
-                ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro('${item.id}')" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
-              </div>
-            </td>
-          `;
-          cuerpo.appendChild(fila);
-        });
+          filasHtml.push(`
+            <tr class="hover:bg-slate-50 transition border-b border-slate-100 text-xs sm:text-sm text-slate-700">
+              <td class="p-3 md:px-2.5 md:py-2.5 md:max-w-[215px] md:whitespace-normal break-words">
+                <span class="font-bold text-slate-800 block text-sm sm:text-base md:text-sm leading-snug">${item.cliente}</span>
+                <span class="text-[11px] sm:text-xs text-slate-500 font-semibold uppercase">${item.concepto} (${item.porcentaje}%)</span>
+              </td>
+              <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-semibold text-[11px] sm:text-xs uppercase md:max-w-[130px] md:whitespace-normal break-words">
+                ${item.ruta} <br/> <div class="mt-1">${badgeColector}</div>
+              </td>
+              <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-medium whitespace-nowrap md:text-xs">${fechaFormateada}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-center font-mono font-bold text-slate-600 whitespace-nowrap md:text-xs">${item.cant25} / ${item.cant10} / ${item.cant5}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-slate-600 whitespace-nowrap md:text-xs">$ ${item.bruto.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-right font-black text-emerald-700 text-sm sm:text-base md:text-sm whitespace-nowrap">$ ${item.gananciaEmpresa.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap">
+                <button onclick="reimprimirLiquidacion('${item.id}')" title="Reimprimir Comprobante" class="bg-blue-50 text-blue-700 hover:bg-blue-100 p-2 md:p-1.5 rounded-lg border border-blue-200 font-bold transition text-sm">
+                  🖨️
+                </button>
+              </td>
+              <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap accion-eliminar-col">
+                <div class="flex items-center justify-center gap-2 md:gap-1">
+                  ${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirFirmaDesdeRegistro('${item.id}')" title="${firmasRecibosPorLiquidacion[item.id] ? 'Actualizar Firma del Recibo' : 'Agregar Firma del Recibo'}" class="${firmasRecibosPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-700 bg-slate-100 border border-slate-200'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
+                  ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro('${item.id}', '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
+                  ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro('${item.id}', '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
+                  ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro('${item.id}')" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `);
+        }
+
+        if (lista.length > limite) {
+          filasHtml.push(`
+            <tr>
+              <td colspan="8" class="p-3 text-center bg-slate-50">
+                <button type="button" onclick="mostrarMasRegistrosHistorial()" class="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold uppercase rounded-lg shadow transition">
+                  Mostrar más registros (${limite} de ${lista.length})
+                </button>
+              </td>
+            </tr>
+          `);
+        }
+
+        cuerpo.innerHTML = filasHtml.join('');
       }
 
       document.getElementById('resumenCantRegistros').textContent = lista.length;
@@ -5817,7 +5818,7 @@ function cambiarPestana(p) {
       } else if (p === 'historial') {
         document.getElementById('vistaHistorial').classList.remove('seccion-oculta');
         document.getElementById('tabHistorial').className = "py-2.5 rounded-lg bg-blue-900 text-white shadow transition text-xs sm:text-sm uppercase font-black";
-        prepararVistaHistorialBajoDemanda();
+        renderizarHistorial();
       } else if (p === 'deposito') {
         document.getElementById('vistaDeposito').classList.remove('seccion-oculta');
         document.getElementById('tabDeposito').className = "py-2.5 rounded-lg bg-blue-900 text-white shadow transition text-xs sm:text-sm uppercase font-black";
