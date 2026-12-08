@@ -744,7 +744,11 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="btnCargarRegistrosHistorial" onclick="cargarRegistrosHistorialManual()" class="bg-blue-900 hover:bg-blue-800 text-white px-4 py-2.5 rounded-lg text-xs font-black uppercase shadow transition flex items-center gap-2">
+            <span>📥 Cargar Registros</span>
+          </button>
+          <div class="flex flex-wrap gap-2">
           <button type="button" onclick="exportarSeccion('historial', 'pdf')" class="bg-rose-700 hover:bg-rose-800 text-white px-4 py-2.5 rounded-lg text-xs font-bold uppercase shadow transition flex items-center gap-2">
             <span>📕 Exportar PDF</span>
           </button>
@@ -754,6 +758,7 @@
           <button type="button" onclick="exportarSeccion('historial', 'csv')" class="bg-slate-700 hover:bg-slate-800 text-white px-4 py-2.5 rounded-lg text-xs font-bold uppercase shadow transition flex items-center gap-2">
             <span>🧾 CSV</span>
           </button>
+          </div>
         </div>
       </div>
 
@@ -3175,7 +3180,11 @@ function formatearNombreUsuario(valor) {
       poblarSelectoresRuta();
       renderizarAdminRutas();
       actualizarClientesSegunRuta();
-      renderizarHistorial();
+      if (window._historialCargadoBajoDemanda) {
+        renderizarHistorial();
+      } else {
+        prepararVistaHistorialBajoDemanda();
+      }
       renderizarListaClientesConfig();
       alCambiarRangoSemana();
 
@@ -4698,6 +4707,30 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       renderizarHistorial();
     }
 
+    window._historialCargadoBajoDemanda = false;
+    function prepararVistaHistorialBajoDemanda() {
+      const cuerpo = document.getElementById('cuerpoHistorial');
+      const msgVacio = document.getElementById('mensajeHistorialVacio');
+      if (!window._historialCargadoBajoDemanda) {
+        if (cuerpo) cuerpo.innerHTML = '';
+        if (msgVacio) {
+          msgVacio.textContent = 'Presiona "Cargar Registros" para consultar los registros.';
+          msgVacio.classList.remove('hidden');
+        }
+        document.getElementById('resumenCantRegistros').textContent = '0';
+        document.getElementById('resumenTotalMonedas').textContent = '0';
+        document.getElementById('resumenComisiones').textContent = '$ 0';
+        document.getElementById('resumenGananciaEmpresa').textContent = '$ 0';
+      } else {
+        renderizarHistorial();
+      }
+    }
+    async function cargarRegistrosHistorialManual() {
+      window._historialCargadoBajoDemanda = true;
+      await cargarDatosZonaActiva();
+      renderizarHistorial();
+    }
+
     function filtrarLiquidaciones() {
       const ruta = document.getElementById('filtroRuta').value;
       const colector = document.getElementById('filtroColector').value;
@@ -5589,7 +5622,7 @@ function fijarEstaSemanaDeposito() {
       mostrarMensaje("Ruta creada correctamente.", "✅");
     }
 
-  function pedirTextoModal(mensaje, valorInicial = "", titulo = "EDITAR RUTA", icono = "✏️") {
+  function pedirTextoModal(mensaje, valorInicial = "", titulo = "EDITAR RUTA", icono = "⚙️") {
       return new Promise((resolve) => {
         const modal = document.createElement('div');
         modal.className = "fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4 backdrop-blur-sm";
@@ -5649,7 +5682,7 @@ function fijarEstaSemanaDeposito() {
         `Escribe el nuevo nombre para la ruta ${nombreActual}:`,
         nombreActual,
         "EDITAR RUTA",
-        "✏️"
+        "⚙️"
       );
 
       if (nuevoNombre && nuevoNombre.trim().toUpperCase() !== nombreActual) {
@@ -5784,7 +5817,7 @@ function cambiarPestana(p) {
       } else if (p === 'historial') {
         document.getElementById('vistaHistorial').classList.remove('seccion-oculta');
         document.getElementById('tabHistorial').className = "py-2.5 rounded-lg bg-blue-900 text-white shadow transition text-xs sm:text-sm uppercase font-black";
-        renderizarHistorial();
+        prepararVistaHistorialBajoDemanda();
       } else if (p === 'deposito') {
         document.getElementById('vistaDeposito').classList.remove('seccion-oculta');
         document.getElementById('tabDeposito').className = "py-2.5 rounded-lg bg-blue-900 text-white shadow transition text-xs sm:text-sm uppercase font-black";
@@ -6040,7 +6073,7 @@ function cambiarPestana(p) {
                 <h4 class="font-black text-slate-900 text-base sm:text-lg uppercase leading-tight">${p.nombre}</h4>
                 <div class="flex items-center gap-1.5 ml-2">
                   <button onclick="abrirHistorialInventario(${p.id})" title="Historial" class="text-slate-500 hover:text-slate-800 bg-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">📜</button>
-                  ${tienePermiso('editar') ? `<button onclick="abrirModalFormProducto(${p.id})" title="Editar" class="text-blue-500 hover:text-blue-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">✏️</button>` : ''}
+                  ${tienePermiso('editar') ? `<button onclick="abrirModalFormProducto(${p.id})" title="Editar" class="text-blue-500 hover:text-blue-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">⚙️</button>` : ''}
                 </div>
               </div>
               <p class="text-[11px] sm:text-xs text-slate-500 font-mono mb-3">${p.codigo ? 'Ref: '+p.codigo : ''}</p>
@@ -6546,6 +6579,34 @@ function cambiarPestana(p) {
           }
         }
 
+        const rangoRef = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
+        const headerRowIdx = hoja.encabezadoEmpresa ? 4 : 0;
+        const bordeFino = {
+          top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+          bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+          left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+          right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+        };
+        for (let r = rangoRef.s.r; r <= rangoRef.e.r; r++) {
+          for (let c = rangoRef.s.c; c <= rangoRef.e.c; c++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            if (!ws[addr]) continue;
+            const esEncabezadoCorp = hoja.encabezadoEmpresa && r <= 2;
+            const esHeaderTabla = r === headerRowIdx;
+            const esFilaTotal = typeof hoja.filaTotalIndice === 'number' && r === (hoja.encabezadoEmpresa ? 5 + hoja.filaTotalIndice : 1 + hoja.filaTotalIndice);
+            const debeIrNegrita = Boolean(hoja.negritaTitulos) && (esEncabezadoCorp || esHeaderTabla || esFilaTotal);
+
+            ws[addr].s = {
+              font: { bold: debeIrNegrita, sz: r === 0 && hoja.encabezadoEmpresa ? 12 : 10, color: { rgb: esHeaderTabla ? 'FFFFFF' : '0F172A' } },
+              fill: esHeaderTabla
+                ? { patternType: 'solid', fgColor: { rgb: '1E3A8A' } }
+                : (esFilaTotal ? { patternType: 'solid', fgColor: { rgb: 'E2E8F0' } } : undefined),
+              border: (r >= headerRowIdx) ? bordeFino : undefined,
+              alignment: { vertical: 'center', horizontal: esHeaderTabla ? 'center' : (hoja.colsMoneda && hoja.colsMoneda.includes(c) ? 'right' : 'left') }
+            };
+          }
+        }
+
         XLSX.utils.book_append_sheet(wb, ws, nombreHoja);
       });
 
@@ -6659,7 +6720,8 @@ function cambiarPestana(p) {
           headStyles: {
             fillColor: [30, 58, 138],
             textColor: [255, 255, 255],
-            fontStyle: 'bold'
+            fontStyle: 'bold',
+            halign: 'center'
           },
           footStyles: {
             fillColor: [226, 232, 240],
@@ -6730,7 +6792,6 @@ function cambiarPestana(p) {
             item.cliente,
             item.concepto,
             `${item.porcentaje}%`,
-            `${item.cant25}/${item.cant10}/${item.cant5}`,
             m,
             b,
             c,
@@ -6742,7 +6803,7 @@ function cambiarPestana(p) {
         if (formato === 'csv') {
           pbDescargarCSV(
             nombreBase,
-            ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Maquina', 'Comision_%', 'Monedas_25_10_5', 'Total_Monedas', 'Bruto_RD$', 'Comision_RD$', 'Ganancia_Empresa_RD$', 'Registrado_Por'],
+            ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Maquina', 'Comision_%', 'Total_Monedas', 'Bruto_RD$', 'Comision_RD$', 'Ganancia_Empresa_RD$', 'Registrado_Por'],
             filasTabla
           );
           mostrarMensaje("Archivo CSV de historial descargado.", "✅");
@@ -6752,7 +6813,7 @@ function cambiarPestana(p) {
         if (formato === 'xlsx') {
           const filasXlsx = [
             ...filasTabla,
-            ['TOTAL GENERAL', '', '', `${lista.length} registros`, '', '', '', totMon, totBruto, totCom, totGan, '']
+            ['TOTAL GENERAL', '', '', `${lista.length} registros`, '', '', totMon, totBruto, totCom, totGan, '']
           ];
           const ok = pbDescargarXLSX(nombreBase, [{
             nombre: 'Historial Liquidaciones',
@@ -6760,9 +6821,11 @@ function cambiarPestana(p) {
             titulo: 'HISTORIAL Y DETALLE DE LIQUIDACIONES',
             zonaTexto: zonaTxt,
             periodoTexto: rango.texto,
-            columnas: ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Máquina', '% Com.', 'Monedas (25/10/5)', 'Total Monedas', 'Bruto (RD$)', 'Comisión (RD$)', 'Ganancia Empresa (RD$)', 'Usuario'],
+            columnas: ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Máquina', '% Com.', 'Total Monedas', 'Bruto (RD$)', 'Comisión (RD$)', 'Ganancia Empresa (RD$)', 'Usuario'],
             filas: filasXlsx,
-            colsMoneda: [8, 9, 10]
+            colsMoneda: [7, 8, 9],
+            negritaTitulos: true,
+            filaTotalIndice: filasXlsx.length - 1
           }]);
           if (ok) mostrarMensaje("Excel (.xlsx) de historial descargado.", "✅");
           return;
@@ -6774,7 +6837,6 @@ function cambiarPestana(p) {
             item.ruta,
             `${item.cliente}
 (${item.concepto} - ${item.porcentaje}%)`,
-            `${item.cant25}/${item.cant10}/${item.cant5}`,
             formatearMontoLimpio(item.bruto),
             formatearMontoLimpio(item.comision),
             formatearMontoLimpio(item.gananciaEmpresa)
@@ -6792,13 +6854,13 @@ function cambiarPestana(p) {
               { label: 'Recolección Neta', valor: formatearMontoLimpio(totGan), color: [4, 120, 87] }
             ],
             bloques: [{
-              columnas: ['Fecha', 'Ruta', 'Cliente / Máquina', '25/10/5', 'Bruto', 'Comisión', 'Ganancia'],
+              columnas: ['Fecha', 'Ruta', 'Cliente / Máquina', 'Bruto', 'Comisión', 'Ganancia'],
               filas: filasPdf,
-              pie: ['TOTAL', `${lista.length} reg.`, '', String(totMon), formatearMontoLimpio(totBruto), formatearMontoLimpio(totCom), formatearMontoLimpio(totGan)],
+              pie: ['TOTAL', `${lista.length} reg.`, '', formatearMontoLimpio(totBruto), formatearMontoLimpio(totCom), formatearMontoLimpio(totGan)],
               columnStyles: {
+                3: { halign: 'right' },
                 4: { halign: 'right' },
-                5: { halign: 'right' },
-                6: { halign: 'right' }
+                5: { halign: 'right' }
               }
             }]
           });
