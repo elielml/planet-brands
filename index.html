@@ -658,6 +658,40 @@
           </div>
         </div>
 
+        <!-- COMENTARIO Y OBSERVACIONES -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-black uppercase tracking-wider text-slate-600">Comentario</label>
+            <span id="resumenComentarioSeleccionado" class="text-xs font-bold text-blue-900">—</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer hover:border-blue-400">
+              <input type="checkbox" name="comentarioVisita" value="Relleno" onchange="actualizarResumenComentario()" class="w-4 h-4 text-blue-600 rounded">
+              <span>Relleno</span>
+            </label>
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer hover:border-blue-400">
+              <input type="checkbox" name="comentarioVisita" value="Establecimiento cerrado" onchange="actualizarResumenComentario()" class="w-4 h-4 text-blue-600 rounded">
+              <span>Establecimiento cerrado</span>
+            </label>
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer hover:border-blue-400">
+              <input type="checkbox" name="comentarioVisita" value="Máquina dañada" onchange="actualizarResumenComentario()" class="w-4 h-4 text-blue-600 rounded">
+              <span>Máquina dañada</span>
+            </label>
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer hover:border-blue-400">
+              <input type="checkbox" name="comentarioVisita" value="Reparación" onchange="actualizarResumenComentario()" class="w-4 h-4 text-blue-600 rounded">
+              <span>Reparación</span>
+            </label>
+            <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer hover:border-blue-400">
+              <input type="checkbox" name="comentarioVisita" value="Máquina retirada" onchange="actualizarResumenComentario()" class="w-4 h-4 text-blue-600 rounded">
+              <span>Máquina retirada</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Observaciones (opcional)</label>
+            <textarea id="observacionesCuadre" rows="2" placeholder="Observaciones personalizadas..." class="w-full p-2.5 border rounded-lg text-xs font-semibold bg-white border-slate-300 focus:border-blue-600 outline-none"></textarea>
+          </div>
+        </div>
+
         <!-- BOTONES: GUARDAR, IMPRIMIR, FIRMA NEGOCIO Y LIMPIAR -->
         <div id="botonesFormCuadre" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
           <button type="button" onclick="limpiarFormulario()" class="py-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 transition text-xs uppercase">
@@ -3118,24 +3152,35 @@ function formatearNombreUsuario(valor) {
         return limpio.includes('ELIEL') ? 'ELIEL MARTINEZ' : 'ADMIN';
       }
 
-      liquidacionesGuardadas = (resLiq.data || []).map(l => ({
-        id: l.id,
-        fecha: l.fecha,
-        ruta: l.ruta_nombre,
-        cliente: l.cliente_nombre,
-        concepto: l.concepto,
-        porcentaje: l.porcentaje,
-        cant25: l.cant25,
-        cant10: l.cant10,
-        cant5: l.cant5,
-        totalMonedas: l.total_monedas,
-        bruto: Number(l.bruto),
-        comision: Number(l.comision),
-        gananciaEmpresa: Number(l.ganancia_empresa),
-        zona_id: l.zona_id,
-        creadoPorEmail: formatearNombreUsuario(l.creado_por_email),
-        esMio: l.creado_por === usuarioActual.id
-      }));
+      const mapaComLocal = leerMapaComentariosLocal();
+      liquidacionesGuardadas = (resLiq.data || []).map(l => {
+        const localExtra = mapaComLocal[String(l.id)] || (l.id_operacion ? mapaComLocal[String(l.id_operacion)] : null) || {};
+        const coms = Array.isArray(l.comentarios) && l.comentarios.length > 0
+          ? l.comentarios
+          : (Array.isArray(localExtra.comentarios) ? localExtra.comentarios : []);
+        const obs = l.observaciones || localExtra.observaciones || '';
+        return {
+          id: l.id,
+          fecha: l.fecha,
+          ruta: l.ruta_nombre,
+          cliente: l.cliente_nombre,
+          concepto: l.concepto,
+          porcentaje: l.porcentaje,
+          cant25: l.cant25,
+          cant10: l.cant10,
+          cant5: l.cant5,
+          totalMonedas: l.total_monedas,
+          bruto: Number(l.bruto),
+          comision: Number(l.comision),
+          gananciaEmpresa: Number(l.ganancia_empresa),
+          zona_id: l.zona_id,
+          comentarios: coms,
+          comentario: coms.join(' · '),
+          observaciones: obs,
+          creadoPorEmail: formatearNombreUsuario(l.creado_por_email),
+          esMio: l.creado_por === usuarioActual.id
+        };
+      });
 
       gastosGuardados = (resGastos.data || []).map(g => ({
         id: g.id,
@@ -4341,12 +4386,71 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       }
     }
 
+    const CLAVE_COMENTARIOS_VISITAS = 'pb_comentarios_visitas_v1';
+    function leerMapaComentariosLocal() {
+      try {
+        const raw = localStorage.getItem(CLAVE_COMENTARIOS_VISITAS);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+    function guardarComentarioLocal(claveId, comentariosArr, observacionesStr) {
+      if (!claveId) return;
+      const mapa = leerMapaComentariosLocal();
+      mapa[String(claveId)] = {
+        comentarios: Array.isArray(comentariosArr) ? comentariosArr : [],
+        observaciones: observacionesStr || ''
+      };
+      localStorage.setItem(CLAVE_COMENTARIOS_VISITAS, JSON.stringify(mapa));
+    }
+    function obtenerComentariosSeleccionados() {
+      return Array.from(document.querySelectorAll('input[name="comentarioVisita"]:checked')).map(el => el.value);
+    }
+    function actualizarResumenComentario() {
+      const sel = obtenerComentariosSeleccionados();
+      const lbl = document.getElementById('resumenComentarioSeleccionado');
+      if (lbl) lbl.textContent = sel.length > 0 ? sel.join(' · ') : '—';
+    }
+    function abrirDetalleObservacionRegistro(id) {
+      const item = liquidacionesGuardadas.find(x => String(x.id) === String(id));
+      if (!item) return;
+      const comTxt = (item.comentarios && item.comentarios.length > 0) ? item.comentarios.join(' · ') : '—';
+      const obsTxt = item.observaciones ? item.observaciones : 'Sin observaciones personalizadas.';
+      const modalHtml = `
+        <div id="modalDetalleRegistroVisita" class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl p-5 border border-slate-200 space-y-3">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+              <h3 class="text-sm font-black text-slate-900 uppercase">${item.cliente}</h3>
+              <button type="button" onclick="document.getElementById('modalDetalleRegistroVisita').parentElement.remove()" class="text-rose-500 font-bold text-xs px-2 py-1 rounded hover:bg-rose-50">Cerrar ✕</button>
+            </div>
+            <div class="text-xs space-y-2 text-slate-700">
+              <p><strong>Ruta:</strong> ${item.ruta} | <strong>Fecha:</strong> ${formatearFechaDMY(item.fecha)}</p>
+              <p><strong>Comentarios:</strong> ${comTxt}</p>
+              <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <span class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observaciones</span>
+                <p class="whitespace-pre-wrap font-medium text-slate-800">${obsTxt}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const divTemp = document.createElement('div');
+      divTemp.innerHTML = modalHtml;
+      document.body.appendChild(divTemp);
+    }
+
     function limpiarFormulario() {
       document.getElementById('inputCliente').value = '';
       document.getElementById('cant25').value = '';
       document.getElementById('cant10').value = '';
       document.getElementById('cant5').value = '';
       document.getElementById('porcentajeComision').value = '25';
+      document.querySelectorAll('input[name="comentarioVisita"]').forEach(cb => { cb.checked = false; });
+      const obsEl = document.getElementById('observacionesCuadre');
+      if (obsEl) obsEl.value = '';
+      actualizarResumenComentario();
       firmaNegocioTemporal = null;
       actualizarBotonFirmaNegocioCuadre();
       calcularTodo();
@@ -4373,8 +4477,12 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         const c5 = Number(document.getElementById('cant5').value) || 0;
         const bruto = (c25 * 25) + (c10 * 10) + (c5 * 5);
 
-        if (bruto <= 0) {
-          mostrarMensaje("Ingresa al menos una moneda para guardar.", "⚠️");
+        const comentariosSeleccionados = obtenerComentariosSeleccionados();
+        const observacionesVal = (document.getElementById('observacionesCuadre')?.value || '').trim();
+        const esVisitaSinLiquidacion = (bruto <= 0 && comentariosSeleccionados.length > 0);
+
+        if (bruto <= 0 && comentariosSeleccionados.length === 0) {
+          mostrarMensaje("Ingresa al menos una moneda o selecciona un comentario.", "⚠️");
           return;
         }
 
@@ -4426,30 +4534,15 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           return;
         }
 
-        const comision = (bruto * porc) / 100;
-        const ganancia = bruto - comision;
+        const comision = esVisitaSinLiquidacion ? 0 : (bruto * porc) / 100;
+        const ganancia = esVisitaSinLiquidacion ? 0 : (bruto - comision);
         const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
+        const comentarioTexto = comentariosSeleccionados.join(' · ');
 
         const idOpLiq = generarIdOperacion();
-        const payloadLiq = {
-          zona_id: zonaDestino,
-          fecha: fechaVal,
-          ruta_nombre: rutaActual,
-          cliente_nombre: clienteNombre,
-          concepto: conceptoActual,
-          porcentaje: porc,
-          cant25: c25,
-          cant10: c10,
-          cant5: c5,
-          total_monedas: c25 + c10 + c5,
-          bruto: bruto,
-          comision: comision,
-          ganancia_empresa: ganancia,
-          creado_por: usuarioActual.id,
-          creado_por_email: window.nombreMostrar,
-          id_operacion: idOpLiq
-        };
-        const payloadLiqSinOp = {
+        guardarComentarioLocal(idOpLiq, comentariosSeleccionados, observacionesVal);
+
+        const payloadLiqBase = {
           zona_id: zonaDestino,
           fecha: fechaVal,
           ruta_nombre: rutaActual,
@@ -4465,6 +4558,15 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           ganancia_empresa: ganancia,
           creado_por: usuarioActual.id,
           creado_por_email: window.nombreMostrar
+        };
+        const payloadLiq = {
+          ...payloadLiqBase,
+          id_operacion: idOpLiq,
+          comentarios: comentariosSeleccionados,
+          observaciones: observacionesVal
+        };
+        const payloadLiqSinOp = {
+          ...payloadLiqBase
         };
 
         const firmaAdjuntaOffline = (firmaNegocioTemporal && firmaNegocioTemporal.svg)
@@ -4496,6 +4598,9 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             comision: comision,
             gananciaEmpresa: ganancia,
             zona_id: zonaDestino,
+            comentarios: comentariosSeleccionados,
+            comentario: comentarioTexto,
+            observaciones: observacionesVal,
             creadoPorEmail: window.nombreMostrar,
             esMio: true,
             pendienteSync: true
@@ -4510,11 +4615,14 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
               () => sbClient.from('pb_liquidaciones').insert(payloadLiq).select().single(),
               10000
             );
-            if (resIns.error && String(resIns.error.message || '').toLowerCase().includes('id_operacion')) {
+            if (resIns.error && /id_operacion|comentarios|observaciones/i.test(String(resIns.error.message || ''))) {
               resIns = await ejecutarConTimeout(
                 () => sbClient.from('pb_liquidaciones').insert(payloadLiqSinOp).select().single(),
                 10000
               );
+            }
+            if (!resIns.error && resIns.data && resIns.data.id) {
+              guardarComentarioLocal(resIns.data.id, comentariosSeleccionados, observacionesVal);
             }
             const nuevaLiq = resIns.data;
             const errIns = resIns.error;
@@ -4816,19 +4924,34 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             fechaFormateada = `${dia}/${mes}/${anio}`;
           }
 
+          const comsItem = Array.isArray(item.comentarios) ? item.comentarios : [];
+          const esVisitaSinLiq = (Number(item.bruto) || 0) <= 0 && comsItem.length > 0;
+          const etiquetasComHtml = comsItem.length > 0
+            ? `<span class="block text-[11px] text-amber-800 font-bold mt-0.5">${comsItem.join(' · ')}</span>`
+            : '';
+          const obsIconoHtml = item.observaciones
+            ? ` <span title="Ver observación" class="text-blue-700">📝</span>`
+            : '';
+          const clickObsAttr = (item.observaciones || comsItem.length > 0)
+            ? `onclick="abrirDetalleObservacionRegistro('${item.id}')" class="p-3 md:px-2.5 md:py-2.5 md:max-w-[215px] md:whitespace-normal break-words cursor-pointer"`
+            : `class="p-3 md:px-2.5 md:py-2.5 md:max-w-[215px] md:whitespace-normal break-words"`;
+          const brutoCellTxt = esVisitaSinLiq ? '—' : `$ ${item.bruto.toLocaleString('es-DO', { minimumFractionDigits: 2 })}`;
+          const ganCellTxt = esVisitaSinLiq ? '—' : `$ ${item.gananciaEmpresa.toLocaleString('es-DO', { minimumFractionDigits: 2 })}`;
+
           filasHtml.push(`
             <tr class="hover:bg-slate-50 transition border-b border-slate-100 text-xs sm:text-sm text-slate-700">
-              <td class="p-3 md:px-2.5 md:py-2.5 md:max-w-[215px] md:whitespace-normal break-words">
-                <span class="font-bold text-slate-800 block text-sm sm:text-base md:text-sm leading-snug">${item.cliente}</span>
+              <td ${clickObsAttr}>
+                <span class="font-bold text-slate-800 block text-sm sm:text-base md:text-sm leading-snug">${item.cliente}${obsIconoHtml}</span>
+                ${etiquetasComHtml}
                 <span class="text-[11px] sm:text-xs text-slate-500 font-semibold uppercase">${item.concepto} (${item.porcentaje}%)</span>
               </td>
               <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-semibold text-[11px] sm:text-xs uppercase md:max-w-[130px] md:whitespace-normal break-words">
                 ${item.ruta} <br/> <div class="mt-1">${badgeColector}</div>
               </td>
               <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-medium whitespace-nowrap md:text-xs">${fechaFormateada}</td>
-              <td class="p-3 md:px-2 md:py-2.5 text-center font-mono font-bold text-slate-600 whitespace-nowrap md:text-xs">${item.cant25} / ${item.cant10} / ${item.cant5}</td>
-              <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-slate-600 whitespace-nowrap md:text-xs">$ ${item.bruto.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
-              <td class="p-3 md:px-2 md:py-2.5 text-right font-black text-emerald-700 text-sm sm:text-base md:text-sm whitespace-nowrap">$ ${item.gananciaEmpresa.toLocaleString('es-DO', { minimumFractionDigits: 2 })}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-center font-mono font-bold text-slate-600 whitespace-nowrap md:text-xs">${esVisitaSinLiq ? '—' : `${item.cant25} / ${item.cant10} / ${item.cant5}`}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-slate-600 whitespace-nowrap md:text-xs">${brutoCellTxt}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-right font-black text-emerald-700 text-sm sm:text-base md:text-sm whitespace-nowrap">${ganCellTxt}</td>
               <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap">
                 <button onclick="reimprimirLiquidacion('${item.id}')" title="Reimprimir Comprobante" class="bg-blue-50 text-blue-700 hover:bg-blue-100 p-2 md:p-1.5 rounded-lg border border-blue-200 font-bold transition text-sm">
                   🖨️
@@ -6833,31 +6956,47 @@ function cambiarPestana(p) {
         }
 
         if (formato === 'pdf') {
-          const filasPdf = lista.map(item => [
-            formatearFechaDMY(item.fecha),
-            item.ruta,
-            `${item.cliente}
+          let cantLiqReales = 0;
+          let cantVisitasSinLiq = 0;
+          const filasPdf = lista.map(item => {
+            const coms = Array.isArray(item.comentarios) ? item.comentarios : [];
+            const esVisitaSinLiq = (Number(item.bruto) || 0) <= 0 && coms.length > 0;
+            if (esVisitaSinLiq) cantVisitasSinLiq++; else cantLiqReales++;
+
+            let comentarioCol = coms.length > 0 ? coms.join(' · ') : '—';
+            if (item.observaciones) {
+              comentarioCol = comentarioCol === '—'
+                ? `Obs: ${item.observaciones}`
+                : `${comentarioCol} (Obs: ${item.observaciones})`;
+            }
+
+            return [
+              formatearFechaDMY(item.fecha),
+              item.ruta,
+              `${item.cliente}
 (${item.concepto} - ${item.porcentaje}%)`,
-            formatearMontoLimpio(item.bruto),
-            formatearMontoLimpio(item.comision),
-            formatearMontoLimpio(item.gananciaEmpresa)
-          ]);
+              esVisitaSinLiq ? '—' : formatearMontoLimpio(item.bruto),
+              esVisitaSinLiq ? '—' : formatearMontoLimpio(item.comision),
+              esVisitaSinLiq ? '—' : formatearMontoLimpio(item.gananciaEmpresa),
+              comentarioCol
+            ];
+          });
           const ok = pbDescargarPDF(nombreBase, {
             orientacion: 'landscape',
             titulo: 'Historial y Detalle de Liquidaciones',
             zonaTexto: zonaTxt,
             periodoTexto: rango.texto,
             kpis: [
-              { label: 'Registros', valor: String(lista.length) },
-              { label: 'Total Monedas', valor: String(totMon) },
+              { label: 'Visitados', valor: String(lista.length) },
+              { label: 'Liquidaciones', valor: String(cantLiqReales) },
+              { label: 'Sin Liquidación', valor: String(cantVisitasSinLiq) },
               { label: 'Total Bruto', valor: formatearMontoLimpio(totBruto) },
-              { label: 'Comisión Clientes', valor: formatearMontoLimpio(totCom), color: [3, 105, 161] },
               { label: 'Recolección Neta', valor: formatearMontoLimpio(totGan), color: [4, 120, 87] }
             ],
             bloques: [{
-              columnas: ['Fecha', 'Ruta', 'Cliente / Máquina', 'Bruto', 'Comisión', 'Ganancia'],
+              columnas: ['Fecha', 'Ruta', 'Cliente / Máquina', 'Bruto', 'Comisión', 'Ganancia', 'Comentario'],
               filas: filasPdf,
-              pie: ['TOTAL', `${lista.length} reg.`, '', formatearMontoLimpio(totBruto), formatearMontoLimpio(totCom), formatearMontoLimpio(totGan)],
+              pie: ['TOTAL', `${cantLiqReales} liq. / ${cantVisitasSinLiq} vis.`, '', formatearMontoLimpio(totBruto), formatearMontoLimpio(totCom), formatearMontoLimpio(totGan), ''],
               columnStyles: {
                 3: { halign: 'right' },
                 4: { halign: 'right' },
