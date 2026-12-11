@@ -7,6 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
   <meta name="theme-color" content="#1e3a8a">
+  <meta name="pb-web-version" content="2026.12.10-sync3">
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS Library -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -71,7 +72,11 @@
         max-width: 44mm !important;
         max-height: 12mm !important;
       }
-      #modalVistaPreviaTicket {
+      #modalVistaPreviaTicket,
+      #pbBannerActualizacion,
+      #pbPullRefreshBar,
+      #dropdownClientesLiquidar,
+      #modalEstadoColaSync {
         display: none !important;
       }
     }
@@ -99,8 +104,21 @@
       max-height: 12mm;
       display: block;
     }
+
+    #dropdownClientesLiquidar {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    @keyframes pbSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .pb-spin {
+      display: inline-block;
+      animation: pbSpin 0.85s linear infinite;
+    }
     </style>
-</head>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <body class="bg-slate-100 text-slate-800 font-sans min-h-screen pb-12">
 
   <!-- NOTIFICACIÓN FLOTANTE -->
@@ -491,31 +509,100 @@
   <!-- ENCABEZADO -->
   <header class="bg-blue-900 text-white shadow-md sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <img src="logo.png" alt="Logo" class="w-10 h-10 rounded-lg bg-white p-0.5 object-contain shadow-inner" onerror="this.style.display='none'">
-        <div>
-          <h1 class="font-black text-lg tracking-wide leading-tight">PLANET BRANDS</h1>
-          <p class="text-[11px] text-blue-200 uppercase font-semibold tracking-wider flex items-center gap-1.5">
-            <button type="button" onclick="abrirMiPerfil()" title="Ver Mi Perfil" class="hover:text-white underline-offset-2 hover:underline cursor-pointer text-left uppercase font-semibold tracking-wider">
+      <div class="flex items-center gap-2 min-w-0">
+        <img src="logo.png" alt="Logo" class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white p-0.5 object-contain shadow-inner shrink-0" onerror="this.style.display='none'">
+        <div class="min-w-0">
+          <h1 class="font-black text-base sm:text-lg tracking-wide leading-tight truncate">PLANET BRANDS</h1>
+          <p class="text-[11px] text-blue-200 uppercase font-semibold tracking-wider flex items-center gap-1.5 truncate">
+            <button type="button" onclick="abrirMiPerfil()" title="Ver Mi Perfil" class="hover:text-white underline-offset-2 hover:underline cursor-pointer text-left uppercase font-semibold tracking-wider truncate">
               <span id="labelUsuarioActivo">Cargando...</span>
             </button>
           </p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="indicadorAutoSync" class="text-[10px] bg-blue-950/60 text-blue-200 border border-blue-700/50 px-2 py-1 rounded-md font-medium flex items-center gap-1">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" id="indicadorAutoSync" onclick="abrirModalEstadoColaSync()" title="Ver estado real de sincronización y registros pendientes" class="text-[10px] bg-blue-950/60 text-blue-200 border border-blue-700/50 px-2 py-1 rounded-md font-medium flex items-center gap-1 whitespace-nowrap cursor-pointer hover:brightness-110 transition">
           <span>☁️</span> Sincronizado
-        </span>
-        <button onclick="cerrarSesionManual()" title="Cerrar sesión" class="text-xs bg-blue-800 hover:bg-rose-700 px-2.5 py-1.5 rounded-lg border border-blue-700 transition font-bold">
+        </button>
+        <button type="button" id="btnActualizarHeader" onclick="actualizarDatosManual({ origen: 'header' })" title="Actualizar datos de Supabase y comprobar versión" class="text-xs bg-sky-600 hover:bg-sky-500 text-white px-2 py-1.5 rounded-lg border border-sky-400/50 transition font-black flex items-center gap-1 shadow-sm whitespace-nowrap shrink-0 cursor-pointer">
+          <span class="pb-sync-icon">🔄</span><span class="hidden sm:inline">Actualizar</span>
+        </button>
+        <button onclick="cerrarSesionManual()" title="Cerrar sesión" class="text-xs bg-blue-800 hover:bg-rose-700 px-2.5 py-1.5 rounded-lg border border-blue-700 transition font-bold whitespace-nowrap shrink-0 cursor-pointer">
           Salir 🚪
         </button>
       </div>
     </div>
   </header>
 
-  <!-- SELECTOR DE RUTA DISCRETO -->
+  <!-- MODAL DE ESTADO DE SINCRONIZACIÓN Y COLA PENDIENTE -->
+  <div id="modalEstadoColaSync" class="hidden fixed inset-0 bg-slate-900/80 z-[58] flex items-center justify-center p-4 backdrop-blur-sm">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-blue-950 text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-black uppercase tracking-wide">Estado de Sincronización</h3>
+          <p id="subtituloEstadoColaSync" class="text-[11px] text-blue-200">Conexión con Supabase y cola local</p>
+        </div>
+        <button type="button" onclick="cerrarModalEstadoColaSync()" class="text-blue-200 hover:text-white font-black text-base px-2 py-0.5 rounded-lg">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="text-[10px] font-bold uppercase text-slate-500 block">Supabase</span>
+            <strong id="estadoSupabaseModal" class="text-slate-900">Verificando...</strong>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="text-[10px] font-bold uppercase text-slate-500 block">Tiempo Real</span>
+            <strong id="estadoRealtimeModal" class="text-slate-900">Conectando...</strong>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-black uppercase text-slate-600">Registros en cola local (IndexedDB)</span>
+            <span id="contadorColaModal" class="text-[11px] font-black text-blue-900">0</span>
+          </div>
+          <div id="listaOperacionesColaModal" class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
+            <p class="p-3 text-slate-500 text-center">No hay registros pendientes.</p>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="cerrarModalEstadoColaSync()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs uppercase cursor-pointer">Cerrar</button>
+          <button type="button" id="btnReintentarSyncModal" onclick="reintentarSyncDesdeModal()" class="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-black text-xs uppercase shadow-sm cursor-pointer">🔄 Reintentar y Actualizar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INDICADOR DISCRETO DE DESLIZAR PARA ACTUALIZAR -->
+  <div id="pbPullRefreshBar" class="hidden max-w-5xl mx-auto px-4 pt-1.5">
+    <div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-3 py-1.5 text-center text-[11px] font-bold shadow-xs">
+      <span id="pbPullRefreshTexto">↓ Desliza para actualizar datos...</span>
+    </div>
+  </div>
+
+  <!-- AVISO DISCRETO DE NUEVA VERSIÓN WEB -->
+  <div id="pbBannerActualizacion" class="hidden max-w-5xl mx-auto px-4 mt-2" role="status" aria-live="polite">
+    <div class="bg-emerald-900 text-white px-3.5 py-2.5 rounded-xl shadow-md border border-emerald-600/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="text-base">✨</span>
+        <div>
+          <p class="font-black uppercase tracking-wide text-[11px]">Nueva versión de Planet Brands disponible</p>
+          <p id="pbBannerActualizacionDetalle" class="text-[11px] text-emerald-100">Actualiza cuando termines tu registro actual. Tus sesiones y datos locales se conservan.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 ml-auto">
+        <button type="button" id="btnPosponerActualizacionWeb" onclick="posponerActualizacionWeb()" class="px-2.5 py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-950 text-emerald-100 border border-emerald-700 font-bold text-[11px] transition">
+          Después
+        </button>
+        <button type="button" id="btnAplicarActualizacionWeb" onclick="aplicarActualizacionWeb()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-950 font-black text-[11px] uppercase shadow-sm transition">
+          Actualizar ahora
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SELECTOR DE RUTA DISCRETO Y BOTÓN ACTUALIZAR DATOS -->
   <div id="barraSelectorZona" class="max-w-5xl mx-auto px-4 mt-2">
-    <div class="bg-blue-950 text-white p-2.5 rounded-xl flex items-center justify-between text-xs">
+    <div class="bg-blue-950 text-white p-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2">
         <span class="text-blue-300 font-bold uppercase text-[11px]">📍 Ruta:</span>
         <select id="selectZonaActiva" onchange="cambiarZonaOperativa()" class="bg-blue-900 border border-blue-700 text-white font-bold px-3 py-1.5 rounded-lg outline-none cursor-pointer">
@@ -524,6 +611,10 @@
           <option value="todas">🌐 Resumen General Consolidado</option>
         </select>
       </div>
+      <button type="button" id="btnActualizarDatosGlobal" onclick="actualizarDatosManual({ origen: 'barra' })" class="bg-sky-600 hover:bg-sky-500 active:bg-sky-700 disabled:opacity-60 text-white font-black uppercase tracking-wide text-[11px] px-3 py-1.5 rounded-lg border border-sky-400/50 transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+        <span class="pb-sync-icon">🔄</span>
+        <span id="textoBtnActualizarDatos">Actualizar Datos</span>
+      </button>
     </div>
   </div>
 
@@ -576,14 +667,25 @@
           </div>
         </div>
 
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="block text-sm font-black uppercase text-slate-500">Cliente / Negocio</label>
-            <span id="badgeVariasMaquinas" class="hidden text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md border border-amber-300">
-              Múltiples Máquinas
-            </span>
+        <div id="contenedorSelectorCliente" class="relative">
+          <div class="flex justify-between items-center gap-2 mb-1">
+            <label for="inputCliente" class="block text-sm font-black uppercase text-slate-500">Cliente / Negocio</label>
+            <div class="flex items-center gap-1.5">
+              <span id="badgeVariasMaquinas" class="hidden text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md border border-amber-300">
+                Múltiples Máquinas
+              </span>
+              <button type="button" id="btnActualizarClientesLiquidar" onclick="actualizarDatosManual({ origen: 'liquidar' })" title="Actualizar lista de clientes y datos desde la nube" class="text-[11px] font-black uppercase bg-blue-50 hover:bg-blue-100 text-blue-900 px-2 py-0.5 rounded-md border border-blue-200 transition flex items-center gap-1 cursor-pointer">
+                <span class="pb-sync-icon">🔄</span><span>Actualizar</span>
+              </button>
+            </div>
           </div>
-          <input list="listaClientesDatalist" id="inputCliente" oninput="alCambiarCliente()" placeholder="Escribe o selecciona el cliente..." required autocomplete="off" class="w-full p-3 border rounded-xl text-sm font-bold bg-slate-50 border-slate-300 focus:bg-white focus:border-blue-600 outline-none">
+          <div class="relative">
+            <input type="text" id="inputCliente" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dropdownClientesLiquidar" onfocus="abrirDropdownClientes({ mostrarTodosSiCoincideExacto: true })" onclick="abrirDropdownClientes({ mostrarTodosSiCoincideExacto: true })" oninput="alEscribirInputCliente()" onkeydown="manejarTeclasInputCliente(event)" placeholder="Escribe o selecciona el cliente..." required autocomplete="off" class="w-full p-3 pr-11 border rounded-xl text-sm font-bold bg-slate-50 border-slate-300 focus:bg-white focus:border-blue-600 outline-none">
+            <button type="button" id="btnToggleListaClientes" tabindex="-1" aria-label="Mostrar lista de clientes" onpointerdown="event.preventDefault()" onclick="alternarDropdownClientes()" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-500 hover:text-blue-900 hover:bg-slate-200/70 flex items-center justify-center transition text-xs font-black">
+              ▼
+            </button>
+          </div>
+          <div id="dropdownClientesLiquidar" role="listbox" aria-label="Lista de clientes registrados" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-xl z-40 max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
           <datalist id="listaClientesDatalist"></datalist>
         </div>
 
@@ -2147,6 +2249,61 @@
       actualizarIndicadorSync();
     }
 
+    let supabaseAlcanzable = true;
+    let ultimoErrorSyncResumen = '';
+    let estadoRealtime = 'desconectado'; // 'conectado' | 'reconectando' | 'desconectado'
+    let canalRealtimeActivo = null;
+    let timerReconexionRealtime = null;
+    let backoffRealtimeMs = 3000;
+
+    function esOperacionConError(op) {
+      if (!op) return false;
+      const estadosError = ['error_supabase', 'error_permiso', 'conflicto_arqueo', 'error_datos'];
+      return estadosError.includes(op.estado) || (Boolean(op.ultimoError) && op.estado !== 'sincronizando');
+    }
+
+    function esErrorDeRedOConectividad(err) {
+      if (!navigator.onLine) return true;
+      if (!err) return false;
+      if (err.codigoTimeout) return true;
+      const msg = String(err.message || err || '').toLowerCase();
+      return (
+        msg.includes('failed to fetch') ||
+        msg.includes('networkerror') ||
+        msg.includes('network request failed') ||
+        msg.includes('load failed') ||
+        msg.includes('err_internet_disconnected') ||
+        msg.includes('tiempo de espera agotado') ||
+        msg.includes('fetch') && !err.code
+      );
+    }
+
+    async function verificarConexionSupabaseReal(timeoutMs = 6000) {
+      if (!navigator.onLine) {
+        supabaseAlcanzable = false;
+        actualizarIndicadorSync();
+        return { ok: false, motivo: 'Sin conexión a Internet en el dispositivo.' };
+      }
+      try {
+        const res = await ejecutarConTimeout(
+          () => sbClient.from('pb_rutas').select('id').limit(1),
+          timeoutMs
+        );
+        if (res && res.error && esErrorDeRedOConectividad(res.error)) {
+          supabaseAlcanzable = false;
+          actualizarIndicadorSync();
+          return { ok: false, motivo: res.error.message || 'Supabase no respondió.' };
+        }
+        supabaseAlcanzable = true;
+        actualizarIndicadorSync();
+        return { ok: true, motivo: '' };
+      } catch (errPing) {
+        supabaseAlcanzable = false;
+        actualizarIndicadorSync();
+        return { ok: false, motivo: (errPing && errPing.message) ? errPing.message : 'No se pudo conectar con Supabase.' };
+      }
+    }
+
     function setEstadoSyncVisual(nuevoEstado, detallePendientes = null) {
       estadoSyncVisual = nuevoEstado;
       actualizarIndicadorSync(detallePendientes);
@@ -2156,26 +2313,113 @@
       const ind = document.getElementById('indicadorAutoSync');
       if (!ind) return;
       const uidActual = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
-      const pendientesUsuario = colaOffline.filter(op => !uidActual || op.ownerUserId === uidActual);
+      const pendientesUsuario = colaOffline.filter(op => !uidActual || op.ownerUserId === uidActual || op.ownerUserId === null);
       const pend = typeof detallePendientes === 'number' ? detallePendientes : pendientesUsuario.length;
+      const conError = pendientesUsuario.filter(esOperacionConError).length;
       const online = navigator.onLine;
+      const sinRed = !online || supabaseAlcanzable === false;
 
       if (estadoSyncVisual === 'sincronizando' || sincronizandoCola) {
-        ind.innerHTML = `<span>🔄</span> Sincronizando (${pend})...`;
-        ind.className = "text-[10px] bg-blue-900 text-sky-200 border border-sky-400/50 px-2 py-1 rounded-md font-bold flex items-center gap-1";
-      } else if (estadoSyncVisual === 'guardado_local' && pend > 0) {
-        ind.innerHTML = `<span>💾</span> Guardado local (${pend} pend.)`;
-        ind.className = "text-[10px] bg-amber-900/90 text-amber-200 border border-amber-500/60 px-2 py-1 rounded-md font-bold flex items-center gap-1";
+        ind.innerHTML = `<span>🔄</span> Sincronizando${pend > 0 ? ` (${pend})` : ''}...`;
+        ind.className = "text-[10px] bg-blue-900 text-sky-200 border border-sky-400/50 px-2 py-1 rounded-md font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer";
+      } else if (sinRed && pend > 0) {
+        ind.innerHTML = `<span>📴</span> Sin conexión (${pend})`;
+        ind.className = "text-[10px] bg-slate-800 text-amber-300 border border-amber-500/50 px-2 py-1 rounded-md font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer";
+      } else if (sinRed) {
+        ind.innerHTML = `<span>📴</span> Sin conexión`;
+        ind.className = "text-[10px] bg-slate-800 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer";
+      } else if (conError > 0) {
+        ind.innerHTML = `<span>⚠️</span> Error (${conError})`;
+        ind.className = "text-[10px] bg-rose-900 text-rose-100 border border-rose-400/60 px-2 py-1 rounded-md font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer";
       } else if (pend > 0) {
-        ind.innerHTML = `<span>⏳</span> Pendiente sync (${pend})`;
-        ind.className = "text-[10px] bg-amber-900/80 text-amber-200 border border-amber-500/50 px-2 py-1 rounded-md font-bold flex items-center gap-1";
-      } else if (!online) {
-        ind.innerHTML = `<span>📴</span> Sin red (0 pend.)`;
-        ind.className = "text-[10px] bg-slate-800 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-bold flex items-center gap-1";
+        ind.innerHTML = `<span>⏳</span> Pendiente (${pend})`;
+        ind.className = "text-[10px] bg-amber-900/90 text-amber-200 border border-amber-500/60 px-2 py-1 rounded-md font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer";
       } else {
         ind.innerHTML = `<span>☁️</span> Sincronizado`;
-        ind.className = "text-[10px] bg-blue-950/60 text-blue-200 border border-blue-700/50 px-2 py-1 rounded-md font-medium flex items-center gap-1";
+        ind.className = "text-[10px] bg-blue-950/60 text-blue-200 border border-blue-700/50 px-2 py-1 rounded-md font-medium flex items-center gap-1 whitespace-nowrap cursor-pointer";
       }
+      renderizarModalEstadoColaSyncSiAbierto();
+    }
+
+    function abrirModalEstadoColaSync() {
+      const modal = document.getElementById('modalEstadoColaSync');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      renderizarModalEstadoColaSyncSiAbierto();
+    }
+
+    function cerrarModalEstadoColaSync() {
+      const modal = document.getElementById('modalEstadoColaSync');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function renderizarModalEstadoColaSyncSiAbierto() {
+      const modal = document.getElementById('modalEstadoColaSync');
+      if (!modal || modal.classList.contains('hidden')) return;
+
+      const elSb = document.getElementById('estadoSupabaseModal');
+      const elRt = document.getElementById('estadoRealtimeModal');
+      const elCont = document.getElementById('contadorColaModal');
+      const elLista = document.getElementById('listaOperacionesColaModal');
+
+      if (elSb) {
+        if (!navigator.onLine) {
+          elSb.textContent = 'Sin Internet';
+          elSb.className = 'text-amber-700 font-black';
+        } else if (supabaseAlcanzable) {
+          elSb.textContent = 'Conectado';
+          elSb.className = 'text-emerald-700 font-black';
+        } else {
+          elSb.textContent = 'Sin respuesta';
+          elSb.className = 'text-rose-700 font-black';
+        }
+      }
+
+      if (elRt) {
+        const mapaRt = {
+          conectado: ['Activo (Tiempo real)', 'text-emerald-700 font-black'],
+          reconectando: ['Reconectando...', 'text-amber-700 font-black'],
+          desconectado: ['Respaldo automático (20s)', 'text-slate-700 font-bold']
+        };
+        const [txtRt, clsRt] = mapaRt[estadoRealtime] || mapaRt.desconectado;
+        elRt.textContent = txtRt;
+        elRt.className = clsRt;
+      }
+
+      const uidActual = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+      const pendientes = colaOffline.filter(op => !uidActual || op.ownerUserId === uidActual || op.ownerUserId === null);
+      if (elCont) elCont.textContent = String(pendientes.length);
+
+      if (elLista) {
+        if (pendientes.length === 0) {
+          elLista.innerHTML = '<p class="p-3 text-emerald-700 font-bold text-center">✅ Todo está confirmado en Supabase. 0 registros pendientes.</p>';
+        } else {
+          elLista.innerHTML = pendientes.map((op) => {
+            const nombreResumen =
+              op.payload?.cliente_nombre ||
+              op.payload?.nombre ||
+              op.payload?.concepto ||
+              (op.tipo === 'GUARDAR_ARQUEO_SEMANAL' ? `Arqueo ${op.payload?.semana_desde || ''}` : op.idOperacion);
+            const esErr = esOperacionConError(op);
+            const estadoTxt = esErr ? 'Error al subir' : (op.estado === 'sincronizando' ? 'Subiendo...' : 'Pendiente');
+            const badgeCls = esErr ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800';
+            return `
+              <div class="p-2.5 bg-white space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-black text-slate-800 truncate">${escaparHtmlCliente(op.tipo || 'OPERACIÓN')} · ${escaparHtmlCliente(nombreResumen)}</span>
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${badgeCls} shrink-0">${estadoTxt}</span>
+                </div>
+                ${op.ultimoError ? `<p class="text-[11px] text-rose-700 font-semibold break-words">Motivo: ${escaparHtmlCliente(op.ultimoError)}</p>` : '<p class="text-[10px] text-slate-500">En espera de confirmación real de Supabase.</p>'}
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    async function reintentarSyncDesdeModal() {
+      await actualizarDatosManual({ origen: 'modal_cola' });
+      renderizarModalEstadoColaSyncSiAbierto();
     }
 
     function ejecutarConTimeout(promesaOrBuilder, msTimeout = 10000) {
@@ -2223,16 +2467,45 @@
       return null;
     }
 
+    function limpiarCamposOpcionalesPayload(payload, campos) {
+      const copia = { ...(payload || {}) };
+      (campos || []).forEach((k) => { delete copia[k]; });
+      return copia;
+    }
+
     async function encolarOperacionOffline(operacion) {
       const uid = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
       const idOp = operacion.idOperacion || generarIdOperacion();
+      const soportaIdOperacion = ['INSERT_LIQUIDACION', 'INSERT_GASTO', 'GUARDAR_ARQUEO_SEMANAL'].includes(operacion.tipo);
       const payloadFinal = operacion.payload
-        ? { ...operacion.payload, id_operacion: operacion.payload.id_operacion || idOp }
+        ? (soportaIdOperacion
+            ? { ...operacion.payload, id_operacion: operacion.payload.id_operacion || idOp }
+            : limpiarCamposOpcionalesPayload(operacion.payload, ['id_operacion']))
         : null;
 
+      // Coalescencia para arqueos semanales: evitar acumular múltiples copias pendientes del mismo arqueo
+      let idOperacionDestino = idOp;
+      if (operacion.tipo === 'GUARDAR_ARQUEO_SEMANAL' && payloadFinal) {
+        try {
+          const existentes = await idbGetAll('operaciones_pendientes');
+          const mismoArqueo = existentes.find((op) =>
+            op &&
+            op.tipo === 'GUARDAR_ARQUEO_SEMANAL' &&
+            op.estado !== 'sincronizado' &&
+            (op.ownerUserId === (operacion.ownerUserId || uid) || !op.ownerUserId) &&
+            op.payload?.zona_id === payloadFinal.zona_id &&
+            op.payload?.semana_desde === payloadFinal.semana_desde &&
+            op.payload?.semana_hasta === payloadFinal.semana_hasta
+          );
+          if (mismoArqueo) {
+            idOperacionDestino = mismoArqueo.idOperacion;
+          }
+        } catch (_) {}
+      }
+
       const nuevaOp = {
-        idOperacion: idOp,
-        idCola: idOp,
+        idOperacion: idOperacionDestino,
+        idCola: idOperacionDestino,
         tipo: operacion.tipo,
         ownerUserId: operacion.ownerUserId || uid,
         ownerEmail: operacion.ownerEmail || window.nombreMostrar || (usuarioActual && usuarioActual.email) || null,
@@ -2252,7 +2525,7 @@
       if (operacion.registroLocal) {
         await idbPut('registros_locales', {
           ...operacion.registroLocal,
-          idOperacion: idOp,
+          idOperacion: idOperacionDestino,
           ownerUserId: nuevaOp.ownerUserId,
           estadoSync: 'guardado_local'
         });
@@ -2271,38 +2544,69 @@
       const espera = typeof demoraMs === 'number' ? demoraMs : backoffMsActual;
       timerReintentoSync = setTimeout(async () => {
         timerReintentoSync = null;
-        await sincronizarColaOffline();
+        await sincronizarColaOffline({ silencioso: true });
       }, espera);
     }
 
-    async function sincronizarColaOffline() {
+    async function sincronizarColaOffline(opciones = {}) {
+      const silencioso = Boolean(opciones && opciones.silencioso);
       await refrescarEstadoColaLocal();
-      if (sincronizandoCola) return;
-      if (!usuarioActual || !usuarioActual.id) return;
+      if (sincronizandoCola) {
+        return { sincronizadas: 0, pendientes: colaOffline.length, errores: 0, enCurso: true };
+      }
+      if (!usuarioActual || !usuarioActual.id) {
+        return { sincronizadas: 0, pendientes: 0, errores: 0, enCurso: false };
+      }
 
       const uid = usuarioActual.id;
       const opsPendientes = (await idbGetAll('operaciones_pendientes'))
-        .filter(op => op.ownerUserId === uid && op.estado !== 'sincronizado')
+        .filter(op => op && op.estado !== 'sincronizado' && (op.ownerUserId === uid || op.ownerUserId === null))
         .sort((a, b) => String(a.creadoEn || '').localeCompare(String(b.creadoEn || '')));
 
       if (opsPendientes.length === 0) {
-        setEstadoSyncVisual('sincronizado', 0);
+        setEstadoSyncVisual(navigator.onLine && supabaseAlcanzable ? 'sincronizado' : 'pendiente', 0);
         backoffMsActual = 3000;
-        return;
+        return { sincronizadas: 0, pendientes: 0, errores: 0, enCurso: false };
+      }
+
+      const ping = await verificarConexionSupabaseReal(6000);
+      if (!ping.ok) {
+        setEstadoSyncVisual('guardado_local', opsPendientes.length);
+        return { sincronizadas: 0, pendientes: opsPendientes.length, errores: 0, sinConexion: true };
       }
 
       sincronizandoCola = true;
       setEstadoSyncVisual('sincronizando', opsPendientes.length);
 
-      let huboCambios = false;
+      let sincronizadas = 0;
       let huboFalloRed = false;
+      let erroresSupabase = 0;
+      ultimoErrorSyncResumen = '';
 
       for (const op of opsPendientes) {
-        if (!tienePermiso('crear', op.zonaId || 'cibao') && !esSuperAdmin) {
+        const zonaOp = op.zonaId || op.payload?.zona_id || 'cibao';
+        if (!tienePermiso('crear', zonaOp) && !esSuperAdmin) {
           op.estado = 'error_permiso';
-          op.ultimoError = 'Sin permiso en la zona para sincronizar esta operación.';
+          op.ultimoError = `Sin permiso para crear/modificar registros en la zona ${String(zonaOp).toUpperCase()}.`;
           op.actualizadoEn = new Date().toISOString();
           await idbPut('operaciones_pendientes', op);
+          erroresSupabase++;
+          ultimoErrorSyncResumen = op.ultimoError;
+          continue;
+        }
+
+        // Reclamar operaciones heredadas sin propietario si el usuario autorizado está logueado
+        if (!op.ownerUserId) {
+          op.ownerUserId = uid;
+        }
+
+        if (!op.payload || typeof op.payload !== 'object') {
+          op.estado = 'error_datos';
+          op.ultimoError = 'Operación local incompleta (sin payload).';
+          op.actualizadoEn = new Date().toISOString();
+          await idbPut('operaciones_pendientes', op);
+          erroresSupabase++;
+          ultimoErrorSyncResumen = op.ultimoError;
           continue;
         }
 
@@ -2320,21 +2624,52 @@
               liqRemota = await buscarRegistroPorIdOperacion('pb_liquidaciones', op.idOperacion);
             }
 
+            // Deduplicación secundaria por clave de negocio si la tabla no tiene id_operacion
+            if ((!liqRemota || !liqRemota.id) && op.payload.fecha && op.payload.cliente_nombre && op.payload.concepto) {
+              try {
+                const { data: existentesLiq } = await ejecutarConTimeout(
+                  () => sbClient
+                    .from('pb_liquidaciones')
+                    .select('*')
+                    .eq('eliminado', false)
+                    .eq('zona_id', op.payload.zona_id || zonaOp)
+                    .eq('fecha', op.payload.fecha)
+                    .eq('concepto', op.payload.concepto),
+                  8000
+                );
+                if (Array.isArray(existentesLiq)) {
+                  const targetCli = normalizarTextoBusqueda(op.payload.cliente_nombre);
+                  liqRemota = existentesLiq.find(r => normalizarTextoBusqueda(r.cliente_nombre) === targetCli) || null;
+                }
+              } catch (_) {}
+            }
+
             if (!liqRemota || !liqRemota.id) {
-              const { data: insertada, error: errInsert } = await ejecutarConTimeout(
+              let resInsert = await ejecutarConTimeout(
                 () => sbClient.from('pb_liquidaciones').insert(op.payload).select().single(),
                 10000
               );
-              if (errInsert) {
-                if (errInsert.code === '23505') {
+              if (resInsert.error && /id_operacion|comentarios|observaciones/i.test(String(resInsert.error.message || ''))) {
+                const payloadLimpio = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion', 'comentarios', 'observaciones']);
+                resInsert = await ejecutarConTimeout(
+                  () => sbClient.from('pb_liquidaciones').insert(payloadLimpio).select().single(),
+                  10000
+                );
+              }
+              if (resInsert.error) {
+                if (resInsert.error.code === '23505') {
                   liqRemota = await buscarRegistroPorIdOperacion('pb_liquidaciones', op.idOperacion);
                 }
                 if (!liqRemota || !liqRemota.id) {
-                  throw errInsert;
+                  throw resInsert.error;
                 }
               } else {
-                liqRemota = insertada;
+                liqRemota = resInsert.data;
               }
+            }
+
+            if (!liqRemota || !liqRemota.id) {
+              throw new Error('Supabase no devolvió confirmación de la liquidación.');
             }
 
             op.resultadoParcial.nuevaLiq = liqRemota;
@@ -2354,7 +2689,7 @@
                 15000
               );
               if (!okFirma) {
-                throw new Error('Firma de recibo pendiente de completar.');
+                throw new Error('Firma de recibo pendiente de confirmar en Supabase.');
               }
               op.resultadoParcial.firmaCompletada = true;
               await idbPut('operaciones_pendientes', op);
@@ -2380,27 +2715,54 @@
 
             await idbDelete('operaciones_pendientes', op.idOperacion);
             await idbDelete('registros_locales', op.idOperacion);
-            huboCambios = true;
+            sincronizadas++;
           } else if (op.tipo === 'INSERT_GASTO') {
             let gastoRemoto = await buscarRegistroPorIdOperacion('pb_gastos', op.idOperacion);
+            if (!gastoRemoto && op.payload.fecha && op.payload.concepto) {
+              try {
+                const { data: existentesGas } = await ejecutarConTimeout(
+                  () => sbClient
+                    .from('pb_gastos')
+                    .select('*')
+                    .eq('eliminado', false)
+                    .eq('zona_id', op.payload.zona_id || zonaOp)
+                    .eq('fecha', op.payload.fecha)
+                    .eq('monto', op.payload.monto),
+                  8000
+                );
+                if (Array.isArray(existentesGas)) {
+                  const targetCon = normalizarTextoBusqueda(op.payload.concepto);
+                  gastoRemoto = existentesGas.find(g => normalizarTextoBusqueda(g.concepto) === targetCon) || null;
+                }
+              } catch (_) {}
+            }
+
             if (!gastoRemoto) {
-              const { error: errGasto } = await ejecutarConTimeout(
-                () => sbClient.from('pb_gastos').insert(op.payload),
+              let resGasto = await ejecutarConTimeout(
+                () => sbClient.from('pb_gastos').insert(op.payload).select().maybeSingle(),
                 10000
               );
-              if (errGasto && errGasto.code !== '23505') {
-                throw errGasto;
+              if (resGasto.error && /id_operacion/i.test(String(resGasto.error.message || ''))) {
+                const payloadGasSinOp = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
+                resGasto = await ejecutarConTimeout(
+                  () => sbClient.from('pb_gastos').insert(payloadGasSinOp).select().maybeSingle(),
+                  10000
+                );
+              }
+              if (resGasto.error && resGasto.error.code !== '23505') {
+                throw resGasto.error;
               }
             }
             await idbDelete('operaciones_pendientes', op.idOperacion);
             await idbDelete('registros_locales', op.idOperacion);
-            huboCambios = true;
+            sincronizadas++;
           } else if (op.tipo === 'GUARDAR_ARQUEO_SEMANAL') {
             const payloadArq = op.payload || {};
-            const { data: arqActualSrv } = await ejecutarConTimeout(
+            let arqActualSrv = null;
+            const resConsultaArq = await ejecutarConTimeout(
               () => sbClient
                 .from('pb_depositos_semanales')
-                .select('id, version, total_recoleccion, total_gastos, deposito_esperado, deposito_real')
+                .select('*')
                 .eq('zona_id', payloadArq.zona_id)
                 .eq('semana_desde', payloadArq.semana_desde)
                 .eq('semana_hasta', payloadArq.semana_hasta)
@@ -2410,85 +2772,155 @@
                 .maybeSingle(),
               8000
             );
+            if (resConsultaArq.error) throw resConsultaArq.error;
+            arqActualSrv = resConsultaArq.data || null;
 
             const versionSrv = arqActualSrv ? (Number(arqActualSrv.version) || 1) : 0;
             const versionEsperada = Number(payloadArq.version_esperada) || 0;
 
-            if (arqActualSrv && versionSrv > versionEsperada && !payloadArq.forzar_sobreescritura) {
+            // Solo marcar conflicto real cuando el cliente sí tenía una versión base previa (>0) desactualizada
+            if (arqActualSrv && versionEsperada > 0 && versionSrv > versionEsperada && !payloadArq.forzar_sobreescritura) {
               op.estado = 'conflicto_arqueo';
               op.ultimoError = `Conflicto de versión en arqueo (servidor v${versionSrv} vs local v${versionEsperada}).`;
               op.actualizadoEn = new Date().toISOString();
               await idbPut('operaciones_pendientes', op);
-              mostrarMensaje(
-                "Se detectó un conflicto al sincronizar el arqueo semanal con otra versión en el servidor.",
-                "⚠️",
-                5000
-              );
+              erroresSupabase++;
+              ultimoErrorSyncResumen = op.ultimoError;
               continue;
             }
 
+            const nuevaVersion = versionSrv + 1;
             if (arqActualSrv && arqActualSrv.id) {
-              const { error: errUpdArq } = await ejecutarConTimeout(
-                () => sbClient
-                  .from('pb_depositos_semanales')
-                  .update({
-                    arqueo_billetes: payloadArq.arqueo_billetes,
-                    arqueo_monedas: payloadArq.arqueo_monedas,
-                    total_fisico_contado: payloadArq.total_fisico_contado,
-                    diferencia: payloadArq.diferencia,
-                    version: versionSrv + 1,
-                    id_operacion: op.idOperacion,
-                    actualizado_en: new Date().toISOString(),
-                    actualizado_por: uid
-                  })
-                  .eq('id', arqActualSrv.id),
+              const updatePayload = {
+                arqueo_billetes: payloadArq.arqueo_billetes,
+                arqueo_monedas: payloadArq.arqueo_monedas,
+                total_fisico_contado: payloadArq.total_fisico_contado,
+                diferencia: payloadArq.diferencia,
+                version: nuevaVersion,
+                id_operacion: op.idOperacion,
+                actualizado_en: new Date().toISOString(),
+                actualizado_por: uid
+              };
+              let resUpd = await ejecutarConTimeout(
+                () => sbClient.from('pb_depositos_semanales').update(updatePayload).eq('id', arqActualSrv.id),
                 10000
               );
-              if (errUpdArq) throw errUpdArq;
+              if (resUpd.error && /version|id_operacion|actualizado_en|actualizado_por/i.test(String(resUpd.error.message || ''))) {
+                const updateMin = limpiarCamposOpcionalesPayload(updatePayload, ['version', 'id_operacion', 'actualizado_en', 'actualizado_por']);
+                resUpd = await ejecutarConTimeout(
+                  () => sbClient.from('pb_depositos_semanales').update(updateMin).eq('id', arqActualSrv.id),
+                  10000
+                );
+              }
+              if (resUpd.error) throw resUpd.error;
             } else {
-              const { error: errInsArq } = await ejecutarConTimeout(
-                () => sbClient
-                  .from('pb_depositos_semanales')
-                  .insert({
-                    zona_id: payloadArq.zona_id,
-                    semana_desde: payloadArq.semana_desde,
-                    semana_hasta: payloadArq.semana_hasta,
-                    total_recoleccion: payloadArq.total_recoleccion ?? 0,
-                    total_gastos: payloadArq.total_gastos ?? 0,
-                    deposito_esperado: payloadArq.deposito_esperado ?? 0,
-                    deposito_real: payloadArq.deposito_real ?? 0,
-                    arqueo_billetes: payloadArq.arqueo_billetes,
-                    arqueo_monedas: payloadArq.arqueo_monedas,
-                    total_fisico_contado: payloadArq.total_fisico_contado,
-                    diferencia: payloadArq.diferencia,
-                    version: 1,
-                    id_operacion: op.idOperacion,
-                    creado_por: uid,
-                    actualizado_por: uid,
-                    actualizado_en: new Date().toISOString()
-                  }),
+              const insertPayload = {
+                zona_id: payloadArq.zona_id,
+                semana_desde: payloadArq.semana_desde,
+                semana_hasta: payloadArq.semana_hasta,
+                total_recoleccion: payloadArq.total_recoleccion ?? 0,
+                total_gastos: payloadArq.total_gastos ?? 0,
+                deposito_esperado: payloadArq.deposito_esperado ?? 0,
+                deposito_real: payloadArq.deposito_real ?? 0,
+                arqueo_billetes: payloadArq.arqueo_billetes,
+                arqueo_monedas: payloadArq.arqueo_monedas,
+                total_fisico_contado: payloadArq.total_fisico_contado,
+                diferencia: payloadArq.diferencia,
+                version: 1,
+                id_operacion: op.idOperacion,
+                creado_por: uid,
+                actualizado_por: uid,
+                actualizado_en: new Date().toISOString()
+              };
+              let resInsArq = await ejecutarConTimeout(
+                () => sbClient.from('pb_depositos_semanales').insert(insertPayload),
                 10000
               );
-              if (errInsArq && errInsArq.code !== '23505') throw errInsArq;
+              if (resInsArq.error && /version|id_operacion|actualizado_en|actualizado_por/i.test(String(resInsArq.error.message || ''))) {
+                const insertMin = limpiarCamposOpcionalesPayload(insertPayload, ['version', 'id_operacion', 'actualizado_en', 'actualizado_por']);
+                resInsArq = await ejecutarConTimeout(
+                  () => sbClient.from('pb_depositos_semanales').insert(insertMin),
+                  10000
+                );
+              }
+              if (resInsArq.error && resInsArq.error.code !== '23505') throw resInsArq.error;
+            }
+
+            const claveArqSync = `${payloadArq.zona_id}_${payloadArq.semana_desde}_${payloadArq.semana_hasta}`;
+            if (arqueosSemanalesGuardados[claveArqSync]) {
+              arqueosSemanalesGuardados[claveArqSync]._versionBase = nuevaVersion;
+              try { localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados)); } catch (_) {}
             }
 
             await idbDelete('operaciones_pendientes', op.idOperacion);
-            huboCambios = true;
+            sincronizadas++;
           } else if (op.tipo === 'INSERT_RUTA') {
-            const { error: errR } = await ejecutarConTimeout(() => sbClient.from('pb_rutas').insert(op.payload), 10000);
-            if (errR) throw errR;
+            const payloadRutaClean = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
+            let yaExisteRuta = false;
+            try {
+              const { data: rutasExist } = await ejecutarConTimeout(
+                () => sbClient.from('pb_rutas').select('id, nombre').eq('eliminado', false).eq('zona_id', payloadRutaClean.zona_id || zonaOp),
+                8000
+              );
+              if (Array.isArray(rutasExist)) {
+                yaExisteRuta = rutasExist.some(r => normalizarTextoBusqueda(r.nombre) === normalizarTextoBusqueda(payloadRutaClean.nombre));
+              }
+            } catch (_) {}
+
+            if (!yaExisteRuta) {
+              const { error: errR } = await ejecutarConTimeout(() => sbClient.from('pb_rutas').insert(payloadRutaClean), 10000);
+              if (errR && errR.code !== '23505') throw errR;
+            }
             await idbDelete('operaciones_pendientes', op.idOperacion);
-            huboCambios = true;
+            sincronizadas++;
           } else if (op.tipo === 'INSERT_CLIENTE') {
-            const { error: errC } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(op.payload), 10000);
-            if (errC) throw errC;
+            const payloadCliClean = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
+            let yaExisteCli = false;
+            try {
+              const { data: clisExist } = await ejecutarConTimeout(
+                () => sbClient
+                  .from('pb_clientes')
+                  .select('id, ruta_nombre, nombre, concepto')
+                  .eq('eliminado', false)
+                  .eq('zona_id', payloadCliClean.zona_id || zonaOp),
+                8000
+              );
+              if (Array.isArray(clisExist)) {
+                yaExisteCli = clisExist.some(c =>
+                  normalizarTextoBusqueda(c.ruta_nombre) === normalizarTextoBusqueda(payloadCliClean.ruta_nombre) &&
+                  normalizarTextoBusqueda(c.nombre) === normalizarTextoBusqueda(payloadCliClean.nombre) &&
+                  c.concepto === payloadCliClean.concepto
+                );
+              }
+            } catch (_) {}
+
+            if (!yaExisteCli) {
+              const { error: errC } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadCliClean), 10000);
+              if (errC && errC.code !== '23505') throw errC;
+            }
             await idbDelete('operaciones_pendientes', op.idOperacion);
-            huboCambios = true;
+            sincronizadas++;
+          } else {
+            op.estado = 'error_datos';
+            op.ultimoError = `Tipo de operación no reconocido: ${op.tipo}`;
+            op.actualizadoEn = new Date().toISOString();
+            await idbPut('operaciones_pendientes', op);
+            erroresSupabase++;
+            ultimoErrorSyncResumen = op.ultimoError;
           }
         } catch (errSync) {
-          huboFalloRed = true;
-          op.estado = 'pendiente_sincronizacion';
-          op.ultimoError = errSync && errSync.message ? errSync.message : 'Error de red/sincronización';
+          const esRed = esErrorDeRedOConectividad(errSync);
+          if (esRed) {
+            huboFalloRed = true;
+            supabaseAlcanzable = false;
+            op.estado = 'pendiente_sincronizacion';
+            op.ultimoError = null;
+          } else {
+            erroresSupabase++;
+            op.estado = 'error_supabase';
+            op.ultimoError = (errSync && errSync.message) ? errSync.message : String(errSync || 'Error rechazado por Supabase');
+            ultimoErrorSyncResumen = op.ultimoError;
+          }
           op.actualizadoEn = new Date().toISOString();
           await idbPut('operaciones_pendientes', op);
         }
@@ -2497,66 +2929,573 @@
       sincronizandoCola = false;
       await refrescarEstadoColaLocal();
 
-      if (huboCambios) {
+      const pendientesRestantes = colaOffline.filter(op => !uid || op.ownerUserId === uid || op.ownerUserId === null).length;
+
+      if (sincronizadas > 0 && pendientesRestantes === 0) {
         backoffMsActual = 3000;
         if (typeof cargarDatosZonaActiva === 'function') {
-          await cargarDatosZonaActiva();
+          await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
         }
-        setEstadoSyncVisual('sincronizado');
-        mostrarMensaje("Sincronizado correctamente.", "✅", 3000);
+        setEstadoSyncVisual('sincronizado', 0);
+        if (!silencioso) {
+          mostrarMensaje(`Sincronizado correctamente (${sincronizadas} registro${sincronizadas === 1 ? '' : 's'}).`, "✅", 3000);
+        }
       } else if (huboFalloRed) {
         backoffMsActual = Math.min(backoffMsActual * 2, 60000);
-        setEstadoSyncVisual('pendiente');
+        setEstadoSyncVisual('pendiente', pendientesRestantes);
         programarReintentoSync();
+      } else if (erroresSupabase > 0) {
+        setEstadoSyncVisual('error', pendientesRestantes);
+        if (!silencioso) {
+          mostrarMensaje(`Error al sincronizar ${erroresSupabase} registro(s): ${ultimoErrorSyncResumen || 'Revisa el indicador de estado.'}`, "⚠️", 5000);
+        }
       } else {
-        setEstadoSyncVisual('sincronizado');
+        setEstadoSyncVisual(pendientesRestantes > 0 ? 'pendiente' : 'sincronizado', pendientesRestantes);
       }
+
+      return {
+        sincronizadas,
+        pendientes: pendientesRestantes,
+        errores: erroresSupabase,
+        ultimoError: ultimoErrorSyncResumen
+      };
     }
-    
-    function cargarColaOffline() {
+
+    // ==========================================
+    // MOTOR DE ACTUALIZACIÓN WEB, CACHÉ OFFLINE Y SINCRONIZACIÓN MULTI-DISPOSITIVO
+    // ==========================================
+    const PB_WEB_VERSION = (document.querySelector('meta[name="pb-web-version"]')?.getAttribute('content') || '2026.12.10-sync3').trim();
+    const CLAVE_CACHE_SNAPSHOT_PREFIX = 'pb_cache_datos_v1_';
+    let actualizacionDatosEnCurso = false;
+    let ultimaSincronizacionExitosaMs = 0;
+    let ultimaComprobacionPrimerPlanoMs = 0;
+    let timerDebounceRealtime = null;
+    let tablasPendientesRealtime = new Set();
+    let registroServiceWorkerActivo = null;
+    let actualizacionWebDisponible = false;
+    let actualizacionWebPospuestaHastaMs = 0;
+    let versionRemotaDetectada = null;
+    let firmaHttpVersionInicial = null;
+    let comprobacionVersionEnCurso = false;
+    let recargaAutorizadaEnCurso = false;
+
+    function obtenerClaveSnapshotOffline() {
+      const uid = (usuarioActual && usuarioActual.id) ? usuarioActual.id : 'anon';
+      const zona = zonaActiva || 'cibao';
+      return `${CLAVE_CACHE_SNAPSHOT_PREFIX}${uid}_${zona}`;
+    }
+
+    function guardarSnapshotOfflineLocal() {
       try {
-        const raw = localStorage.getItem(CLAVE_COLA_OFFLINE);
-        colaOffline = raw ? JSON.parse(raw) : [];
-        if (!Array.isArray(colaOffline)) colaOffline = [];
-      } catch (e) {
-        colaOffline = [];
+        if (!usuarioActual || !usuarioActual.id || !zonaActiva || zonaActiva === 'sin_acceso') return;
+        const payload = {
+          guardadoEn: new Date().toISOString(),
+          zonaActiva,
+          rutasGuardadas: Array.isArray(rutasGuardadas) ? rutasGuardadas : [],
+          rutasApp: Array.isArray(rutasApp) ? rutasApp : [],
+          catalogoClientes: Array.isArray(catalogoClientes) ? catalogoClientes : [],
+          liquidacionesGuardadas: Array.isArray(liquidacionesGuardadas) ? liquidacionesGuardadas : [],
+          gastosGuardados: Array.isArray(gastosGuardados) ? gastosGuardados : [],
+          firmasRecibosPorLiquidacion: firmasRecibosPorLiquidacion || {},
+          inventarioGuardado: Array.isArray(inventarioGuardado) ? inventarioGuardado : []
+        };
+        localStorage.setItem(obtenerClaveSnapshotOffline(), JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function leerSnapshotOfflineLocal() {
+      try {
+        const raw = localStorage.getItem(obtenerClaveSnapshotOffline());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object') ? parsed : null;
+      } catch (_) {
+        return null;
       }
-      actualizarIndicadorSync();
     }
 
-    function guardarColaOffline() {
-      localStorage.setItem(CLAVE_COLA_OFFLINE, JSON.stringify(colaOffline));
-      actualizarIndicadorSync();
-    }
+    function actualizarEstadoBotonesSync(cargando) {
+      const botones = [
+        document.getElementById('btnActualizarDatosGlobal'),
+        document.getElementById('btnActualizarHeader'),
+        document.getElementById('btnActualizarClientesLiquidar')
+      ].filter(Boolean);
 
-    function encolarOperacionOffline(operacion) {
-      colaOffline.push({
-        idCola: Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-        creadoEn: new Date().toISOString(),
-        ...operacion
+      botones.forEach((btn) => {
+        btn.disabled = Boolean(cargando);
+        const icono = btn.querySelector('.pb-sync-icon');
+        if (icono) {
+          icono.classList.toggle('pb-spin', Boolean(cargando));
+        }
       });
-      guardarColaOffline();
+
+      const txtGlobal = document.getElementById('textoBtnActualizarDatos');
+      if (txtGlobal) {
+        txtGlobal.textContent = cargando ? 'Actualizando...' : 'Actualizar Datos';
+      }
     }
 
-    function actualizarIndicadorSync() {
-      const ind = document.getElementById('indicadorAutoSync');
-      if (!ind) return;
-      const online = navigator.onLine;
-      const pend = colaOffline.length;
+    function estaUsuarioEnOperacionCritica() {
+      const esVisible = (id) => {
+        const el = document.getElementById(id);
+        return Boolean(el && !el.classList.contains('hidden') && !el.classList.contains('seccion-oculta'));
+      };
 
-      if (!online && pend > 0) {
-        ind.innerHTML = `<span>📴</span> Offline (${pend} pend.)`;
-        ind.className = "text-[10px] bg-amber-900/90 text-amber-200 border border-amber-500/50 px-2 py-1 rounded-md font-bold flex items-center gap-1";
-      } else if (!online) {
-        ind.innerHTML = `<span>📴</span> Sin internet`;
-        ind.className = "text-[10px] bg-slate-800 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-bold flex items-center gap-1";
-      } else if (pend > 0) {
-        ind.innerHTML = `<span>🔄</span> Subiendo (${pend})...`;
-        ind.className = "text-[10px] bg-blue-900 text-sky-200 border border-sky-400/50 px-2 py-1 rounded-md font-bold flex items-center gap-1";
-      } else {
-        ind.innerHTML = `<span>☁️</span> Sincronizado`;
-        ind.className = "text-[10px] bg-blue-950/60 text-blue-200 border border-blue-700/50 px-2 py-1 rounded-md font-medium flex items-center gap-1";
+      if (esVisible('modalCapturaFirma')) {
+        return { bloqueado: true, motivo: 'hay una firma en captura' };
       }
+
+      const modalesActivos = [
+        'modalEditarCliente',
+        'modalFormProducto',
+        'modalMovimiento',
+        'modalCambiarRuta',
+        'modalEditarFecha',
+        'modalAuth',
+        'modalConfirmacionPropio'
+      ];
+      if (modalesActivos.some(esVisible)) {
+        return { bloqueado: true, motivo: 'hay una ventana de edición abierta' };
+      }
+
+      if (typeof firmaNegocioTemporal !== 'undefined' && firmaNegocioTemporal && firmaNegocioTemporal.svg) {
+        return { bloqueado: true, motivo: 'hay una firma capturada sin guardar' };
+      }
+
+      const inputCli = document.getElementById('inputCliente');
+      const cant25 = document.getElementById('cant25');
+      const cant10 = document.getElementById('cant10');
+      const cant5 = document.getElementById('cant5');
+      const hayDatosLiquidacion =
+        (inputCli && inputCli.value.trim() !== '') ||
+        (cant25 && Number(cant25.value) > 0) ||
+        (cant10 && Number(cant10.value) > 0) ||
+        (cant5 && Number(cant5.value) > 0);
+      if (hayDatosLiquidacion) {
+        return { bloqueado: true, motivo: 'hay una liquidación en progreso' };
+      }
+
+      const gastoConcepto = document.getElementById('gastoConcepto');
+      const gastoMonto = document.getElementById('gastoMonto');
+      if ((gastoConcepto && gastoConcepto.value.trim() !== '') || (gastoMonto && Number(gastoMonto.value) > 0)) {
+        return { bloqueado: true, motivo: 'hay un gasto escribiéndose' };
+      }
+
+      const nuevoCliente = document.getElementById('nuevoClienteNombre');
+      const nuevaRuta = document.getElementById('nuevaRutaNombre');
+      if ((nuevoCliente && nuevoCliente.value.trim() !== '') || (nuevaRuta && nuevaRuta.value.trim() !== '')) {
+        return { bloqueado: true, motivo: 'hay un cliente o ruta sin guardar' };
+      }
+
+      const activo = document.activeElement;
+      if (activo && ['INPUT', 'TEXTAREA'].includes(activo.tagName) && activo.value && String(activo.value).trim() !== '') {
+        return { bloqueado: true, motivo: 'estás escribiendo datos en pantalla' };
+      }
+
+      return { bloqueado: false, motivo: '' };
+    }
+
+    function mostrarBannerActualizacionWeb(versionDetectada = null) {
+      actualizacionWebDisponible = true;
+      if (versionDetectada) versionRemotaDetectada = versionDetectada;
+      if (Date.now() < actualizacionWebPospuestaHastaMs) return;
+
+      const banner = document.getElementById('pbBannerActualizacion');
+      const detalle = document.getElementById('pbBannerActualizacionDetalle');
+      if (!banner) return;
+
+      const estadoCritico = estaUsuarioEnOperacionCritica();
+      if (detalle) {
+        if (estadoCritico.bloqueado) {
+          detalle.textContent = `Esperando un momento seguro (${estadoCritico.motivo}). Pulsa «Actualizar ahora» cuando termines; tus sesiones y datos locales se conservan.`;
+        } else {
+          detalle.textContent = versionRemotaDetectada
+            ? `Versión ${versionRemotaDetectada} lista para aplicar sin cerrar la app. Tus sesiones y datos locales se conservan.`
+            : 'Actualiza sin cerrar la aplicación. Tus sesiones y datos locales se conservan.';
+        }
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function posponerActualizacionWeb() {
+      actualizacionWebPospuestaHastaMs = Date.now() + 5 * 60 * 1000;
+      const banner = document.getElementById('pbBannerActualizacion');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    async function aplicarActualizacionWeb() {
+      const estadoCritico = estaUsuarioEnOperacionCritica();
+      if (estadoCritico.bloqueado) {
+        const confirmar = await pedirConfirmacion(
+          `En este momento ${estadoCritico.motivo}. Si actualizas ahora perderás lo que todavía no has guardado en el formulario actual. Tus sesiones y registros guardados se conservarán. ¿Deseas actualizar ahora?`,
+          'ACTUALIZAR VERSIÓN WEB',
+          '✨'
+        );
+        if (!confirmar) return;
+      }
+
+      recargaAutorizadaEnCurso = true;
+      mostrarMensaje('Aplicando nueva versión de Planet Brands...', '✨', 3000);
+
+      try {
+        if (registroServiceWorkerActivo) {
+          if (registroServiceWorkerActivo.waiting) {
+            registroServiceWorkerActivo.waiting.postMessage({ type: 'SKIP_WAITING' });
+          } else if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_HTML_CACHE' });
+          }
+        }
+      } catch (_) {}
+
+      setTimeout(() => {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('pb_upd', String(Date.now()));
+          window.location.replace(url.toString());
+        } catch (_) {
+          window.location.reload();
+        }
+      }, 280);
+    }
+
+    function extraerVersionDesdeHtml(htmlTexto) {
+      if (!htmlTexto || typeof htmlTexto !== 'string') return null;
+      const match = htmlTexto.match(/<meta\s+name=["']pb-web-version["']\s+content=["']([^"']+)["']/i);
+      return match && match[1] ? match[1].trim() : null;
+    }
+
+    async function verificarActualizacionWeb(opciones = {}) {
+      if (!navigator.onLine || comprobacionVersionEnCurso) return false;
+      comprobacionVersionEnCurso = true;
+
+      try {
+        if (registroServiceWorkerActivo && typeof registroServiceWorkerActivo.update === 'function') {
+          try {
+            await registroServiceWorkerActivo.update();
+            if (registroServiceWorkerActivo.waiting) {
+              mostrarBannerActualizacionWeb(versionRemotaDetectada);
+              return true;
+            }
+          } catch (_) {}
+        }
+
+        const resp = await ejecutarConTimeout(
+          () => fetch(`./index.html?pb_vcheck=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store',
+            headers: {
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Pragma': 'no-cache'
+            }
+          }),
+          8000
+        );
+
+        if (!resp || !resp.ok) return false;
+
+        const etag = resp.headers.get('etag') || '';
+        const lastMod = resp.headers.get('last-modified') || '';
+        const htmlRemoto = await resp.text();
+        if (!htmlRemoto || !htmlRemoto.includes('PLANET BRANDS')) return false;
+
+        const versionRemota = extraerVersionDesdeHtml(htmlRemoto);
+        const firmaHttpActual = [versionRemota || '', etag, lastMod].join('|');
+
+        if (!firmaHttpVersionInicial) {
+          firmaHttpVersionInicial = firmaHttpActual;
+        }
+
+        const cambioVersionExplicita = Boolean(versionRemota && versionRemota !== PB_WEB_VERSION);
+        const cambioFirmaServidor = Boolean(
+          firmaHttpVersionInicial &&
+          firmaHttpActual !== firmaHttpVersionInicial &&
+          (etag !== '' || lastMod !== '')
+        );
+
+        if (cambioVersionExplicita || cambioFirmaServidor) {
+          mostrarBannerActualizacionWeb(versionRemota || null);
+          return true;
+        }
+        return false;
+      } catch (_) {
+        return false;
+      } finally {
+        comprobacionVersionEnCurso = false;
+      }
+    }
+
+    async function actualizarDatosManual(opciones = {}) {
+      const silencioso = Boolean(opciones && opciones.silencioso);
+      const comprobarVersion = opciones.comprobarVersion !== false;
+      if (actualizacionDatosEnCurso) {
+        if (!silencioso) {
+          mostrarMensaje('Ya hay una actualización en curso...', '🔄', 1800);
+        }
+        return false;
+      }
+
+      if (!usuarioActual || !usuarioActual.id) {
+        return false;
+      }
+
+      actualizacionDatosEnCurso = true;
+      actualizarEstadoBotonesSync(true);
+
+      try {
+        const ping = await verificarConexionSupabaseReal(6500);
+        if (!ping.ok) {
+          actualizarIndicadorSync();
+          if (!silencioso) {
+            mostrarMensaje('No se pudo conectar con Supabase. Se conservan todos tus datos locales y pendientes.', '📴', 3800);
+          }
+          return false;
+        }
+
+        const resCola = await sincronizarColaOffline({ silencioso: true });
+        await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true, forzarRed: true });
+
+        if (typeof cargarInventario === 'function') {
+          await cargarInventario({ silencioso: true });
+        }
+
+        const vistaAdmin = document.getElementById('vistaAdminMaster');
+        if (esSuperAdmin && vistaAdmin && !vistaAdmin.classList.contains('seccion-oculta')) {
+          if (typeof cargarListaUsuariosRegistrados === 'function') await cargarListaUsuariosRegistrados();
+          if (typeof cargarPapelera === 'function') await cargarPapelera();
+          if (typeof cargarAuditoria === 'function') await cargarAuditoria();
+        }
+
+        if (estadoRealtime !== 'conectado' && typeof iniciarRealtimeConReconexion === 'function') {
+          iniciarRealtimeConReconexion();
+        }
+
+        ultimaSincronizacionExitosaMs = Date.now();
+        actualizarIndicadorSync();
+
+        let hayNuevaVersionWeb = false;
+        if (comprobarVersion) {
+          hayNuevaVersionWeb = await verificarActualizacionWeb({ silencioso: true });
+        }
+
+        if (!silencioso) {
+          if (resCola && resCola.errores > 0) {
+            mostrarMensaje(
+              `Datos actualizados, pero ${resCola.errores} registro(s) no pudieron subirse a Supabase. Toca «Error (${resCola.errores})» arriba para ver el motivo.`,
+              '⚠️',
+              5200
+            );
+          } else if (hayNuevaVersionWeb) {
+            mostrarMensaje(
+              'Datos de Supabase actualizados. También hay una nueva versión web disponible en el aviso superior.',
+              '✨',
+              4200
+            );
+          } else if (resCola && resCola.sincronizadas > 0) {
+            mostrarMensaje(
+              `Datos actualizados y ${resCola.sincronizadas} registro(s) pendiente(s) confirmados en Supabase.`,
+              '✅',
+              3200
+            );
+          } else {
+            mostrarMensaje('Datos actualizados correctamente desde Supabase.', '✅', 2600);
+          }
+        }
+
+        return true;
+      } catch (errAct) {
+        console.error('Error al actualizar datos:', errAct);
+        if (esErrorDeRedOConectividad(errAct)) {
+          supabaseAlcanzable = false;
+        }
+        actualizarIndicadorSync();
+        if (!silencioso) {
+          mostrarMensaje('No se pudo completar la actualización. Se mantienen los datos locales.', '⚠️', 3500);
+        }
+        return false;
+      } finally {
+        actualizacionDatosEnCurso = false;
+        actualizarEstadoBotonesSync(false);
+      }
+    }
+
+    function programarRefrescoRemotoSeguro(tablaOrigen = '') {
+      if (!usuarioActual || !usuarioActual.id) return;
+      if (tablaOrigen) tablasPendientesRealtime.add(tablaOrigen);
+      if (timerDebounceRealtime) clearTimeout(timerDebounceRealtime);
+
+      timerDebounceRealtime = setTimeout(async () => {
+        timerDebounceRealtime = null;
+        const tablas = Array.from(tablasPendientesRealtime);
+        tablasPendientesRealtime.clear();
+
+        if (sincronizandoCola || actualizacionDatosEnCurso || !navigator.onLine) return;
+        try {
+          const soloInventario = tablas.length === 1 && tablas[0] === 'pb_inventario';
+          if (!soloInventario && typeof cargarDatosZonaActiva === 'function') {
+            await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
+          }
+          if ((tablas.includes('pb_inventario') || soloInventario) && typeof cargarInventario === 'function') {
+            await cargarInventario({ silencioso: true });
+          }
+          ultimaSincronizacionExitosaMs = Date.now();
+          supabaseAlcanzable = true;
+          actualizarIndicadorSync();
+        } catch (_) {}
+      }, 400);
+    }
+
+    function iniciarRealtimeConReconexion() {
+      if (!usuarioActual || !usuarioActual.id || typeof sbClient.channel !== 'function') return;
+
+      if (timerReconexionRealtime) {
+        clearTimeout(timerReconexionRealtime);
+        timerReconexionRealtime = null;
+      }
+
+      if (canalRealtimeActivo) {
+        try {
+          if (typeof sbClient.removeChannel === 'function') {
+            sbClient.removeChannel(canalRealtimeActivo);
+          }
+        } catch (_) {}
+        canalRealtimeActivo = null;
+      }
+
+      const tablasRealtime = [
+        'pb_clientes',
+        'pb_rutas',
+        'pb_liquidaciones',
+        'pb_gastos',
+        'pb_depositos_semanales',
+        'pb_inventario',
+        'pb_firmas_recibos',
+        'pb_firmas_usuario'
+      ];
+
+      try {
+        estadoRealtime = 'reconectando';
+        const canal = sbClient.channel('pb-live-sync-' + Date.now());
+        tablasRealtime.forEach((tabla) => {
+          canal.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, () => {
+            programarRefrescoRemotoSeguro(tabla);
+          });
+        });
+
+        canal.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            estadoRealtime = 'conectado';
+            backoffRealtimeMs = 3000;
+            renderizarModalEstadoColaSyncSiAbierto();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            estadoRealtime = 'reconectando';
+            renderizarModalEstadoColaSyncSiAbierto();
+            if (navigator.onLine && usuarioActual && usuarioActual.id && !timerReconexionRealtime) {
+              const espera = backoffRealtimeMs;
+              backoffRealtimeMs = Math.min(backoffRealtimeMs * 2, 25000);
+              timerReconexionRealtime = setTimeout(() => {
+                timerReconexionRealtime = null;
+                iniciarRealtimeConReconexion();
+              }, espera);
+            }
+          }
+        });
+
+        canalRealtimeActivo = canal;
+        window._pbRealtimeSuscrito = true;
+      } catch (_) {
+        estadoRealtime = 'desconectado';
+      }
+    }
+
+    async function refrescarAlVolverAPrimerPlano() {
+      const ahora = Date.now();
+      if (ahora - ultimaComprobacionPrimerPlanoMs < 6000) return;
+      ultimaComprobacionPrimerPlanoMs = ahora;
+
+      if (!navigator.onLine) {
+        supabaseAlcanzable = false;
+        actualizarIndicadorSync();
+        return;
+      }
+
+      if (usuarioActual && usuarioActual.id && estadoRealtime !== 'conectado') {
+        iniciarRealtimeConReconexion();
+      }
+
+      if (usuarioActual && usuarioActual.id && !actualizacionDatosEnCurso && !sincronizandoCola) {
+        await actualizarDatosManual({ silencioso: true, origen: 'foreground', comprobarVersion: true });
+      } else {
+        verificarActualizacionWeb({ silencioso: true });
+      }
+    }
+
+    function refrescarAlCambiarSeccion(pestana) {
+      if (!navigator.onLine || !usuarioActual || !usuarioActual.id) return;
+      if (actualizacionDatosEnCurso || sincronizandoCola) return;
+      const ahora = Date.now();
+      if (ahora - ultimaSincronizacionExitosaMs < 10000) return;
+
+      actualizarDatosManual({ silencioso: true, origen: 'tab_' + String(pestana || ''), comprobarVersion: false });
+    }
+
+    function inicializarPullToRefreshSeguro() {
+      let inicioY = 0;
+      let inicioX = 0;
+      let rastreando = false;
+      let listoParaSoltar = false;
+      const barra = document.getElementById('pbPullRefreshBar');
+      const texto = document.getElementById('pbPullRefreshTexto');
+
+      const esObjetivoBloqueado = (target) => {
+        if (!target || typeof target.closest !== 'function') return true;
+        if (target.closest('canvas, #modalCapturaFirma, #dropdownClientesLiquidar, input, textarea, select, [role="listbox"]')) {
+          return true;
+        }
+        const modales = document.querySelectorAll('.fixed:not(.hidden)');
+        for (const m of modales) {
+          if (m.id !== 'notificacionFlotante') return true;
+        }
+        return false;
+      };
+
+      window.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        if (window.scrollY > 2) return;
+        if (esObjetivoBloqueado(e.target)) return;
+        inicioY = e.touches[0].clientY;
+        inicioX = e.touches[0].clientX;
+        rastreando = true;
+        listoParaSoltar = false;
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!rastreando || !e.touches || e.touches.length !== 1) return;
+        const dy = e.touches[0].clientY - inicioY;
+        const dx = Math.abs(e.touches[0].clientX - inicioX);
+        if (dy < 18 || dx > dy * 0.7 || window.scrollY > 2) {
+          if (barra) barra.classList.add('hidden');
+          listoParaSoltar = false;
+          return;
+        }
+        if (barra) barra.classList.remove('hidden');
+        if (dy >= 78) {
+          listoParaSoltar = true;
+          if (texto) texto.textContent = '↻ Suelta para actualizar datos y comprobar versión';
+        } else {
+          listoParaSoltar = false;
+          if (texto) texto.textContent = '↓ Sigue deslizando para actualizar...';
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', async () => {
+        if (!rastreando) return;
+        rastreando = false;
+        if (barra) barra.classList.add('hidden');
+        if (listoParaSoltar) {
+          listoParaSoltar = false;
+          await actualizarDatosManual({ origen: 'pull_to_refresh' });
+        }
+      }, { passive: true });
     }
 
     function formatearMontoLimpio(valor) {
@@ -2592,8 +3531,38 @@ function formatearFechaDMY(fechaStr) {
 
     window.addEventListener('DOMContentLoaded', async () => {
       if ('serviceWorker' in navigator) {
-        try { await navigator.serviceWorker.register('./sw.js'); } catch (err) {}
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+          registroServiceWorkerActivo = reg;
+
+          if (reg.waiting) {
+            mostrarBannerActualizacionWeb();
+          }
+
+          reg.addEventListener('updatefound', () => {
+            const nuevoWorker = reg.installing;
+            if (!nuevoWorker) return;
+            nuevoWorker.addEventListener('statechange', () => {
+              if (nuevoWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                mostrarBannerActualizacionWeb();
+              }
+            });
+          });
+
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (recargaAutorizadaEnCurso) {
+              window.location.reload();
+            }
+          });
+        } catch (err) {}
       }
+
+      document.addEventListener('click', (event) => {
+        const cont = document.getElementById('contenedorSelectorCliente');
+        if (cont && !cont.contains(event.target)) {
+          cerrarDropdownClientes();
+        }
+      });
 
       const arqueosLocales = localStorage.getItem('pb_arqueos_local');
       if (arqueosLocales) {
@@ -2601,104 +3570,65 @@ function formatearFechaDMY(fechaStr) {
       }
 
       await migrarColaLegacySiExiste();
-await refrescarEstadoColaLocal();
+      await refrescarEstadoColaLocal();
 
       window.addEventListener('online', async () => {
+        supabaseAlcanzable = true;
         actualizarIndicadorSync();
         mostrarMensaje("Conexión recuperada. Sincronizando datos...", "🌐", 3000);
-        await sincronizarColaOffline();
+        if (usuarioActual && usuarioActual.id) {
+          iniciarRealtimeConReconexion();
+        }
+        await actualizarDatosManual({ silencioso: true, origen: 'online', comprobarVersion: true });
       });
 
       window.addEventListener('offline', () => {
+        supabaseAlcanzable = false;
+        estadoRealtime = 'desconectado';
         actualizarIndicadorSync();
         mostrarMensaje("Sin internet: los datos se guardarán localmente y subirán al volver la señal.", "📴", 3500);
       });
-      async function sincronizarColaOffline() {
-      if (sincronizandoCola || !navigator.onLine || colaOffline.length === 0) {
-        actualizarIndicadorSync();
-        return;
-      }
-      if (!usuarioActual || !usuarioActual.id) return;
 
-      sincronizandoCola = true;
-      actualizarIndicadorSync();
-
-      const restantes = [];
-      let huboCambios = false;
-
-      for (const op of colaOffline) {
-        try {
-          if (op.tipo === 'INSERT_LIQUIDACION') {
-            const { data: nuevaLiq, error } = await sbClient
-              .from('pb_liquidaciones')
-              .insert(op.payload)
-              .select()
-              .single();
-
-            if (error) {
-              restantes.push(op);
-              continue;
-            }
-            if (op.firmaRecibo && op.firmaRecibo.incluirFirmas && op.firmaRecibo.firmaNegocioSvg && nuevaLiq && nuevaLiq.id) {
-              const okFirmaSync = await guardarFirmaReciboEnSupabase(
-                nuevaLiq.id,
-                op.firmaRecibo.zonaId || nuevaLiq.zona_id,
-                op.firmaRecibo.firmaNegocioSvg,
-                op.firmaRecibo.firmaUsuarioId || null,
-                op.firmaRecibo.creadoEn
-              );
-              if (!okFirmaSync) {
-                restantes.push(op);
-                continue;
-              }
-            }
-            huboCambios = true;
-            try {
-              await sbClient.from('pb_auditoria').insert({
-                tabla: 'pb_liquidaciones',
-                registro_id: nuevaLiq.id,
-                accion: 'CREAR',
-                datos_nuevos: nuevaLiq,
-                usuario_id: usuarioActual.id,
-                usuario_email: window.nombreMostrar
-              });
-            } catch (eAud) {}
-          } else if (op.tipo === 'INSERT_GASTO') {
-            const { error } = await sbClient.from('pb_gastos').insert(op.payload);
-            if (error) {
-              restantes.push(op);
-              continue;
-            }
-            huboCambios = true;
-          } else if (op.tipo === 'INSERT_RUTA') {
-            const { error } = await sbClient.from('pb_rutas').insert(op.payload);
-            if (error) {
-              restantes.push(op);
-              continue;
-            }
-            huboCambios = true;
-          } else if (op.tipo === 'INSERT_CLIENTE') {
-            const { error } = await sbClient.from('pb_clientes').insert(op.payload);
-            if (error) {
-              restantes.push(op);
-              continue;
-            }
-            huboCambios = true;
-          }
-        } catch (errRed) {
-          restantes.push(op);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          refrescarAlVolverAPrimerPlano();
         }
-      }
+      });
 
-      colaOffline = restantes;
-      guardarColaOffline();
-      sincronizandoCola = false;
+      window.addEventListener('focus', () => {
+        refrescarAlVolverAPrimerPlano();
+      });
 
-      if (huboCambios) {
-        await cargarDatosZonaActiva();
-        mostrarMensaje("Datos sincronizados con la nube.", "✅");
-      }
-    }
+      inicializarPullToRefreshSeguro();
+
+      setTimeout(() => {
+        verificarActualizacionWeb({ silencioso: true });
+      }, 3500);
+
+      // Comprobación periódica de nueva versión web (cada 3 minutos)
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && navigator.onLine) {
+          verificarActualizacionWeb({ silencioso: true });
+        }
+      }, 3 * 60 * 1000);
+
+      // Red de seguridad multi-dispositivo (cada 20s en primer plano): garantiza sincronización aunque Realtime se suspenda
+      setInterval(async () => {
+        if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+        if (!usuarioActual || !usuarioActual.id || actualizacionDatosEnCurso || sincronizandoCola) return;
+        if (Date.now() - ultimaSincronizacionExitosaMs < 18000) return;
+        try {
+          if (colaOffline.length > 0) {
+            await sincronizarColaOffline({ silencioso: true });
+          }
+          await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
+          const vistaInv = document.getElementById('vistaInventario');
+          if (vistaInv && !vistaInv.classList.contains('seccion-oculta') && typeof cargarInventario === 'function') {
+            await cargarInventario({ silencioso: true });
+          }
+        } catch (_) {}
+      }, 20000);
+
       const hoy = new Date().toISOString().split('T')[0];
       document.getElementById('fechaCuadre').value = hoy;
       document.getElementById('filtroFechaDia').value = hoy;
@@ -2872,25 +3802,8 @@ await refrescarEstadoColaLocal();
 
       await cargarDatosZonaActiva();
       await refrescarEstadoColaLocal();
-      programarReintentoSync(1500);
-
-      if (!window._pbRealtimeSuscrito && typeof sbClient.channel === 'function') {
-        window._pbRealtimeSuscrito = true;
-        try {
-          sbClient.channel('pb-live-sync')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'pb_liquidaciones' }, async () => {
-              if (!sincronizandoCola && usuarioActual && typeof cargarDatosZonaActiva === 'function') {
-                await cargarDatosZonaActiva();
-              }
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'pb_gastos' }, async () => {
-              if (!sincronizandoCola && usuarioActual && typeof cargarDatosZonaActiva === 'function') {
-                await cargarDatosZonaActiva();
-              }
-            })
-            .subscribe();
-        } catch (_) {}
-      }
+      programarReintentoSync(1200);
+      iniciarRealtimeConReconexion();
     }
 
     function poblarSelectorZonas() {
@@ -2926,7 +3839,8 @@ await refrescarEstadoColaLocal();
       await cargarDatosZonaActiva();
     }
 
-    async function cargarDatosZonaActiva() {
+    async function cargarDatosZonaActiva(opciones = {}) {
+      const preservarFormulario = Boolean(opciones && opciones.preservarFormulario);
       const autorizadoConsolidado = (zonaActiva === 'todas' && puedeVerResumenConsolidado());
       if (!esSuperAdmin && !autorizadoConsolidado && !tienePermiso('leer', zonaActiva)) {
         const primeraZonaValida = permisosUsuario.find(p => Boolean(p.puede_leer ?? p.leer));
@@ -3070,137 +3984,239 @@ await refrescarEstadoColaLocal();
       }
 
       let qFirmasRec = sbClient.from('pb_firmas_recibos').select('*');
+      let qDepositos = sbClient.from('pb_depositos_semanales').select('*').eq('eliminado', false);
       if (!esSuperAdmin) {
         const zPerm = permisosUsuario.filter(p => Boolean(p.puede_leer ?? p.leer)).map(p => String(p.zona_id).toLowerCase());
         if (zonaActiva === 'todas' && puedeVerResumenConsolidado()) {
           qFirmasRec = qFirmasRec.in('zona_id', ['cibao', 'sur']);
+          qDepositos = qDepositos.in('zona_id', ['cibao', 'sur']);
         } else if (zonaActiva !== 'todas' && zPerm.length > 0) {
           qFirmasRec = qFirmasRec.eq('zona_id', zonaActiva);
+          qDepositos = qDepositos.eq('zona_id', zonaActiva);
         } else if (zPerm.length > 0) {
           qFirmasRec = qFirmasRec.in('zona_id', zPerm);
+          qDepositos = qDepositos.in('zona_id', zPerm);
         }
       } else if (zonaActiva !== 'todas') {
         qFirmasRec = qFirmasRec.eq('zona_id', zonaActiva);
+        qDepositos = qDepositos.eq('zona_id', zonaActiva);
       }
 
-      const [resRutas, resClientes, resLiq, resGastos, resFirmasRec] = await Promise.all([qRutas, qClientes, qLiq, qGastos, qFirmasRec]);
-      firmasRecibosPorLiquidacion = {};
-      if (resFirmasRec && Array.isArray(resFirmasRec.data)) {
-        resFirmasRec.data.forEach(fr => {
-          firmasRecibosPorLiquidacion[fr.liquidacion_id] = fr;
-        });
+      let cargadoDesdeRed = false;
+      let resRutas = { data: null };
+      let resClientes = { data: null };
+      let resLiq = { data: null };
+      let resGastos = { data: null };
+      let resFirmasRec = { data: null };
+      let resDepositos = { data: null };
+
+      if (navigator.onLine) {
+        try {
+          const resultados = await ejecutarConTimeout(
+            () => Promise.all([qRutas, qClientes, qLiq, qGastos, qFirmasRec, qDepositos]),
+            14000
+          );
+          [resRutas, resClientes, resLiq, resGastos, resFirmasRec, resDepositos] = resultados;
+          const huboErrorTotal =
+            Boolean(resRutas && resRutas.error) &&
+            Boolean(resClientes && resClientes.error) &&
+            Boolean(resLiq && resLiq.error);
+          cargadoDesdeRed = !huboErrorTotal;
+        } catch (_) {
+          cargadoDesdeRed = false;
+        }
       }
 
-      if (usuarioActual && usuarioActual.id) {
-        await cargarFirmaPersonalVigenteUsuario(usuarioActual.id);
-      }
+      if (cargadoDesdeRed) {
+        firmasRecibosPorLiquidacion = {};
+        if (resFirmasRec && Array.isArray(resFirmasRec.data)) {
+          resFirmasRec.data.forEach(fr => {
+            firmasRecibosPorLiquidacion[fr.liquidacion_id] = fr;
+          });
+        }
 
-     rutasGuardadas = (resRutas.data || []).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }));
-      const rutasDesdeTabla = rutasGuardadas.map(r => r.nombre);
-      const rutasDesdeLiquidaciones = [...new Set((resLiq.data || []).map(l => l.ruta_nombre))];
-      rutasApp = [...new Set([...rutasDesdeTabla, ...rutasDesdeLiquidaciones])]
-        .filter(r => r && r.toString().trim() !== '')
-        .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+        if (usuarioActual && usuarioActual.id) {
+          try {
+            await cargarFirmaPersonalVigenteUsuario(usuarioActual.id);
+          } catch (_) {}
+        }
 
-      catalogoClientes = (resClientes.data || []).map(c => ({ 
-        id: c.id, 
-        ruta: c.ruta_nombre, 
-        nombre: c.nombre, 
-        concepto: c.concepto, 
-        porcentaje: c.porcentaje,
-        zona_id: c.zona_id,
-        direccion: c.direccion || '',
-        sector: c.sector || '',
-        provincia: c.provincia || '',
-        representante: c.representante || '',
-        telefono: c.telefono || ''
-      }));
+        rutasGuardadas = (resRutas.data || []).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }));
+        const rutasDesdeTabla = rutasGuardadas.map(r => r.nombre);
+        const rutasDesdeLiquidaciones = [...new Set((resLiq.data || []).map(l => l.ruta_nombre))];
+        rutasApp = [...new Set([...rutasDesdeTabla, ...rutasDesdeLiquidaciones])]
+          .filter(r => r && r.toString().trim() !== '')
+          .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
 
-      if (catalogoClientes.length === 0 && (resLiq.data || []).length > 0) {
-        (resLiq.data || []).forEach(l => {
-          const existe = catalogoClientes.some(c => c.ruta === l.ruta_nombre && c.nombre.toLowerCase() === l.cliente_nombre.toLowerCase() && c.concepto === l.concepto);
-          if (!existe) {
-            catalogoClientes.push({
-              id: l.id,
-              ruta: l.ruta_nombre,
-              nombre: l.cliente_nombre,
-              concepto: l.concepto,
-              porcentaje: l.porcentaje,
-              zona_id: l.zona_id || 'cibao',
-              direccion: '', sector: '', provincia: '', representante: '', telefono: ''
+        const mapaClientesUnicos = new Map();
+        (resClientes.data || []).forEach(c => {
+          const idClave = c.id !== undefined && c.id !== null ? String(c.id) : `${c.ruta_nombre}_${c.nombre}_${c.concepto}`;
+          if (!mapaClientesUnicos.has(idClave)) {
+            mapaClientesUnicos.set(idClave, {
+              id: c.id,
+              ruta: c.ruta_nombre,
+              nombre: c.nombre,
+              concepto: c.concepto,
+              porcentaje: c.porcentaje,
+              zona_id: c.zona_id,
+              direccion: c.direccion || '',
+              sector: c.sector || '',
+              provincia: c.provincia || '',
+              representante: c.representante || '',
+              telefono: c.telefono || ''
             });
           }
         });
+        catalogoClientes = Array.from(mapaClientesUnicos.values());
+
+        if (catalogoClientes.length === 0 && (resLiq.data || []).length > 0) {
+          (resLiq.data || []).forEach(l => {
+            const existe = catalogoClientes.some(c => normalizarTextoBusqueda(c.ruta) === normalizarTextoBusqueda(l.ruta_nombre) && normalizarTextoBusqueda(c.nombre) === normalizarTextoBusqueda(l.cliente_nombre) && c.concepto === l.concepto);
+            if (!existe) {
+              catalogoClientes.push({
+                id: l.id,
+                ruta: l.ruta_nombre,
+                nombre: l.cliente_nombre,
+                concepto: l.concepto,
+                porcentaje: l.porcentaje,
+                zona_id: l.zona_id || 'cibao',
+                direccion: '', sector: '', provincia: '', representante: '', telefono: ''
+              });
+            }
+          });
+        }
+
+        function formatearNombreUsuario(valor) {
+          if (!valor) return window.nombreMostrar || 'ADMIN';
+          const limpio = String(valor).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (
+            limpio === 'dejesuseliel12@gmail.com' ||
+            limpio === 'dejesuseliel12' ||
+            limpio === 'eliel martinez' ||
+            limpio === 'eliel martínez'
+          ) {
+            return 'ELIEL MARTINEZ';
+          }
+          if (
+            limpio === 'elieldejesusml@gmail.com' ||
+            limpio === 'elieldejesusml' ||
+            limpio === 'admin'
+          ) {
+            return 'ADMIN';
+          }
+          if (limpio.includes('@')) {
+            const base = limpio.split('@')[0].replace(/[._-]+/g, ' ').toUpperCase();
+            return base.includes('ELIEL') ? 'ELIEL MARTINEZ' : 'ADMIN';
+          }
+          return limpio.includes('ELIEL') ? 'ELIEL MARTINEZ' : 'ADMIN';
+        }
+
+        const mapaComLocal = leerMapaComentariosLocal();
+        const idsLiqVistos = new Set();
+        liquidacionesGuardadas = [];
+        (resLiq.data || []).forEach(l => {
+          const claveLiq = String(l.id);
+          if (idsLiqVistos.has(claveLiq)) return;
+          idsLiqVistos.add(claveLiq);
+          const localExtra = mapaComLocal[claveLiq] || (l.id_operacion ? mapaComLocal[String(l.id_operacion)] : null) || {};
+          const coms = Array.isArray(l.comentarios) && l.comentarios.length > 0
+            ? l.comentarios
+            : (Array.isArray(localExtra.comentarios) ? localExtra.comentarios : []);
+          const obs = l.observaciones || localExtra.observaciones || '';
+          liquidacionesGuardadas.push({
+            id: l.id,
+            fecha: l.fecha,
+            ruta: l.ruta_nombre,
+            cliente: l.cliente_nombre,
+            concepto: l.concepto,
+            porcentaje: l.porcentaje,
+            cant25: l.cant25,
+            cant10: l.cant10,
+            cant5: l.cant5,
+            totalMonedas: l.total_monedas,
+            bruto: Number(l.bruto),
+            comision: Number(l.comision),
+            gananciaEmpresa: Number(l.ganancia_empresa),
+            zona_id: l.zona_id,
+            comentarios: coms,
+            comentario: coms.join(' · '),
+            observaciones: obs,
+            creadoPorEmail: formatearNombreUsuario(l.creado_por_email),
+            esMio: l.creado_por === usuarioActual.id
+          });
+        });
+
+        const idsGasVistos = new Set();
+        gastosGuardados = [];
+        (resGastos.data || []).forEach(g => {
+          const claveGas = String(g.id);
+          if (idsGasVistos.has(claveGas)) return;
+          idsGasVistos.add(claveGas);
+          gastosGuardados.push({
+            id: g.id,
+            concepto: g.concepto,
+            fecha: g.fecha,
+            monto: Number(g.monto),
+            zona_id: g.zona_id,
+            creadoPorEmail: formatearNombreUsuario(g.creado_por_email),
+            esMio: g.creado_por === usuarioActual.id
+          });
+        });
+
+        // Integrar arqueos remotos desde pb_depositos_semanales sin sobrescribir arqueos pendientes locales
+        if (resDepositos && Array.isArray(resDepositos.data) && resDepositos.data.length > 0) {
+          try {
+            const opsPendArq = (await idbGetAll('operaciones_pendientes'))
+              .filter(op => op && op.tipo === 'GUARDAR_ARQUEO_SEMANAL' && op.estado !== 'sincronizado');
+            const clavesPendArq = new Set(
+              opsPendArq.map(op => `${op.payload?.zona_id || ''}_${op.payload?.semana_desde || ''}_${op.payload?.semana_hasta || ''}`)
+            );
+            resDepositos.data.forEach(dep => {
+              if (!dep || !dep.zona_id || !dep.semana_desde || !dep.semana_hasta) return;
+              const claveDep = `${dep.zona_id}_${dep.semana_desde}_${dep.semana_hasta}`;
+              if (clavesPendArq.has(claveDep)) return;
+              const billetes = dep.arqueo_billetes || {};
+              const monedas = dep.arqueo_monedas || {};
+              const conteoRemoto = {
+                ...billetes,
+                ...monedas,
+                _versionBase: Number(dep.version) || 1
+              };
+              const versionActualLocal = Number(arqueosSemanalesGuardados[claveDep]?._versionBase) || 0;
+              if (conteoRemoto._versionBase >= versionActualLocal) {
+                arqueosSemanalesGuardados[claveDep] = conteoRemoto;
+              }
+            });
+            localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados));
+          } catch (_) {}
+        }
+
+        ultimaSincronizacionExitosaMs = Date.now();
+        guardarSnapshotOfflineLocal();
+      } else {
+        // Modo offline o sin respuesta estable: restaurar último respaldo local sin perder datos
+        const snap = leerSnapshotOfflineLocal();
+        if (snap) {
+          if (Array.isArray(snap.rutasGuardadas) && rutasGuardadas.length === 0) rutasGuardadas = snap.rutasGuardadas;
+          if (Array.isArray(snap.rutasApp) && rutasApp.length === 0) rutasApp = snap.rutasApp;
+          if (Array.isArray(snap.catalogoClientes) && catalogoClientes.length === 0) catalogoClientes = snap.catalogoClientes;
+          if (Array.isArray(snap.liquidacionesGuardadas) && liquidacionesGuardadas.length === 0) liquidacionesGuardadas = snap.liquidacionesGuardadas;
+          if (Array.isArray(snap.gastosGuardados) && gastosGuardados.length === 0) gastosGuardados = snap.gastosGuardados;
+          if (snap.firmasRecibosPorLiquidacion && Object.keys(firmasRecibosPorLiquidacion).length === 0) {
+            firmasRecibosPorLiquidacion = snap.firmasRecibosPorLiquidacion;
+          }
+          if (Array.isArray(snap.inventarioGuardado) && inventarioGuardado.length === 0) {
+            inventarioGuardado = snap.inventarioGuardado;
+          }
+        }
       }
-      
-function formatearNombreUsuario(valor) {
-        if (!valor) return window.nombreMostrar || 'ADMIN';
-        const limpio = String(valor).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if (
-          limpio === 'dejesuseliel12@gmail.com' ||
-          limpio === 'dejesuseliel12' ||
-          limpio === 'eliel martinez' ||
-          limpio === 'eliel martínez'
-        ) {
-          return 'ELIEL MARTINEZ';
-        }
-        if (
-          limpio === 'elieldejesusml@gmail.com' ||
-          limpio === 'elieldejesusml' ||
-          limpio === 'admin'
-        ) {
-          return 'ADMIN';
-        }
-        if (limpio.includes('@')) {
-          const base = limpio.split('@')[0].replace(/[._-]+/g, ' ').toUpperCase();
-          return base.includes('ELIEL') ? 'ELIEL MARTINEZ' : 'ADMIN';
-        }
-        return limpio.includes('ELIEL') ? 'ELIEL MARTINEZ' : 'ADMIN';
-      }
 
-      const mapaComLocal = leerMapaComentariosLocal();
-      liquidacionesGuardadas = (resLiq.data || []).map(l => {
-        const localExtra = mapaComLocal[String(l.id)] || (l.id_operacion ? mapaComLocal[String(l.id_operacion)] : null) || {};
-        const coms = Array.isArray(l.comentarios) && l.comentarios.length > 0
-          ? l.comentarios
-          : (Array.isArray(localExtra.comentarios) ? localExtra.comentarios : []);
-        const obs = l.observaciones || localExtra.observaciones || '';
-        return {
-          id: l.id,
-          fecha: l.fecha,
-          ruta: l.ruta_nombre,
-          cliente: l.cliente_nombre,
-          concepto: l.concepto,
-          porcentaje: l.porcentaje,
-          cant25: l.cant25,
-          cant10: l.cant10,
-          cant5: l.cant5,
-          totalMonedas: l.total_monedas,
-          bruto: Number(l.bruto),
-          comision: Number(l.comision),
-          gananciaEmpresa: Number(l.ganancia_empresa),
-          zona_id: l.zona_id,
-          comentarios: coms,
-          comentario: coms.join(' · '),
-          observaciones: obs,
-          creadoPorEmail: formatearNombreUsuario(l.creado_por_email),
-          esMio: l.creado_por === usuarioActual.id
-        };
-      });
-
-      gastosGuardados = (resGastos.data || []).map(g => ({
-        id: g.id,
-        concepto: g.concepto,
-        fecha: g.fecha,
-        monto: Number(g.monto),
-        zona_id: g.zona_id,
-        creadoPorEmail: formatearNombreUsuario(g.creado_por_email),
-        esMio: g.creado_por === usuarioActual.id
-      }));
-
-      // Reincorporar registros locales aún pendientes en IndexedDB para que no desaparezcan al recargar o sincronizar
+      // Reincorporar registros locales y clientes/rutas aún pendientes en IndexedDB para que nunca desaparezcan
       try {
-        const regsLocales = await idbGetAll('registros_locales');
+        const [regsLocales, opsPendientesTodas] = await Promise.all([
+          idbGetAll('registros_locales'),
+          idbGetAll('operaciones_pendientes')
+        ]);
         const uidAct = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
         const idsRemotosLiq = new Set(liquidacionesGuardadas.map(x => String(x.id)));
         const idsRemotosGas = new Set(gastosGuardados.map(x => String(x.id)));
@@ -3222,12 +4238,46 @@ function formatearNombreUsuario(valor) {
             idsRemotosGas.add(String(rl.datos.id));
           }
         }
+
+        for (const op of opsPendientesTodas) {
+          if (!op || op.estado === 'sincronizado' || !op.payload) continue;
+          if (uidAct && op.ownerUserId && op.ownerUserId !== uidAct) continue;
+          const zOk = esSuperAdmin
+            || zonaActiva === 'todas'
+            || String(op.zonaId || op.payload.zona_id || '').toLowerCase() === String(zonaActiva).toLowerCase();
+          if (!zOk) continue;
+
+          if (op.tipo === 'INSERT_RUTA' && op.payload.nombre) {
+            if (!rutasApp.includes(op.payload.nombre)) {
+              rutasApp.push(op.payload.nombre);
+              rutasApp.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+            }
+          } else if (op.tipo === 'INSERT_CLIENTE' && op.payload.nombre) {
+            const yaExiste = catalogoClientes.some(
+              c => normalizarTextoBusqueda(c.ruta) === normalizarTextoBusqueda(op.payload.ruta_nombre) &&
+                   normalizarTextoBusqueda(c.nombre) === normalizarTextoBusqueda(op.payload.nombre) &&
+                   c.concepto === op.payload.concepto
+            );
+            if (!yaExiste) {
+              catalogoClientes.push({
+                id: op.idOperacion,
+                ruta: op.payload.ruta_nombre,
+                nombre: op.payload.nombre,
+                concepto: op.payload.concepto,
+                porcentaje: op.payload.porcentaje,
+                zona_id: op.payload.zona_id || zonaActiva,
+                direccion: '', sector: '', provincia: '', representante: '', telefono: '',
+                pendienteSync: true
+              });
+            }
+          }
+        }
       } catch (_) {}
       
       poblarFiltroColectores();
       poblarSelectoresRuta();
       renderizarAdminRutas();
-      actualizarClientesSegunRuta();
+      actualizarClientesSegunRuta({ preservarFormulario });
       renderizarHistorial();
       renderizarListaClientesConfig();
       alCambiarRangoSemana();
@@ -4281,43 +5331,263 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
        });
     }
 
-    function actualizarClientesSegunRuta() {
-      const sForm = document.getElementById('selectRutaForm');
-      if (!sForm) return;
-      const ruta = sForm.value;
-      const datalist = document.getElementById('listaClientesDatalist');
-      if (!datalist) return;
+    let clientesRutaActualAgrupados = [];
+    let indiceClienteActivoDropdown = -1;
 
-      const filtrados = catalogoClientes.filter(c => c.ruta === ruta);
-      const nombresUnicos = [];
-      const vistos = new Set();
+    function normalizarTextoBusqueda(valor) {
+      return String(valor || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
 
-      filtrados.forEach(c => {
-        const nombreLimpio = (c.nombre || '').trim();
-        const clave = nombreLimpio.toLowerCase();
-        if (nombreLimpio && !vistos.has(clave)) {
-          vistos.add(clave);
-          nombresUnicos.push(nombreLimpio);
+    function escaparHtmlCliente(texto) {
+      return String(texto || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function obtenerClientesAgrupadosPorRuta(rutaSeleccionada) {
+      const rutaNorm = normalizarTextoBusqueda(rutaSeleccionada);
+      if (!rutaNorm) return [];
+
+      const mapa = new Map();
+      (catalogoClientes || []).forEach((c) => {
+        if (normalizarTextoBusqueda(c.ruta) !== rutaNorm) return;
+        const nombreLimpio = String(c.nombre || '').trim();
+        if (!nombreLimpio) return;
+        const clave = normalizarTextoBusqueda(nombreLimpio);
+        if (!mapa.has(clave)) {
+          mapa.set(clave, {
+            nombre: nombreLimpio,
+            clave,
+            conceptos: [],
+            porcentajes: []
+          });
+        }
+        const entry = mapa.get(clave);
+        if (c.concepto && !entry.conceptos.includes(c.concepto)) {
+          entry.conceptos.push(c.concepto);
+        }
+        if (c.porcentaje !== undefined && c.porcentaje !== null) {
+          entry.porcentajes.push(Number(c.porcentaje));
         }
       });
 
-      nombresUnicos.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
-      datalist.innerHTML = nombresUnicos.map(nombre => `<option value="${nombre.replace(/"/g, '&quot;')}">`).join('');
-      document.getElementById('inputCliente').value = '';
-      document.getElementById('cant25').value = '';
-      document.getElementById('cant10').value = '';
-      document.getElementById('cant5').value = '';
-      document.getElementById('porcentajeComision').value = '25';
-      const badge = document.getElementById('badgeVariasMaquinas');
-      if (badge) badge.classList.add('hidden');
-      calcularTodo();
+      return Array.from(mapa.values()).sort((a, b) =>
+        a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+      );
+    }
+
+    function renderizarDropdownClientes(opciones = {}) {
+      const dropdown = document.getElementById('dropdownClientesLiquidar');
+      const input = document.getElementById('inputCliente');
+      if (!dropdown || !input) return;
+
+      const sForm = document.getElementById('selectRutaForm');
+      const rutaActual = sForm ? sForm.value : '';
+      clientesRutaActualAgrupados = obtenerClientesAgrupadosPorRuta(rutaActual);
+
+      const textoCrudo = input.value || '';
+      const textoLimpio = textoCrudo.trim();
+      const textoNorm = normalizarTextoBusqueda(textoLimpio);
+
+      const coincideExacto =
+        textoNorm !== '' &&
+        clientesRutaActualAgrupados.some((item) => item.clave === textoNorm);
+
+      const usarListaCompleta =
+        textoNorm === '' ||
+        (opciones.mostrarTodosSiCoincideExacto === true && coincideExacto);
+
+      const filtrados = usarListaCompleta
+        ? clientesRutaActualAgrupados
+        : clientesRutaActualAgrupados.filter((item) =>
+            item.clave.includes(textoNorm)
+          );
+
+      const partes = [];
+
+      if (filtrados.length > 0) {
+        partes.push(
+          `<div class="px-3 py-1.5 bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center justify-between sticky top-0 z-10 border-b border-slate-200">
+            <span>Clientes registrados (${filtrados.length})</span>
+            <span class="text-blue-700">${escaparHtmlCliente(rutaActual || 'Ruta')}</span>
+          </div>`
+        );
+
+        filtrados.forEach((item, idx) => {
+          const esSeleccionado = item.clave === textoNorm;
+          const esActivo = idx === indiceClienteActivoDropdown;
+          const resumenMaquina =
+            item.conceptos.length > 1
+              ? `${item.conceptos.length} máquinas`
+              : `${item.conceptos[0] || 'General'}${item.porcentajes.length > 0 ? ' · ' + item.porcentajes[0] + '%' : ''}`;
+
+          partes.push(
+            `<button type="button" role="option" data-pb-cliente-opcion="${escaparHtmlCliente(item.nombre)}" aria-selected="${esSeleccionado ? 'true' : 'false'}" onpointerdown="event.preventDefault()" onclick="seleccionarClienteDropdown(this.getAttribute('data-pb-cliente-opcion'))" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm transition cursor-pointer ${esActivo ? 'bg-blue-100 text-blue-950' : esSeleccionado ? 'bg-blue-50 text-blue-950' : 'bg-white hover:bg-blue-50/70 text-slate-800'}">
+              <span class="font-bold truncate">${escaparHtmlCliente(item.nombre)}</span>
+              <span class="text-[11px] font-semibold text-slate-500 shrink-0">${escaparHtmlCliente(resumenMaquina)}</span>
+            </button>`
+          );
+        });
+      }
+
+      if (textoLimpio !== '' && !coincideExacto) {
+        partes.push(
+          `<button type="button" role="option" data-pb-cliente-manual="${escaparHtmlCliente(textoLimpio)}" onpointerdown="event.preventDefault()" onclick="seleccionarClienteManualDropdown(this.getAttribute('data-pb-cliente-manual'))" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs bg-amber-50/70 hover:bg-amber-100 text-amber-950 transition cursor-pointer">
+            <span class="font-bold">✍️ Usar cliente manual: "${escaparHtmlCliente(textoLimpio)}"</span>
+            <span class="text-[10px] uppercase font-black text-amber-700 shrink-0">No registrado</span>
+          </button>`
+        );
+      }
+
+      if (filtrados.length === 0 && textoLimpio === '') {
+        partes.push(
+          `<div class="px-3.5 py-3 text-xs text-slate-500 text-center">
+            No hay clientes registrados en esta ruta. Puedes escribir un negocio manualmente o pulsar <strong>Actualizar</strong>.
+          </div>`
+        );
+      }
+
+      dropdown.innerHTML = partes.join('');
+    }
+
+    function abrirDropdownClientes(opciones = {}) {
+      const dropdown = document.getElementById('dropdownClientesLiquidar');
+      const input = document.getElementById('inputCliente');
+      if (!dropdown || !input) return;
+      indiceClienteActivoDropdown = -1;
+      renderizarDropdownClientes(opciones);
+      dropdown.classList.remove('hidden');
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    function cerrarDropdownClientes() {
+      const dropdown = document.getElementById('dropdownClientesLiquidar');
+      const input = document.getElementById('inputCliente');
+      if (dropdown) dropdown.classList.add('hidden');
+      if (input) input.setAttribute('aria-expanded', 'false');
+      indiceClienteActivoDropdown = -1;
+    }
+
+    function alternarDropdownClientes() {
+      const dropdown = document.getElementById('dropdownClientesLiquidar');
+      const input = document.getElementById('inputCliente');
+      if (!dropdown || !input) return;
+      if (dropdown.classList.contains('hidden')) {
+        input.focus();
+        abrirDropdownClientes({ mostrarTodosSiCoincideExacto: true });
+      } else {
+        cerrarDropdownClientes();
+      }
+    }
+
+    function seleccionarClienteDropdown(nombreCliente) {
+      const input = document.getElementById('inputCliente');
+      if (!input) return;
+      input.value = nombreCliente || '';
+      alCambiarCliente();
+      cerrarDropdownClientes();
+    }
+
+    function seleccionarClienteManualDropdown(nombreManual) {
+      const input = document.getElementById('inputCliente');
+      if (!input) return;
+      input.value = nombreManual || '';
+      alCambiarCliente();
+      cerrarDropdownClientes();
+    }
+
+    function alEscribirInputCliente() {
+      alCambiarCliente();
+      abrirDropdownClientes({ mostrarTodosSiCoincideExacto: false });
+    }
+
+    function manejarTeclasInputCliente(event) {
+      const dropdown = document.getElementById('dropdownClientesLiquidar');
+      if (!dropdown) return;
+      const botones = Array.from(dropdown.querySelectorAll('button[data-pb-cliente-opcion]'));
+
+      if (event.key === 'Escape') {
+        cerrarDropdownClientes();
+        return;
+      }
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (dropdown.classList.contains('hidden')) {
+          abrirDropdownClientes({ mostrarTodosSiCoincideExacto: true });
+          return;
+        }
+        if (botones.length === 0) return;
+        indiceClienteActivoDropdown = (indiceClienteActivoDropdown + 1) % botones.length;
+        renderizarDropdownClientes({ mostrarTodosSiCoincideExacto: false });
+        const activo = dropdown.querySelectorAll('button[data-pb-cliente-opcion]')[indiceClienteActivoDropdown];
+        if (activo && typeof activo.scrollIntoView === 'function') {
+          activo.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (botones.length === 0) return;
+        indiceClienteActivoDropdown =
+          indiceClienteActivoDropdown <= 0 ? botones.length - 1 : indiceClienteActivoDropdown - 1;
+        renderizarDropdownClientes({ mostrarTodosSiCoincideExacto: false });
+        const activo = dropdown.querySelectorAll('button[data-pb-cliente-opcion]')[indiceClienteActivoDropdown];
+        if (activo && typeof activo.scrollIntoView === 'function') {
+          activo.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (event.key === 'Enter' && !dropdown.classList.contains('hidden') && indiceClienteActivoDropdown >= 0) {
+        event.preventDefault();
+        const activo = botones[indiceClienteActivoDropdown];
+        if (activo) {
+          seleccionarClienteDropdown(activo.getAttribute('data-pb-cliente-opcion'));
+        }
+      }
+    }
+
+    function actualizarClientesSegunRuta(opciones = {}) {
+      const sForm = document.getElementById('selectRutaForm');
+      if (!sForm) return;
+      const ruta = sForm.value;
+      const preservarFormulario = Boolean(opciones && opciones.preservarFormulario);
+
+      clientesRutaActualAgrupados = obtenerClientesAgrupadosPorRuta(ruta);
+
+      const datalist = document.getElementById('listaClientesDatalist');
+      if (datalist) {
+        datalist.innerHTML = clientesRutaActualAgrupados
+          .map((item) => `<option value="${item.nombre.replace(/"/g, '&quot;')}">`)
+          .join('');
+      }
+
+      if (!preservarFormulario) {
+        document.getElementById('inputCliente').value = '';
+        document.getElementById('cant25').value = '';
+        document.getElementById('cant10').value = '';
+        document.getElementById('cant5').value = '';
+        document.getElementById('porcentajeComision').value = '25';
+        const badge = document.getElementById('badgeVariasMaquinas');
+        if (badge) badge.classList.add('hidden');
+        cerrarDropdownClientes();
+        calcularTodo();
+      } else {
+        const dropdown = document.getElementById('dropdownClientesLiquidar');
+        if (dropdown && !dropdown.classList.contains('hidden')) {
+          renderizarDropdownClientes({ mostrarTodosSiCoincideExacto: true });
+        }
+      }
     }
 
     function alCambiarCliente() {
-      const ruta = document.getElementById('selectRutaForm').value;
-      const nombre = document.getElementById('inputCliente').value.trim().toLowerCase();
+      const rutaNorm = normalizarTextoBusqueda(document.getElementById('selectRutaForm').value);
+      const nombre = normalizarTextoBusqueda(document.getElementById('inputCliente').value);
       const coincidencias = catalogoClientes.filter(
-        item => item.ruta === ruta && (item.nombre || '').trim().toLowerCase() === nombre
+        item => normalizarTextoBusqueda(item.ruta) === rutaNorm && normalizarTextoBusqueda(item.nombre) === nombre
       );
 
       const badge = document.getElementById('badgeVariasMaquinas');
@@ -4339,12 +5609,12 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
     }
 
     function alCambiarConcepto() {
-      const ruta = document.getElementById('selectRutaForm').value;
-      const nombre = document.getElementById('inputCliente').value.trim().toLowerCase();
+      const rutaNorm = normalizarTextoBusqueda(document.getElementById('selectRutaForm').value);
+      const nombre = normalizarTextoBusqueda(document.getElementById('inputCliente').value);
       const conceptoSel = document.getElementById('concepto').value;
 
       const c = catalogoClientes.find(
-        item => item.ruta === ruta && (item.nombre || '').trim().toLowerCase() === nombre && item.concepto === conceptoSel
+        item => normalizarTextoBusqueda(item.ruta) === rutaNorm && normalizarTextoBusqueda(item.nombre) === nombre && item.concepto === conceptoSel
       );
 
       if (c) {
@@ -5744,17 +7014,53 @@ function fijarEstaSemanaDeposito() {
       if (!nombre) return;
 
       const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
-
-      const { error } = await sbClient.from('pb_rutas').insert({
+      const payloadRuta = {
         zona_id: zonaDestino,
         nombre: nombre,
         creado_por: usuarioActual.id,
         creado_por_email: window.nombreMostrar
-      });
+      };
 
-      if (error) { mostrarMensaje("Error: " + error.message, "❌"); return; }
+      let rutaGuardadaDirecto = false;
+      if (navigator.onLine) {
+        try {
+          const { error } = await ejecutarConTimeout(() => sbClient.from('pb_rutas').insert(payloadRuta), 10000);
+          if (!error) {
+            rutaGuardadaDirecto = true;
+          } else {
+            mostrarMensaje("Error: " + error.message, "❌");
+            return;
+          }
+        } catch (_) {
+          rutaGuardadaDirecto = false;
+        }
+      }
+
+      if (!rutaGuardadaDirecto) {
+        const idOpRuta = generarIdOperacion();
+        await encolarOperacionOffline({
+          idOperacion: idOpRuta,
+          tipo: 'INSERT_RUTA',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaDestino,
+          payload: payloadRuta
+        });
+        if (!rutasApp.includes(nombre)) {
+          rutasApp.push(nombre);
+          rutasApp.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+        }
+        rutasGuardadas.push({ id: idOpRuta, nombre, zona_id: zonaDestino, pendienteSync: true });
+        document.getElementById('nuevaRutaNombre').value = '';
+        poblarSelectoresRuta();
+        renderizarAdminRutas();
+        guardarSnapshotOfflineLocal();
+        mostrarMensaje("Sin señal estable: ruta guardada localmente para sincronizar luego.", "💾", 3500);
+        return;
+      }
+
       document.getElementById('nuevaRutaNombre').value = '';
-      await cargarDatosZonaActiva();
+      await cargarDatosZonaActiva({ preservarFormulario: true });
       mostrarMensaje("Ruta creada correctamente.", "✅");
     }
 
@@ -5866,8 +7172,7 @@ function fijarEstaSemanaDeposito() {
 const porcVal = document.getElementById('nuevoClientePorcentaje').value;
 const porcentaje = porcVal === '' ? 25 : Number(porcVal);
       const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
-
-      const { error } = await sbClient.from('pb_clientes').insert({
+      const payloadCliente = {
         zona_id: zonaDestino,
         ruta_nombre: ruta,
         nombre: nombre,
@@ -5875,11 +7180,53 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
         porcentaje: porcentaje,
         creado_por: usuarioActual.id,
         creado_por_email: window.nombreMostrar
-      });
+      };
 
-      if (error) { mostrarMensaje("Error: " + error.message, "❌"); return; }
+      let clienteGuardadoDirecto = false;
+      if (navigator.onLine) {
+        try {
+          const { error } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadCliente), 10000);
+          if (!error) {
+            clienteGuardadoDirecto = true;
+          } else {
+            mostrarMensaje("Error: " + error.message, "❌");
+            return;
+          }
+        } catch (_) {
+          clienteGuardadoDirecto = false;
+        }
+      }
+
+      if (!clienteGuardadoDirecto) {
+        const idOpCli = generarIdOperacion();
+        await encolarOperacionOffline({
+          idOperacion: idOpCli,
+          tipo: 'INSERT_CLIENTE',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaDestino,
+          payload: payloadCliente
+        });
+        catalogoClientes.push({
+          id: idOpCli,
+          ruta: ruta,
+          nombre: nombre,
+          concepto: concepto,
+          porcentaje: porcentaje,
+          zona_id: zonaDestino,
+          direccion: '', sector: '', provincia: '', representante: '', telefono: '',
+          pendienteSync: true
+        });
+        document.getElementById('nuevoClienteNombre').value = '';
+        actualizarClientesSegunRuta({ preservarFormulario: true });
+        renderizarListaClientesConfig();
+        guardarSnapshotOfflineLocal();
+        mostrarMensaje("Sin señal estable: cliente guardado localmente para sincronizar luego.", "💾", 3500);
+        return;
+      }
+
       document.getElementById('nuevoClienteNombre').value = '';
-      await cargarDatosZonaActiva();
+      await cargarDatosZonaActiva({ preservarFormulario: true });
       mostrarMensaje("Guardado correctamente.", "✅");
     }
 
@@ -5981,6 +7328,9 @@ function cambiarPestana(p) {
 
       if (typeof poblarSelectoresRuta === 'function') {
         poblarSelectoresRuta();
+      }
+      if (typeof refrescarAlCambiarSeccion === 'function') {
+        refrescarAlCambiarSeccion(p);
       }
     }
     // ==========================================
@@ -6156,18 +7506,32 @@ function cambiarPestana(p) {
     // ==========================================
     let inventarioGuardado = [];
 
-    async function cargarInventario() {
-      const { data, error } = await sbClient
-        .from('pb_inventario')
-        .select('*')
-        .eq('eliminado', false);
-      
-      if (error) {
-        mostrarMensaje("Error al cargar inventario", "❌");
+    async function cargarInventario(opciones = {}) {
+      const silencioso = Boolean(opciones && opciones.silencioso);
+      if (!navigator.onLine) {
+        renderizarInventario();
         return;
       }
-      inventarioGuardado = data || [];
-      renderizarInventario();
+      try {
+        const { data, error } = await ejecutarConTimeout(
+          () => sbClient
+            .from('pb_inventario')
+            .select('*')
+            .eq('eliminado', false),
+          10000
+        );
+        
+        if (error) {
+          if (!silencioso) mostrarMensaje("Error al cargar inventario", "❌");
+          return;
+        }
+        inventarioGuardado = data || [];
+        guardarSnapshotOfflineLocal();
+        renderizarInventario();
+      } catch (_) {
+        if (!silencioso) mostrarMensaje("Sin señal estable: mostrando inventario guardado en el dispositivo.", "📴", 3000);
+        renderizarInventario();
+      }
     }
 
    function renderizarInventario() {
