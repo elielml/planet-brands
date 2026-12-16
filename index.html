@@ -12,7 +12,7 @@
   <!-- Supabase JS Library -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Librerías de Exportación Real: SheetJS (XLSX) y jsPDF + AutoTable (PDF) -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
@@ -8044,7 +8044,7 @@ function cambiarPestana(p) {
         const nombreHoja = String(hoja.nombre || 'Datos').slice(0, 31).replace(/[\\/?*[\]]/g, '_');
         const aoa = [];
         const hasEncabezado = Boolean(hoja.encabezadoEmpresa);
-        const headerRowIdx = hasEncabezado ? 4 : 0;
+        const headerRowIdx = hasEncabezado ? 4 : 0; // Fila 5 en Excel (0-indexed: 4)
 
         if (hasEncabezado) {
           aoa.push(['PLANET BRANDS SRL - CONTROL DE RUTAS']);
@@ -8086,30 +8086,21 @@ function cambiarPestana(p) {
           });
         }
 
-        // Formato numérico de dinero ($ #,##0.00) para celdas numéricas o valores monetarios en columnas de dinero
+        // Asegurar formato monetario sin alterar datos ni fórmulas
         for (let r = headerRowIdx + 1; r <= ultimaFilaIdx; r++) {
           for (let c = 0; c <= ultimaColIdx; c++) {
             const addr = XLSX.utils.encode_cell({ r, c });
             const cell = ws[addr];
             if (!cell) continue;
-            if (colsMonedaSet.has(c)) {
-              if (typeof cell.v === 'number') {
-                cell.z = '$ #,##0.00';
-              } else if (typeof cell.v === 'string') {
-                const limpioNum = cell.v.replace(/[^0-9.-]/g, '');
-                if (limpioNum !== '' && !isNaN(Number(limpioNum))) {
-                  cell.t = 'n';
-                  cell.v = Number(limpioNum);
-                  cell.z = '$ #,##0.00';
-                } else if (cell.v.trim() !== '' && !cell.v.trim().startsWith('$')) {
-                  cell.v = `$ ${cell.v.trim()}`;
-                }
-              }
+            if (colsMonedaSet.has(c) && typeof cell.v === 'number') {
+              cell.z = '$ #,##0.00';
             }
           }
         }
 
-        // Ajuste de ancho de columnas según el contenido real de las celdas de la tabla (sin exagerar)
+        // 1. Ajuste inteligente del ancho de cada columna según el texto más largo de la tabla (desde fila 5)
+        const MAX_COL_WIDTH = 28;
+        const MIN_COL_WIDTH = 9;
         const colWidths = [];
         for (let c = 0; c <= ultimaColIdx; c++) {
           let maxLenTabla = 0;
@@ -8127,20 +8118,55 @@ function cambiarPestana(p) {
             }
             const lineas = textoCelda.split(/\r?\n/);
             lineas.forEach(ln => {
-              if (ln.length > maxLenTabla) maxLenTabla = ln.length;
+              // En el encabezado (fila 5), contemplar espacio del botón de autofiltro (+3)
+              const extra = (r === headerRowIdx) ? 3 : 1;
+              if (ln.length + extra > maxLenTabla) maxLenTabla = ln.length + extra;
             });
           }
-          // Margen ajustado para que no sobre espacio ni se corte el encabezado o autofiltro
-          const anchoAjustado = Math.min(34, Math.max(7, maxLenTabla + 2.5));
-          colWidths[c] = { wch: anchoAjustado };
+          const anchoFinal = Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, maxLenTabla + 1.5));
+          colWidths[c] = { wch: anchoFinal };
         }
         ws['!cols'] = colWidths;
 
-        const bordeCelda = {
-          top: { style: 'thin', color: { rgb: '94A3B8' } },
-          bottom: { style: 'thin', color: { rgb: '94A3B8' } },
-          left: { style: 'thin', color: { rgb: '94A3B8' } },
-          right: { style: 'thin', color: { rgb: '94A3B8' } }
+        // 2. Ajuste automático de altura de filas según cantidad de líneas con Wrap Text
+        const rowHeights = [];
+        for (let r = 0; r <= ultimaFilaIdx; r++) {
+          if (hasEncabezado && r < headerRowIdx) {
+            rowHeights[r] = { hpt: r === 0 ? 22 : (r === 3 ? 12 : 18) };
+            continue;
+          }
+          let maxLineasFila = 1;
+          for (let c = 0; c <= ultimaColIdx; c++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            const cell = ws[addr];
+            if (!cell || cell.v === null || cell.v === undefined) continue;
+            let txt = '';
+            if (typeof cell.v === 'number') {
+              txt = cell.z && cell.z.includes('$')
+                ? `$ ${cell.v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                : String(cell.v);
+            } else {
+              txt = String(cell.v);
+            }
+            const anchoCol = Math.max(6, (colWidths[c]?.wch || 12) - 2);
+            const sublineas = txt.split(/\r?\n/);
+            let totalLineasCelda = 0;
+            sublineas.forEach(sl => {
+              totalLineasCelda += Math.max(1, Math.ceil(sl.length / anchoCol));
+            });
+            if (totalLineasCelda > maxLineasFila) maxLineasFila = totalLineasCelda;
+          }
+          const basePt = (r === headerRowIdx) ? 22 : 18;
+          rowHeights[r] = { hpt: Math.max(basePt, maxLineasFila * 15 + 6) };
+        }
+        ws['!rows'] = rowHeights;
+
+        // 3. Bordes finos y uniformes (gris oscuro / negro) en toda la cuadrícula desde A5 hasta el final
+        const bordeFinoOscuro = {
+          top: { style: 'thin', color: { rgb: '334155' } },
+          bottom: { style: 'thin', color: { rgb: '334155' } },
+          left: { style: 'thin', color: { rgb: '334155' } },
+          right: { style: 'thin', color: { rgb: '334155' } }
         };
 
         if (cols.length > 0 && ultimaFilaIdx >= headerRowIdx) {
@@ -8149,10 +8175,9 @@ function cambiarPestana(p) {
             e: { r: ultimaFilaIdx, c: ultimaColIdx }
           });
           ws['!autofilter'] = { ref: refTabla };
-          ws['!table'] = { ref: refTabla };
         }
 
-        // Estilos de las primeras 3 líneas (encabezado superior)
+        // Títulos superiores (filas 1 a 3) en negrita sin combinar celdas del área de datos
         if (hasEncabezado) {
           for (let r = 0; r <= 2; r++) {
             for (let c = 0; c <= ultimaColIdx; c++) {
@@ -8162,17 +8187,18 @@ function cambiarPestana(p) {
               }
               ws[addr].s = {
                 font: {
+                  name: 'Calibri',
                   bold: true,
                   sz: r === 0 ? 13 : (r === 1 ? 11 : 10),
                   color: { rgb: r === 0 ? '1E3A8A' : '0F172A' }
                 },
-                alignment: { vertical: 'center', horizontal: 'left' }
+                alignment: { vertical: 'center', horizontal: 'left', wrapText: false }
               };
             }
           }
         }
 
-        // Estilos de TODAS las celdas de la tabla desde el encabezado (ej. A5) hasta la última fila (incluyendo TOTAL GENERAL)
+        // Cuadrícula completa desde A5 (headerRowIdx) hasta la última fila y columna con información
         for (let r = headerRowIdx; r <= ultimaFilaIdx; r++) {
           const esHeaderTabla = (r === headerRowIdx);
           const esFilaTotal = (filaTotalAbs >= 0 && r === filaTotalAbs);
@@ -8185,8 +8211,9 @@ function cambiarPestana(p) {
             const debeNegrita = esHeaderTabla || esFilaTotal;
             ws[addr].s = {
               font: {
+                name: 'Calibri',
                 bold: debeNegrita,
-                sz: (esHeaderTabla || esFilaTotal) ? 10.5 : 10,
+                sz: esHeaderTabla ? 10.5 : (esFilaTotal ? 10.5 : 10),
                 color: { rgb: esHeaderTabla ? 'FFFFFF' : '0F172A' }
               },
               fill: esHeaderTabla
@@ -8196,10 +8223,11 @@ function cambiarPestana(p) {
                     : (((r - headerRowIdx) % 2 === 0)
                         ? { patternType: 'solid', fgColor: { rgb: 'F8FAFC' } }
                         : { patternType: 'solid', fgColor: { rgb: 'FFFFFF' } })),
-              border: bordeCelda,
+              border: bordeFinoOscuro,
               alignment: {
                 vertical: 'center',
-                horizontal: esHeaderTabla ? 'center' : (colsMonedaSet.has(c) ? 'right' : 'left')
+                horizontal: esHeaderTabla ? 'center' : (colsMonedaSet.has(c) ? 'right' : 'left'),
+                wrapText: true
               }
             };
           }
