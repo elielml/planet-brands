@@ -8043,92 +8043,172 @@ function cambiarPestana(p) {
       hojas.forEach(hoja => {
         const nombreHoja = String(hoja.nombre || 'Datos').slice(0, 31).replace(/[\\/?*[\]]/g, '_');
         const aoa = [];
-        if (hoja.encabezadoEmpresa) {
+        const hasEncabezado = Boolean(hoja.encabezadoEmpresa);
+        const headerRowIdx = hasEncabezado ? 4 : 0;
+
+        if (hasEncabezado) {
           aoa.push(['PLANET BRANDS SRL - CONTROL DE RUTAS']);
           aoa.push([hoja.titulo || nombreHoja]);
           aoa.push([`Zona: ${hoja.zonaTexto || ''}`, `Período: ${hoja.periodoTexto || ''}`, `Generado: ${pbFechaHoraActual()}`]);
           aoa.push([]);
         }
-        if (hoja.columnas && hoja.columnas.length > 0) {
-          aoa.push(hoja.columnas);
+        const cols = (hoja.columnas && hoja.columnas.length > 0) ? hoja.columnas : [];
+        if (cols.length > 0) {
+          aoa.push(cols);
         }
-        (hoja.filas || []).forEach(f => aoa.push(f));
+
+        const filasDatos = Array.isArray(hoja.filas) ? hoja.filas : [];
+        const numCols = Math.max(
+          cols.length,
+          ...filasDatos.map(f => Array.isArray(f) ? f.length : 0),
+          hasEncabezado ? 3 : 1
+        );
+
+        filasDatos.forEach(f => aoa.push(Array.isArray(f) ? f : [f]));
 
         const ws = XLSX.utils.aoa_to_sheet(aoa);
+        const ultimaFilaIdx = aoa.length - 1;
+        const ultimaColIdx = Math.max(0, numCols - 1);
 
-        // Ajuste automático de ancho de columnas
-        const colWidths = [];
-        aoa.forEach(row => {
-          row.forEach((cell, cIdx) => {
-            const len = cell !== null && cell !== undefined ? String(cell).length : 8;
-            colWidths[cIdx] = Math.min(45, Math.max(colWidths[cIdx] || 10, len + 3));
+        const filaTotalRelativa = typeof hoja.filaTotalIndice === 'number'
+          ? hoja.filaTotalIndice
+          : (filasDatos.length > 0 && String(filasDatos[filasDatos.length - 1]?.[0] || '').toUpperCase().includes('TOTAL')
+              ? filasDatos.length - 1
+              : -1);
+        const filaTotalAbs = filaTotalRelativa >= 0 ? (headerRowIdx + 1 + filaTotalRelativa) : -1;
+
+        const colsMonedaSet = new Set(Array.isArray(hoja.colsMoneda) ? hoja.colsMoneda : []);
+        if (colsMonedaSet.size === 0 && cols.length > 0) {
+          cols.forEach((cName, idx) => {
+            if (/monto|bruto|comision|ganancia|subtotal|total|deposito|efectivo|diferencia|rd\$/i.test(String(cName || ''))) {
+              colsMonedaSet.add(idx);
+            }
           });
-        });
-        ws['!cols'] = colWidths.map(w => ({ wch: w }));
+        }
 
-        // Formato numérico RD$ para columnas monetarias declaradas
-        if (hoja.colsMoneda && hoja.colsMoneda.length > 0) {
-          const startRow = hoja.encabezadoEmpresa ? 5 : 1;
-          for (let r = startRow; r < aoa.length; r++) {
-            hoja.colsMoneda.forEach(cIdx => {
-              const cellRef = XLSX.utils.encode_cell({ r, c: cIdx });
-              if (ws[cellRef] && typeof ws[cellRef].v === 'number') {
-                ws[cellRef].z = '#,##0.00';
+        // Formato numérico de dinero ($ #,##0.00) para celdas numéricas o valores monetarios en columnas de dinero
+        for (let r = headerRowIdx + 1; r <= ultimaFilaIdx; r++) {
+          for (let c = 0; c <= ultimaColIdx; c++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            const cell = ws[addr];
+            if (!cell) continue;
+            if (colsMonedaSet.has(c)) {
+              if (typeof cell.v === 'number') {
+                cell.z = '$ #,##0.00';
+              } else if (typeof cell.v === 'string') {
+                const limpioNum = cell.v.replace(/[^0-9.-]/g, '');
+                if (limpioNum !== '' && !isNaN(Number(limpioNum))) {
+                  cell.t = 'n';
+                  cell.v = Number(limpioNum);
+                  cell.z = '$ #,##0.00';
+                } else if (cell.v.trim() !== '' && !cell.v.trim().startsWith('$')) {
+                  cell.v = `$ ${cell.v.trim()}`;
+                }
               }
-            });
+            }
           }
         }
 
-        const rangoRef = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
-        const headerRowIdx = hoja.encabezadoEmpresa ? 4 : 0;
-        const ultimaFilaIdx = rangoRef.e.r;
-        const tieneFilaFinal = typeof hoja.filaTotalIndice === 'number'
-          ? (hoja.encabezadoEmpresa ? 5 + hoja.filaTotalIndice : 1 + hoja.filaTotalIndice)
-          : (ultimaFilaIdx > headerRowIdx ? ultimaFilaIdx : -1);
-        const bordeTabla = {
+        // Ajuste de ancho de columnas según el contenido real de las celdas de la tabla (sin exagerar)
+        const colWidths = [];
+        for (let c = 0; c <= ultimaColIdx; c++) {
+          let maxLenTabla = 0;
+          for (let r = headerRowIdx; r <= ultimaFilaIdx; r++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            const cell = ws[addr];
+            if (!cell || cell.v === null || cell.v === undefined) continue;
+            let textoCelda = '';
+            if (typeof cell.v === 'number') {
+              textoCelda = cell.z && cell.z.includes('$')
+                ? `$ ${cell.v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                : String(cell.v);
+            } else {
+              textoCelda = String(cell.v);
+            }
+            const lineas = textoCelda.split(/\r?\n/);
+            lineas.forEach(ln => {
+              if (ln.length > maxLenTabla) maxLenTabla = ln.length;
+            });
+          }
+          // Margen ajustado para que no sobre espacio ni se corte el encabezado o autofiltro
+          const anchoAjustado = Math.min(34, Math.max(7, maxLenTabla + 2.5));
+          colWidths[c] = { wch: anchoAjustado };
+        }
+        ws['!cols'] = colWidths;
+
+        const bordeCelda = {
           top: { style: 'thin', color: { rgb: '94A3B8' } },
           bottom: { style: 'thin', color: { rgb: '94A3B8' } },
           left: { style: 'thin', color: { rgb: '94A3B8' } },
           right: { style: 'thin', color: { rgb: '94A3B8' } }
         };
-        if (hoja.columnas && hoja.columnas.length > 0 && ultimaFilaIdx >= headerRowIdx) {
+
+        if (cols.length > 0 && ultimaFilaIdx >= headerRowIdx) {
           const refTabla = XLSX.utils.encode_range({
-            s: { r: headerRowIdx, c: rangoRef.s.c },
-            e: { r: ultimaFilaIdx, c: rangoRef.e.c }
+            s: { r: headerRowIdx, c: 0 },
+            e: { r: ultimaFilaIdx, c: ultimaColIdx }
           });
           ws['!autofilter'] = { ref: refTabla };
           ws['!table'] = { ref: refTabla };
         }
-        for (let r = rangoRef.s.r; r <= ultimaFilaIdx; r++) {
-          for (let c = rangoRef.s.c; c <= rangoRef.e.c; c++) {
-            const addr = XLSX.utils.encode_cell({ r, c });
-            if (!ws[addr]) continue;
-            const esEncabezadoCorp = hoja.encabezadoEmpresa && r <= 2;
-            const esHeaderTabla = r === headerRowIdx;
-            const esFilaTotal = (tieneFilaFinal >= 0 && r === tieneFilaFinal);
-            const debeIrNegrita = esEncabezadoCorp || esHeaderTabla || esFilaTotal;
 
+        // Estilos de las primeras 3 líneas (encabezado superior)
+        if (hasEncabezado) {
+          for (let r = 0; r <= 2; r++) {
+            for (let c = 0; c <= ultimaColIdx; c++) {
+              const addr = XLSX.utils.encode_cell({ r, c });
+              if (!ws[addr]) {
+                ws[addr] = { t: 's', v: '' };
+              }
+              ws[addr].s = {
+                font: {
+                  bold: true,
+                  sz: r === 0 ? 13 : (r === 1 ? 11 : 10),
+                  color: { rgb: r === 0 ? '1E3A8A' : '0F172A' }
+                },
+                alignment: { vertical: 'center', horizontal: 'left' }
+              };
+            }
+          }
+        }
+
+        // Estilos de TODAS las celdas de la tabla desde el encabezado (ej. A5) hasta la última fila (incluyendo TOTAL GENERAL)
+        for (let r = headerRowIdx; r <= ultimaFilaIdx; r++) {
+          const esHeaderTabla = (r === headerRowIdx);
+          const esFilaTotal = (filaTotalAbs >= 0 && r === filaTotalAbs);
+
+          for (let c = 0; c <= ultimaColIdx; c++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            if (!ws[addr]) {
+              ws[addr] = { t: 's', v: '' };
+            }
+            const debeNegrita = esHeaderTabla || esFilaTotal;
             ws[addr].s = {
               font: {
-                bold: debeIrNegrita,
-                sz: (r === 0 && hoja.encabezadoEmpresa) ? 13 : (esHeaderTabla || esFilaTotal ? 10.5 : 10),
-                color: { rgb: esHeaderTabla ? 'FFFFFF' : (esEncabezadoCorp && r === 0 ? '1E3A8A' : '0F172A') }
+                bold: debeNegrita,
+                sz: (esHeaderTabla || esFilaTotal) ? 10.5 : 10,
+                color: { rgb: esHeaderTabla ? 'FFFFFF' : '0F172A' }
               },
               fill: esHeaderTabla
                 ? { patternType: 'solid', fgColor: { rgb: '1E3A8A' } }
                 : (esFilaTotal
                     ? { patternType: 'solid', fgColor: { rgb: 'DBEAFE' } }
-                    : ((r > headerRowIdx && (r - headerRowIdx) % 2 === 0)
+                    : (((r - headerRowIdx) % 2 === 0)
                         ? { patternType: 'solid', fgColor: { rgb: 'F8FAFC' } }
-                        : undefined)),
-              border: (r >= headerRowIdx) ? bordeTabla : undefined,
+                        : { patternType: 'solid', fgColor: { rgb: 'FFFFFF' } })),
+              border: bordeCelda,
               alignment: {
                 vertical: 'center',
-                horizontal: esHeaderTabla ? 'center' : (hoja.colsMoneda && hoja.colsMoneda.includes(c) ? 'right' : 'left')
+                horizontal: esHeaderTabla ? 'center' : (colsMonedaSet.has(c) ? 'right' : 'left')
               }
             };
           }
         }
+
+        ws['!ref'] = XLSX.utils.encode_range({
+          s: { r: 0, c: 0 },
+          e: { r: Math.max(ultimaFilaIdx, 0), c: ultimaColIdx }
+        });
 
         XLSX.utils.book_append_sheet(wb, ws, nombreHoja);
       });
