@@ -467,7 +467,7 @@
   </div>
 
   <!-- MODAL DE ACCESO / LOGIN -->
-  <div id="modalAuth" class="hidden fixed inset-0 bg-slate-900/90 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+  <div id="modalAuth" class="hidden fixed inset-0 bg-white z-50 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 border border-slate-200">
       <div class="text-center mb-6">
         <h2 class="text-xl font-black text-slate-900 tracking-wide">PLANET BRANDS</h2>
@@ -540,14 +540,14 @@
       <div class="bg-blue-950 text-white px-5 py-3.5 flex items-center justify-between">
         <div>
           <h3 class="text-sm font-black uppercase tracking-wide">Estado de Sincronización</h3>
-          <p id="subtituloEstadoColaSync" class="text-[11px] text-blue-200">Conexión con Supabase y cola local</p>
+          
         </div>
         <button type="button" onclick="cerrarModalEstadoColaSync()" class="text-blue-200 hover:text-white font-black text-base px-2 py-0.5 rounded-lg">✕</button>
       </div>
       <div class="p-4 space-y-3 text-xs">
         <div class="grid grid-cols-2 gap-2">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
-            <span class="text-[10px] font-bold uppercase text-slate-500 block">Supabase</span>
+            <span class="text-[10px] font-bold uppercase text-slate-500 block">Estado</span>
             <strong id="estadoSupabaseModal" class="text-slate-900">Verificando...</strong>
           </div>
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
@@ -557,7 +557,7 @@
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[11px] font-black uppercase text-slate-600">Registros en cola local (IndexedDB)</span>
+            <span class="text-[11px] font-black uppercase text-slate-600">Registros en cola local</span>
             <span id="contadorColaModal" class="text-[11px] font-black text-blue-900">0</span>
           </div>
           <div id="listaOperacionesColaModal" class="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
@@ -2392,7 +2392,7 @@
 
       if (elLista) {
         if (pendientes.length === 0) {
-          elLista.innerHTML = '<p class="p-3 text-emerald-700 font-bold text-center">✅ Todo está confirmado en Supabase. 0 registros pendientes.</p>';
+          elLista.innerHTML = '<p class="p-3 text-emerald-700 font-bold text-center">✅ Todo está confirmado.</p>';
         } else {
           elLista.innerHTML = pendientes.map((op) => {
             const nombreResumen =
@@ -8081,28 +8081,51 @@ function cambiarPestana(p) {
 
         const rangoRef = XLSX.utils.decode_range(ws['!ref'] || 'A1:A1');
         const headerRowIdx = hoja.encabezadoEmpresa ? 4 : 0;
-        const bordeFino = {
-          top: { style: 'thin', color: { rgb: 'CBD5E1' } },
-          bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
-          left: { style: 'thin', color: { rgb: 'CBD5E1' } },
-          right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+        const ultimaFilaIdx = rangoRef.e.r;
+        const tieneFilaFinal = typeof hoja.filaTotalIndice === 'number'
+          ? (hoja.encabezadoEmpresa ? 5 + hoja.filaTotalIndice : 1 + hoja.filaTotalIndice)
+          : (ultimaFilaIdx > headerRowIdx ? ultimaFilaIdx : -1);
+        const bordeTabla = {
+          top: { style: 'thin', color: { rgb: '94A3B8' } },
+          bottom: { style: 'thin', color: { rgb: '94A3B8' } },
+          left: { style: 'thin', color: { rgb: '94A3B8' } },
+          right: { style: 'thin', color: { rgb: '94A3B8' } }
         };
-        for (let r = rangoRef.s.r; r <= rangoRef.e.r; r++) {
+        if (hoja.columnas && hoja.columnas.length > 0 && ultimaFilaIdx >= headerRowIdx) {
+          const refTabla = XLSX.utils.encode_range({
+            s: { r: headerRowIdx, c: rangoRef.s.c },
+            e: { r: ultimaFilaIdx, c: rangoRef.e.c }
+          });
+          ws['!autofilter'] = { ref: refTabla };
+          ws['!table'] = { ref: refTabla };
+        }
+        for (let r = rangoRef.s.r; r <= ultimaFilaIdx; r++) {
           for (let c = rangoRef.s.c; c <= rangoRef.e.c; c++) {
             const addr = XLSX.utils.encode_cell({ r, c });
             if (!ws[addr]) continue;
             const esEncabezadoCorp = hoja.encabezadoEmpresa && r <= 2;
             const esHeaderTabla = r === headerRowIdx;
-            const esFilaTotal = typeof hoja.filaTotalIndice === 'number' && r === (hoja.encabezadoEmpresa ? 5 + hoja.filaTotalIndice : 1 + hoja.filaTotalIndice);
-            const debeIrNegrita = Boolean(hoja.negritaTitulos) && (esEncabezadoCorp || esHeaderTabla || esFilaTotal);
+            const esFilaTotal = (tieneFilaFinal >= 0 && r === tieneFilaFinal);
+            const debeIrNegrita = esEncabezadoCorp || esHeaderTabla || esFilaTotal;
 
             ws[addr].s = {
-              font: { bold: debeIrNegrita, sz: r === 0 && hoja.encabezadoEmpresa ? 12 : 10, color: { rgb: esHeaderTabla ? 'FFFFFF' : '0F172A' } },
+              font: {
+                bold: debeIrNegrita,
+                sz: (r === 0 && hoja.encabezadoEmpresa) ? 13 : (esHeaderTabla || esFilaTotal ? 10.5 : 10),
+                color: { rgb: esHeaderTabla ? 'FFFFFF' : (esEncabezadoCorp && r === 0 ? '1E3A8A' : '0F172A') }
+              },
               fill: esHeaderTabla
                 ? { patternType: 'solid', fgColor: { rgb: '1E3A8A' } }
-                : (esFilaTotal ? { patternType: 'solid', fgColor: { rgb: 'E2E8F0' } } : undefined),
-              border: (r >= headerRowIdx) ? bordeFino : undefined,
-              alignment: { vertical: 'center', horizontal: esHeaderTabla ? 'center' : (hoja.colsMoneda && hoja.colsMoneda.includes(c) ? 'right' : 'left') }
+                : (esFilaTotal
+                    ? { patternType: 'solid', fgColor: { rgb: 'DBEAFE' } }
+                    : ((r > headerRowIdx && (r - headerRowIdx) % 2 === 0)
+                        ? { patternType: 'solid', fgColor: { rgb: 'F8FAFC' } }
+                        : undefined)),
+              border: (r >= headerRowIdx) ? bordeTabla : undefined,
+              alignment: {
+                vertical: 'center',
+                horizontal: esHeaderTabla ? 'center' : (hoja.colsMoneda && hoja.colsMoneda.includes(c) ? 'right' : 'left')
+              }
             };
           }
         }
