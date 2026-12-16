@@ -928,8 +928,8 @@
                 <th class="p-3 md:px-2.5 md:py-3">Cliente / Máquina</th>
                 <th class="p-3 md:px-2 md:py-3 text-center">Ruta / Usuario</th>
                 <th class="p-3 md:px-2 md:py-3 text-center whitespace-nowrap">Fecha</th>
-                <th class="p-3 md:px-2 md:py-3 text-center whitespace-nowrap">Monedas (25/10/5)</th>
-                <th class="p-3 md:px-2 md:py-3 text-right whitespace-nowrap">Bruto</th>
+                                <th class="p-3 md:px-2 md:py-3 text-right whitespace-nowrap">Total</th>
+                <th class="p-3 md:px-2 md:py-3 text-right whitespace-nowrap">Comisión</th>
                 <th class="p-3 md:px-2 md:py-3 text-right whitespace-nowrap">Ganancia</th>
                 <th class="p-3 md:px-2 md:py-3 text-center whitespace-nowrap">Imprimir</th>
                 <th class="p-3 md:px-2 md:py-3 text-center whitespace-nowrap accion-eliminar-col">Acciones</th>
@@ -6231,8 +6231,8 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
                 ${item.ruta} <br/> <div class="mt-1">${badgeColector}</div>
               </td>
               <td class="p-3 md:px-2 md:py-2.5 text-center text-slate-600 font-medium whitespace-nowrap md:text-xs">${fechaFormateada}</td>
-              <td class="p-3 md:px-2 md:py-2.5 text-center font-mono font-bold text-slate-600 whitespace-nowrap md:text-xs">${esVisitaSinLiq ? '—' : `${item.cant25} / ${item.cant10} / ${item.cant5}`}</td>
               <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-slate-600 whitespace-nowrap md:text-xs">${brutoCellTxt}</td>
+              <td class="p-3 md:px-2 md:py-2.5 text-right font-bold text-sky-700 whitespace-nowrap md:text-xs">${esVisitaSinLiq ? '—' : `$ ${item.comision.toLocaleString('es-DO', { minimumFractionDigits: 2 })}`}</td>
               <td class="p-3 md:px-2 md:py-2.5 text-right font-black text-emerald-700 text-sm sm:text-base md:text-sm whitespace-nowrap">${ganCellTxt}</td>
               <td class="p-3 md:px-2 md:py-2.5 text-center whitespace-nowrap">
                 <button onclick="reimprimirLiquidacion('${item.id}')" title="Reimprimir Comprobante" class="bg-blue-50 text-blue-700 hover:bg-blue-100 p-2 md:p-1.5 rounded-lg border border-blue-200 font-bold transition text-sm">
@@ -8432,19 +8432,43 @@ function cambiarPestana(p) {
         });
 
         if (formato === 'csv') {
+          const filasCsv = lista.map(item => [
+            formatearFechaDMY(item.fecha),
+            String(item.zona_id || '').toUpperCase(),
+            item.ruta,
+            item.cliente,
+            item.concepto,
+            `${item.porcentaje}%`,
+            Number(item.bruto) || 0,
+            Number(item.comision) || 0,
+            Number(item.gananciaEmpresa) || 0,
+            item.creadoPorEmail || ''
+          ]);
           pbDescargarCSV(
             nombreBase,
-            ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Maquina', 'Comision_%', 'Total_Monedas', 'Bruto_RD$', 'Comision_RD$', 'Ganancia_Empresa_RD$', 'Registrado_Por'],
-            filasTabla
+            ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Maquina', 'Comision_%', 'Total_RD$', 'Comision_RD$', 'Ganancia_Empresa_RD$', 'Registrado_Por'],
+            filasCsv
           );
           mostrarMensaje("Archivo CSV de historial descargado.", "✅");
           return;
         }
 
         if (formato === 'xlsx') {
+          const filasSinMonedas = lista.map(item => [
+            formatearFechaDMY(item.fecha),
+            String(item.zona_id || '').toUpperCase(),
+            item.ruta,
+            item.cliente,
+            item.concepto,
+            `${item.porcentaje}%`,
+            Number(item.bruto) || 0,
+            Number(item.comision) || 0,
+            Number(item.gananciaEmpresa) || 0,
+            item.creadoPorEmail || ''
+          ]);
           const filasXlsx = [
-            ...filasTabla,
-            ['TOTAL GENERAL', '', '', `${lista.length} registros`, '', '', totMon, totBruto, totCom, totGan, '']
+            ...filasSinMonedas,
+            ['TOTAL GENERAL', '', '', `${lista.length} registros`, '', '', totBruto, totCom, totGan, '']
           ];
           const ok = pbDescargarXLSX(nombreBase, [{
             nombre: 'Historial Liquidaciones',
@@ -8452,9 +8476,9 @@ function cambiarPestana(p) {
             titulo: 'HISTORIAL Y DETALLE DE LIQUIDACIONES',
             zonaTexto: zonaTxt,
             periodoTexto: rango.texto,
-            columnas: ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Máquina', '% Com.', 'Total Monedas', 'Bruto (RD$)', 'Comisión (RD$)', 'Ganancia Empresa (RD$)', 'Usuario'],
+            columnas: ['Fecha', 'Zona', 'Ruta', 'Cliente', 'Máquina', '% Com.', 'Total (RD$)', 'Comisión (RD$)', 'Ganancia Empresa (RD$)', 'Usuario'],
             filas: filasXlsx,
-            colsMoneda: [7, 8, 9],
+            colsMoneda: [6, 7, 8],
             negritaTitulos: true,
             filaTotalIndice: filasXlsx.length - 1
           }]);
@@ -8497,11 +8521,11 @@ function cambiarPestana(p) {
               { label: 'Visitados', valor: String(lista.length) },
               { label: 'Liquidaciones', valor: String(cantLiqReales) },
               { label: 'Sin Liquidación', valor: String(cantVisitasSinLiq) },
-              { label: 'Total Bruto', valor: formatearMontoLimpio(totBruto) },
+              { label: 'Total', valor: formatearMontoLimpio(totBruto) },
               { label: 'Recolección Neta', valor: formatearMontoLimpio(totGan), color: [4, 120, 87] }
             ],
             bloques: [{
-              columnas: ['Fecha', 'Ruta', 'Cliente / Máquina', 'Bruto', 'Comisión', 'Ganancia', 'Comentario'],
+              columnas: ['Fecha', 'Ruta', 'Cliente / Máquina', 'Total', 'Comisión', 'Ganancia', 'Comentario'],
               filas: filasPdf,
               pie: ['TOTAL', `${cantLiqReales} liq. / ${cantVisitasSinLiq} vis.`, '', formatearMontoLimpio(totBruto), formatearMontoLimpio(totCom), formatearMontoLimpio(totGan), ''],
               columnStyles: {
