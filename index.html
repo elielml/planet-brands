@@ -1027,22 +1027,50 @@
           </div>
 
           <form id="formGastoEfectivo" onsubmit="agregarGasto(event)" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div>
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Categoría</label>
+                <select id="gastoCategoria" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                  <option value="Ayudantes">Ayudantes</option>
+                  <option value="Compra de productos">Compra de productos</option>
+                  <option value="Gasolina">Gasolina</option>
+                  <option value="Mantenimiento de vehículos">Mantenimiento de vehículos</option>
+                  <option value="Materiales">Materiales</option>
+                  <option value="Peaje">Peaje</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tipo de Gasto</label>
+                <select id="gastoTipoPago" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Tarjeta">Tarjeta</option>
+                </select>
+              </div>
               <div>
                 <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Concepto del Gasto</label>
-                <input type="text" id="gastoConcepto" placeholder="Ej: Combustible, Peajes..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <input type="text" id="gastoConcepto" placeholder="Detalle o referencia..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
                 <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Fecha</label>
                 <input type="date" id="gastoFecha" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
-                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Monto en Efectivo ($)</label>
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Monto ($)</label>
                 <input type="number" id="gastoMonto" min="1" step="any" placeholder="0.00" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
               </div>
             </div>
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label for="gastoFacturaFile" class="text-[11px] font-bold text-slate-600 uppercase cursor-pointer">
+                📎 Factura adjunta (opcional - imagen o PDF)
+              </label>
+              <div class="flex items-center gap-2">
+                <input type="file" id="gastoFacturaFile" accept="image/*,application/pdf" onchange="alSeleccionarFacturaGasto(this)" class="text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer">
+                <button type="button" id="btnQuitarFacturaGasto" onclick="limpiarFacturaGastoSeleccionada()" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Quitar</button>
+              </div>
+            </div>
+            <p id="labelFacturaGastoSeleccionada" class="hidden text-[11px] font-semibold text-blue-900 px-1"></p>
             <button type="submit" class="w-full py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold uppercase rounded-lg shadow transition">
-              - Registrar Gasto en Efectivo
+              - Registrar Gasto
             </button>
           </form>
 
@@ -1050,7 +1078,7 @@
             <table class="w-full text-left text-xs border-collapse whitespace-nowrap min-w-[300px]">
               <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
                 <tr>
-                  <th class="p-3">Concepto / Colector</th>
+                  <th class="p-3">Concepto / Usuario</th>
                   <th class="p-3 text-center">Fecha</th>
                   <th class="p-3 text-right">Monto</th>
                   <th class="p-3 text-center accion-eliminar-col">Quitar</th>
@@ -4147,13 +4175,19 @@ function formatearFechaDMY(fechaStr) {
         });
 
         const idsGasVistos = new Set();
+        const mapaMetaGastos = leerMapaMetaGastos();
         gastosGuardados = [];
         (resGastos.data || []).forEach(g => {
           const claveGas = String(g.id);
           if (idsGasVistos.has(claveGas)) return;
           idsGasVistos.add(claveGas);
+          const metaLocal = mapaMetaGastos[claveGas] || (g.id_operacion ? mapaMetaGastos[String(g.id_operacion)] : null) || {};
           gastosGuardados.push({
             id: g.id,
+            id_operacion: g.id_operacion || null,
+            categoria: g.categoria || metaLocal.categoria || 'Gasolina',
+            tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
+            factura: metaLocal.factura || null,
             concepto: g.concepto,
             fecha: g.fecha,
             monto: Number(g.monto),
@@ -6468,7 +6502,13 @@ function fijarEstaSemanaDeposito() {
 
         const normZ = (z) => String(z || '').trim().toLowerCase();
         const liqsGen = liquidacionesGuardadas.filter(i => i.fecha >= desde && i.fecha <= hasta && (normZ(i.zona_id) === 'cibao' || normZ(i.zona_id) === 'sur'));
-        const gastosGen = gastosGuardados.filter(g => g.fecha >= desde && g.fecha <= hasta && (normZ(g.zona_id) === 'cibao' || normZ(g.zona_id) === 'sur'));
+        const mapaMetaCons = leerMapaMetaGastos();
+        const esGastoEfectivoCons = (g) => {
+          const m = mapaMetaCons[String(g.id)] || (g.id_operacion ? mapaMetaCons[String(g.id_operacion)] : null) || {};
+          const tp = g.tipoPago || m.tipoPago || 'Efectivo';
+          return String(tp).toLowerCase() === 'efectivo';
+        };
+        const gastosGen = gastosGuardados.filter(g => g.fecha >= desde && g.fecha <= hasta && (normZ(g.zona_id) === 'cibao' || normZ(g.zona_id) === 'sur') && esGastoEfectivoCons(g));
 
         const liqsCibao = liqsGen.filter(i => normZ(i.zona_id) === 'cibao');
         const gastosCibao = gastosGen.filter(i => i.zona_id === 'cibao');
@@ -6626,22 +6666,45 @@ function fijarEstaSemanaDeposito() {
       const cuerpoG = document.getElementById('cuerpoGastosSemana');
       cuerpoG.innerHTML = '';
       let totalGastos = 0;
+      const mapaMetaRender = leerMapaMetaGastos();
 
       if (gastos.length === 0) {
         document.getElementById('sinGastosSemanaMsg').classList.remove('hidden');
       } else {
         document.getElementById('sinGastosSemanaMsg').classList.add('hidden');
         gastos.forEach(g => {
-          totalGastos += g.monto;
-          const badgeColector = `<span class="text-[10px] sm:text-[11px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold">${g.creadoPorEmail}</span>`;
+          const metaItem = mapaMetaRender[String(g.id)] || (g.id_operacion ? mapaMetaRender[String(g.id_operacion)] : null) || {};
+          const tipoPagoGasto = g.tipoPago || metaItem.tipoPago || 'Efectivo';
+          const categoriaGasto = g.categoria || metaItem.categoria || '';
+          const facturaGasto = g.factura || metaItem.factura || null;
+          const esEfectivo = String(tipoPagoGasto).toLowerCase() === 'efectivo';
+
+          if (esEfectivo) {
+            totalGastos += Number(g.monto) || 0;
+          }
+
+          const badgeUsuario = `<span class="text-[10px] sm:text-[11px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold">${g.creadoPorEmail}</span>`;
+          const badgeCategoria = categoriaGasto
+            ? `<span class="text-[10px] bg-blue-50 text-blue-800 border border-blue-200 px-1.5 py-0.5 rounded font-bold">${escaparHtmlCliente(categoriaGasto)}</span>`
+            : '';
+          const badgeTipoPago = esEfectivo
+            ? `<span class="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">Efectivo</span>`
+            : `<span class="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-bold">Tarjeta (No descuenta)</span>`;
+          const btnFacturaHtml = (facturaGasto && facturaGasto.dataUrl)
+            ? `<button type="button" onclick="verFacturaGasto('${g.id}')" class="text-[10px] bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-bold cursor-pointer">📎 Factura</button>`
+            : '';
+          const montoCellHtml = esEfectivo
+            ? `<span class="font-black text-rose-600">- ${formatearMontoLimpio(g.monto)}</span>`
+            : `<span class="font-black text-slate-500">${formatearMontoLimpio(g.monto)}</span>`;
 
           cuerpoG.innerHTML += `
             <tr class="border-b border-slate-100">
               <td class="p-3 font-bold text-slate-800">
-                ${g.concepto} ${badgeColector}
+                <div>${escaparHtmlCliente(g.concepto)} ${badgeUsuario}</div>
+                <div class="flex flex-wrap items-center gap-1 mt-1">${badgeCategoria}${badgeTipoPago}${btnFacturaHtml}</div>
               </td>
               <td class="p-3 text-center">${formatearFechaDMY(g.fecha)}</td>
-              <td class="p-3 text-right font-black text-rose-600">- ${formatearMontoLimpio(g.monto)}</td>
+              <td class="p-3 text-right">${montoCellHtml}</td>
               <td class="p-3 text-center accion-eliminar-col">${tienePermiso('eliminar', g.zona_id) ? `<button onclick="eliminarGasto(${g.id})" class="text-rose-500 font-bold">✕</button>` : ''}</td>
             </tr>
           `;
@@ -6652,6 +6715,118 @@ function fijarEstaSemanaDeposito() {
       totalNetoDepositoCalculado = Math.max(0, totalRecoleccion - totalGastos);
       document.getElementById('auditoriaTotalSistema').textContent = formatearMontoLimpio(totalNetoDepositoCalculado);
       calcularArqueoFisico();
+    }
+
+
+    const CLAVE_META_GASTOS = 'pb_meta_gastos_v1';
+    function leerMapaMetaGastos() {
+      try {
+        const raw = localStorage.getItem(CLAVE_META_GASTOS);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+    function guardarMetaGastoLocal(claveId, metaObj) {
+      if (!claveId) return;
+      const mapa = leerMapaMetaGastos();
+      mapa[String(claveId)] = {
+        ...(mapa[String(claveId)] || {}),
+        ...metaObj
+      };
+      try {
+        localStorage.setItem(CLAVE_META_GASTOS, JSON.stringify(mapa));
+      } catch (_) {
+        // Si excede cuota de localStorage por archivo grande, guardar sin dataUrl pesada
+        const copiaLiviana = { ...(metaObj || {}) };
+        delete copiaLiviana.facturaDataUrl;
+        mapa[String(claveId)] = copiaLiviana;
+        try { localStorage.setItem(CLAVE_META_GASTOS, JSON.stringify(mapa)); } catch (_) {}
+      }
+    }
+
+    let facturaGastoAdjuntaTemporal = null;
+
+    function alSeleccionarFacturaGasto(input) {
+      const lbl = document.getElementById('labelFacturaGastoSeleccionada');
+      const btnQuitar = document.getElementById('btnQuitarFacturaGasto');
+      const archivo = input && input.files && input.files[0] ? input.files[0] : null;
+      if (!archivo) {
+        limpiarFacturaGastoSeleccionada();
+        return;
+      }
+      if (archivo.size > 4 * 1024 * 1024) {
+        mostrarMensaje("La factura supera el límite de 4 MB.", "⚠️", 3500);
+        input.value = '';
+        limpiarFacturaGastoSeleccionada();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        facturaGastoAdjuntaTemporal = {
+          nombre: archivo.name,
+          tipo: archivo.type || 'application/octet-stream',
+          tamano: archivo.size,
+          dataUrl: ev.target.result
+        };
+        if (lbl) {
+          lbl.textContent = `📎 Factura lista: ${archivo.name}`;
+          lbl.classList.remove('hidden');
+        }
+        if (btnQuitar) btnQuitar.classList.remove('hidden');
+      };
+      reader.readAsDataURL(archivo);
+    }
+
+    function limpiarFacturaGastoSeleccionada() {
+      facturaGastoAdjuntaTemporal = null;
+      const inp = document.getElementById('gastoFacturaFile');
+      if (inp) inp.value = '';
+      const lbl = document.getElementById('labelFacturaGastoSeleccionada');
+      if (lbl) {
+        lbl.textContent = '';
+        lbl.classList.add('hidden');
+      }
+      const btnQuitar = document.getElementById('btnQuitarFacturaGasto');
+      if (btnQuitar) btnQuitar.classList.add('hidden');
+    }
+
+    function verFacturaGasto(id) {
+      const g = gastosGuardados.find(x => String(x.id) === String(id));
+      const mapa = leerMapaMetaGastos();
+      const meta = (g && mapa[String(g.id)]) || (g && g.id_operacion && mapa[String(g.id_operacion)]) || {};
+      const factura = (g && g.factura) || meta.factura || null;
+
+      if (!factura || !factura.dataUrl) {
+        mostrarMensaje("Este gasto no tiene factura adjunta.", "ℹ️", 2500);
+        return;
+      }
+
+      const esPdf = String(factura.tipo || '').includes('pdf') || String(factura.dataUrl || '').startsWith('data:application/pdf');
+      const contenidoHtml = esPdf
+        ? `<iframe src="${factura.dataUrl}" class="w-full h-[65vh] rounded-xl border border-slate-200"></iframe>`
+        : `<img src="${factura.dataUrl}" alt="Factura de gasto" class="max-h-[65vh] mx-auto rounded-xl border border-slate-200 object-contain">`;
+
+      const modalHtml = `
+        <div id="modalVerFacturaGasto" class="fixed inset-0 bg-slate-900/85 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-5 border border-slate-200 space-y-3">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+              <div>
+                <h3 class="text-sm font-black text-slate-900 uppercase">📎 Factura Adjunta</h3>
+                <p class="text-[11px] text-slate-500 font-semibold">${escaparHtmlCliente(factura.nombre || (g && g.concepto) || 'Comprobante')}</p>
+              </div>
+              <button type="button" onclick="document.getElementById('modalVerFacturaGasto').parentElement.remove()" class="text-rose-500 font-bold text-xs px-3 py-1 rounded-lg hover:bg-rose-50">Cerrar ✕</button>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl flex items-center justify-center">
+              ${contenidoHtml}
+            </div>
+          </div>
+        </div>
+      `;
+      const divTemp = document.createElement('div');
+      divTemp.innerHTML = modalHtml;
+      document.body.appendChild(divTemp);
     }
 
     async function agregarGasto(e) {
@@ -6667,6 +6842,8 @@ function fijarEstaSemanaDeposito() {
           mostrarMensaje("No tienes permiso para CREAR gastos en esta zona.", "⛔", 3500);
           return;
         }
+        const categoria = document.getElementById('gastoCategoria') ? document.getElementById('gastoCategoria').value : 'Gasolina';
+        const tipoPago = document.getElementById('gastoTipoPago') ? document.getElementById('gastoTipoPago').value : 'Efectivo';
         const concepto = document.getElementById('gastoConcepto').value.trim();
         const fecha = document.getElementById('gastoFecha').value || new Date().toISOString().split('T')[0];
         const monto = Number(document.getElementById('gastoMonto').value) || 0;
@@ -6680,6 +6857,13 @@ function fijarEstaSemanaDeposito() {
         const nombreColector = (typeof formatearNombreUsuario === 'function')
           ? formatearNombreUsuario(window.nombreMostrar)
           : (window.nombreMostrar || 'Usuario');
+        const facturaCopia = facturaGastoAdjuntaTemporal ? { ...facturaGastoAdjuntaTemporal } : null;
+
+        guardarMetaGastoLocal(idOpGasto, {
+          categoria,
+          tipoPago,
+          factura: facturaCopia
+        });
 
         const payloadGasto = {
           zona_id: zonaDestino,
@@ -6713,6 +6897,7 @@ function fijarEstaSemanaDeposito() {
               gastoGuardadoDirecto = true;
               document.getElementById('gastoConcepto').value = '';
               document.getElementById('gastoMonto').value = '';
+              limpiarFacturaGastoSeleccionada();
               await cargarDatosZonaActiva();
               mostrarMensaje("Gasto guardado correctamente.", "✅", 3000);
             }
@@ -6735,6 +6920,10 @@ function fijarEstaSemanaDeposito() {
               zonaId: zonaDestino,
               datos: {
                 id: idOpGasto,
+                id_operacion: idOpGasto,
+                categoria,
+                tipoPago,
+                factura: facturaCopia,
                 concepto,
                 fecha,
                 monto: Number(monto),
@@ -6748,6 +6937,10 @@ function fijarEstaSemanaDeposito() {
 
           gastosGuardados.unshift({
             id: idOpGasto,
+            id_operacion: idOpGasto,
+            categoria,
+            tipoPago,
+            factura: facturaCopia,
             concepto,
             fecha,
             monto: Number(monto),
@@ -6758,6 +6951,7 @@ function fijarEstaSemanaDeposito() {
 
           document.getElementById('gastoConcepto').value = '';
           document.getElementById('gastoMonto').value = '';
+          limpiarFacturaGastoSeleccionada();
           alCambiarRangoSemana();
           mostrarMensaje("Sin señal estable: gasto guardado en el dispositivo.", "💾", 3000);
           programarReintentoSync(3000);
