@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
   <meta name="theme-color" content="#1e3a8a">
-  <meta name="pb-web-version" content="2026.12.10-sync3">
+  <meta name="pb-web-version" content="2026.12.17-gasto1">
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS Library -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -6813,7 +6813,6 @@ function fijarEstaSemanaDeposito() {
     }
 
 
-    let facturaGastoAdjuntaTemporal = null;
     
 
     function alSeleccionarFacturaGasto(input) {
@@ -6981,6 +6980,8 @@ function fijarEstaSemanaDeposito() {
       divTemp.innerHTML = modalHtml;
       document.body.appendChild(divTemp);
     }
+
+    var facturaGastoAdjuntaTemporal = null;
 
     async function agregarGasto(e) {
       e.preventDefault();
