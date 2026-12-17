@@ -1029,6 +1029,10 @@
           <form id="formGastoEfectivo" onsubmit="agregarGasto(event)" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div>
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Concepto del Gasto</label>
+                <input type="text" id="gastoConcepto" placeholder="Detalle o referencia..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+              </div>
+              <div>
                 <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Categoría</label>
                 <select id="gastoCategoria" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
                   <option value="Ayudantes">Ayudantes</option>
@@ -1045,10 +1049,6 @@
                   <option value="Efectivo">Efectivo</option>
                   <option value="Tarjeta">Tarjeta</option>
                 </select>
-              </div>
-              <div>
-                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Concepto del Gasto</label>
-                <input type="text" id="gastoConcepto" placeholder="Detalle o referencia..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
                 <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Fecha</label>
@@ -2770,6 +2770,28 @@
                 () => sbClient.from('pb_gastos').insert(op.payload).select().maybeSingle(),
                 10000
               );
+              if (!resGasto.error) {
+                const mapaSyncGas = leerMapaMetaGastos();
+                const metaPend = mapaSyncGas[String(op.idOperacion)] || (op.registroLocal && op.registroLocal.datos) || null;
+                const facPend = metaPend && metaPend.factura ? metaPend.factura : null;
+                if (facPend && (facPend.dataUrl || facPend.storagePath)) {
+                  const idSrvGas = (resGasto.data && resGasto.data.id) ? resGasto.data.id : null;
+                  const pathSrv = await subirFacturaGastoASupabase(facPend, op.zonaId || op.payload.zona_id, idSrvGas, op.idOperacion);
+                  const facActualizada = { ...facPend, storagePath: pathSrv || facPend.storagePath || null };
+                  guardarMetaGastoLocal(op.idOperacion, {
+                    categoria: metaPend.categoria || 'Gasolina',
+                    tipoPago: metaPend.tipoPago || 'Efectivo',
+                    factura: facActualizada
+                  });
+                  if (idSrvGas) {
+                    guardarMetaGastoLocal(idSrvGas, {
+                      categoria: metaPend.categoria || 'Gasolina',
+                      tipoPago: metaPend.tipoPago || 'Efectivo',
+                      factura: facActualizada
+                    });
+                  }
+                }
+              }
               if (resGasto.error && /id_operacion/i.test(String(resGasto.error.message || ''))) {
                 const payloadGasSinOp = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
                 resGasto = await ejecutarConTimeout(
@@ -6690,7 +6712,7 @@ function fijarEstaSemanaDeposito() {
           const badgeTipoPago = esEfectivo
             ? `<span class="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-bold">Efectivo</span>`
             : `<span class="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-bold">Tarjeta (No descuenta)</span>`;
-          const btnFacturaHtml = (facturaGasto && facturaGasto.dataUrl)
+          const btnFacturaHtml = (facturaGasto && (facturaGasto.dataUrl || facturaGasto.storagePath))
             ? `<button type="button" onclick="verFacturaGasto('${g.id}')" class="text-[10px] bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded font-bold cursor-pointer">📎 Factura</button>`
             : '';
           const montoCellHtml = esEfectivo
@@ -6719,6 +6741,9 @@ function fijarEstaSemanaDeposito() {
 
 
     const CLAVE_META_GASTOS = 'pb_meta_gastos_v1';
+    const BUCKET_FACTURAS_PB = typeof BUCKET_FIRMAS_PB !== 'undefined' ? BUCKET_FIRMAS_PB : 'firmas-planet-brands';
+    const cacheUrlFacturaGasto = {};
+
     function leerMapaMetaGastos() {
       try {
         const raw = localStorage.getItem(CLAVE_META_GASTOS);
@@ -6728,19 +6753,40 @@ function fijarEstaSemanaDeposito() {
         return {};
       }
     }
+
     function guardarMetaGastoLocal(claveId, metaObj) {
       if (!claveId) return;
       const mapa = leerMapaMetaGastos();
+      const previo = mapa[String(claveId)] || {};
+      const facturaPrev = previo.factura || null;
+      const facturaNueva = metaObj && metaObj.factura ? metaObj.factura : null;
+      const facturaCombinada = facturaNueva
+        ? {
+            ...(facturaPrev || {}),
+            ...facturaNueva,
+            dataUrl: facturaNueva.dataUrl || (facturaPrev && facturaPrev.dataUrl) || null,
+            storagePath: facturaNueva.storagePath || (facturaPrev && facturaPrev.storagePath) || null
+          }
+        : facturaPrev;
+
       mapa[String(claveId)] = {
-        ...(mapa[String(claveId)] || {}),
-        ...metaObj
+        ...previo,
+        ...(metaObj || {}),
+        factura: facturaCombinada
       };
+
       try {
         localStorage.setItem(CLAVE_META_GASTOS, JSON.stringify(mapa));
       } catch (_) {
-        // Si excede cuota de localStorage por archivo grande, guardar sin dataUrl pesada
-        const copiaLiviana = { ...(metaObj || {}) };
-        delete copiaLiviana.facturaDataUrl;
+        const copiaLiviana = {
+          ...mapa[String(claveId)],
+          factura: facturaCombinada ? {
+            nombre: facturaCombinada.nombre,
+            tipo: facturaCombinada.tipo,
+            tamano: facturaCombinada.tamano,
+            storagePath: facturaCombinada.storagePath || null
+          } : null
+        };
         mapa[String(claveId)] = copiaLiviana;
         try { localStorage.setItem(CLAVE_META_GASTOS, JSON.stringify(mapa)); } catch (_) {}
       }
@@ -6756,8 +6802,8 @@ function fijarEstaSemanaDeposito() {
         limpiarFacturaGastoSeleccionada();
         return;
       }
-      if (archivo.size > 4 * 1024 * 1024) {
-        mostrarMensaje("La factura supera el límite de 4 MB.", "⚠️", 3500);
+      if (archivo.size > 6 * 1024 * 1024) {
+        mostrarMensaje("La factura supera el límite de 6 MB.", "⚠️", 3500);
         input.value = '';
         limpiarFacturaGastoSeleccionada();
         return;
@@ -6768,7 +6814,8 @@ function fijarEstaSemanaDeposito() {
           nombre: archivo.name,
           tipo: archivo.type || 'application/octet-stream',
           tamano: archivo.size,
-          dataUrl: ev.target.result
+          dataUrl: ev.target.result,
+          file: archivo
         };
         if (lbl) {
           lbl.textContent = `📎 Factura lista: ${archivo.name}`;
@@ -6792,21 +6839,105 @@ function fijarEstaSemanaDeposito() {
       if (btnQuitar) btnQuitar.classList.add('hidden');
     }
 
-    function verFacturaGasto(id) {
+    function dataUrlToBlob(dataUrl, tipoFallback = 'image/jpeg') {
+      try {
+        const partes = String(dataUrl || '').split(',');
+        if (partes.length < 2) return null;
+        const mimeMatch = partes[0].match(/:(.*?);/);
+        const mime = (mimeMatch && mimeMatch[1]) || tipoFallback;
+        const binStr = atob(partes[1]);
+        const len = binStr.length;
+        const arr = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          arr[i] = binStr.charCodeAt(i);
+        }
+        return new Blob([arr], { type: mime });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function subirFacturaGastoASupabase(facturaObj, zonaId, gastoId, idOpGasto) {
+      if (!facturaObj) return null;
+      if (facturaObj.storagePath) return facturaObj.storagePath;
+      if (!navigator.onLine || !usuarioActual || !usuarioActual.id) return null;
+
+      const blobSubir = facturaObj.file
+        || (facturaObj.dataUrl ? dataUrlToBlob(facturaObj.dataUrl, facturaObj.tipo) : null);
+      if (!blobSubir) return null;
+
+      const extMatch = String(facturaObj.nombre || '').toLowerCase().match(/\.(png|jpg|jpeg|webp|gif|pdf)$/);
+      const ext = extMatch ? extMatch[1] : (String(facturaObj.tipo || '').includes('pdf') ? 'pdf' : 'jpg');
+      const claveRef = gastoId || idOpGasto || Date.now();
+      const path = `facturas-gastos/${usuarioActual.id}/${zonaId || 'cibao'}/gasto_${claveRef}_${Date.now()}.${ext}`;
+
+      try {
+        const { error } = await ejecutarConTimeout(
+          () => sbClient.storage.from(BUCKET_FACTURAS_PB).upload(path, blobSubir, {
+            contentType: facturaObj.tipo || blobSubir.type || 'image/jpeg',
+            upsert: true
+          }),
+          15000
+        );
+        if (error) {
+          console.warn("No se pudo subir factura a Supabase Storage:", error.message || error);
+          return null;
+        }
+        if (facturaObj.dataUrl) {
+          cacheUrlFacturaGasto[path] = facturaObj.dataUrl;
+        }
+        return path;
+      } catch (errUp) {
+        console.warn("Error subiendo factura a Storage:", errUp);
+        return null;
+      }
+    }
+
+    async function obtenerUrlFacturaDesdeStorage(storagePath) {
+      if (!storagePath) return null;
+      if (cacheUrlFacturaGasto[storagePath]) return cacheUrlFacturaGasto[storagePath];
+      try {
+        const { data, error } = await ejecutarConTimeout(
+          () => sbClient.storage.from(BUCKET_FACTURAS_PB).download(storagePath),
+          12000
+        );
+        if (error || !data) return null;
+        const urlObj = URL.createObjectURL(data);
+        cacheUrlFacturaGasto[storagePath] = urlObj;
+        return urlObj;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function verFacturaGasto(id) {
       const g = gastosGuardados.find(x => String(x.id) === String(id));
       const mapa = leerMapaMetaGastos();
       const meta = (g && mapa[String(g.id)]) || (g && g.id_operacion && mapa[String(g.id_operacion)]) || {};
       const factura = (g && g.factura) || meta.factura || null;
 
-      if (!factura || !factura.dataUrl) {
+      if (!factura) {
         mostrarMensaje("Este gasto no tiene factura adjunta.", "ℹ️", 2500);
         return;
       }
 
-      const esPdf = String(factura.tipo || '').includes('pdf') || String(factura.dataUrl || '').startsWith('data:application/pdf');
+      let fuenteUrl = factura.dataUrl || null;
+      if (!fuenteUrl && factura.storagePath) {
+        mostrarMensaje("Cargando factura desde la nube...", "☁️", 2000);
+        fuenteUrl = await obtenerUrlFacturaDesdeStorage(factura.storagePath);
+      }
+
+      if (!fuenteUrl) {
+        mostrarMensaje("No se pudo abrir la factura adjunta.", "⚠️", 3000);
+        return;
+      }
+
+      const esPdf = String(factura.tipo || '').includes('pdf')
+        || String(factura.nombre || '').toLowerCase().endsWith('.pdf')
+        || String(fuenteUrl || '').startsWith('data:application/pdf');
       const contenidoHtml = esPdf
-        ? `<iframe src="${factura.dataUrl}" class="w-full h-[65vh] rounded-xl border border-slate-200"></iframe>`
-        : `<img src="${factura.dataUrl}" alt="Factura de gasto" class="max-h-[65vh] mx-auto rounded-xl border border-slate-200 object-contain">`;
+        ? `<iframe src="${fuenteUrl}" class="w-full h-[65vh] rounded-xl border border-slate-200"></iframe>`
+        : `<img src="${fuenteUrl}" alt="Factura de gasto" class="max-h-[65vh] mx-auto rounded-xl border border-slate-200 object-contain">`;
 
       const modalHtml = `
         <div id="modalVerFacturaGasto" class="fixed inset-0 bg-slate-900/85 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
@@ -6877,7 +7008,7 @@ function fijarEstaSemanaDeposito() {
         if (navigator.onLine) {
           try {
             let resGastoDir = await ejecutarConTimeout(
-              () => sbClient.from('pb_gastos').insert(payloadGasto),
+              () => sbClient.from('pb_gastos').insert(payloadGasto).select().maybeSingle(),
               10000
             );
             if (resGastoDir.error && String(resGastoDir.error.message || '').toLowerCase().includes('id_operacion')) {
@@ -6888,13 +7019,29 @@ function fijarEstaSemanaDeposito() {
                 creado_por_email: window.nombreMostrar
               };
               resGastoDir = await ejecutarConTimeout(
-                () => sbClient.from('pb_gastos').insert(payloadGastoSinOp),
+                () => sbClient.from('pb_gastos').insert(payloadGastoSinOp).select().maybeSingle(),
                 10000
               );
             }
             const errGastoDir = resGastoDir.error;
             if (!errGastoDir) {
               gastoGuardadoDirecto = true;
+              const idCreado = (resGastoDir.data && resGastoDir.data.id) ? resGastoDir.data.id : idOpGasto;
+              let pathSubido = null;
+              if (facturaCopia) {
+                pathSubido = await subirFacturaGastoASupabase(facturaCopia, zonaDestino, idCreado, idOpGasto);
+                const facturaGuardada = {
+                  nombre: facturaCopia.nombre,
+                  tipo: facturaCopia.tipo,
+                  tamano: facturaCopia.tamano,
+                  storagePath: pathSubido || null,
+                  dataUrl: facturaCopia.dataUrl || null
+                };
+                guardarMetaGastoLocal(idOpGasto, { categoria, tipoPago, factura: facturaGuardada });
+                if (idCreado) {
+                  guardarMetaGastoLocal(idCreado, { categoria, tipoPago, factura: facturaGuardada });
+                }
+              }
               document.getElementById('gastoConcepto').value = '';
               document.getElementById('gastoMonto').value = '';
               limpiarFacturaGastoSeleccionada();
