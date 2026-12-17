@@ -3301,22 +3301,38 @@
           return false;
         }
 
-        const resCola = await sincronizarColaOffline({ silencioso: true });
-        await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true, forzarRed: true });
+        let resCola = { sincronizadas: 0, pendientes: 0, errores: 0 };
+        try {
+          resCola = await sincronizarColaOffline({ silencioso: true });
+        } catch (eCola) {
+          console.warn('Aviso al sincronizar cola durante actualización:', eCola);
+        }
+
+        try {
+          await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true, forzarRed: true });
+        } catch (eZona) {
+          console.warn('Aviso al cargar zona durante actualización:', eZona);
+        }
 
         if (typeof cargarInventario === 'function') {
-          await cargarInventario({ silencioso: true });
+          try {
+            await cargarInventario({ silencioso: true });
+          } catch (eInv) {
+            console.warn('Aviso al cargar inventario durante actualización:', eInv);
+          }
         }
 
         const vistaAdmin = document.getElementById('vistaAdminMaster');
         if (esSuperAdmin && vistaAdmin && !vistaAdmin.classList.contains('seccion-oculta')) {
-          if (typeof cargarListaUsuariosRegistrados === 'function') await cargarListaUsuariosRegistrados();
-          if (typeof cargarPapelera === 'function') await cargarPapelera();
-          if (typeof cargarAuditoria === 'function') await cargarAuditoria();
+          try {
+            if (typeof cargarListaUsuariosRegistrados === 'function') await cargarListaUsuariosRegistrados();
+            if (typeof cargarPapelera === 'function') await cargarPapelera();
+            if (typeof cargarAuditoria === 'function') await cargarAuditoria();
+          } catch (_) {}
         }
 
         if (estadoRealtime !== 'conectado' && typeof iniciarRealtimeConReconexion === 'function') {
-          iniciarRealtimeConReconexion();
+          try { iniciarRealtimeConReconexion(); } catch (_) {}
         }
 
         ultimaSincronizacionExitosaMs = Date.now();
@@ -3324,7 +3340,11 @@
 
         let hayNuevaVersionWeb = false;
         if (comprobarVersion) {
-          hayNuevaVersionWeb = await verificarActualizacionWeb({ silencioso: true });
+          try {
+            hayNuevaVersionWeb = await verificarActualizacionWeb({ silencioso: true });
+          } catch (_) {
+            hayNuevaVersionWeb = false;
+          }
         }
 
         if (!silencioso) {
