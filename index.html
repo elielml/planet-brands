@@ -5430,7 +5430,10 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
 
           partes.push(
             `<button type="button" role="option" data-pb-cliente-opcion="${escaparHtmlCliente(item.nombre)}" aria-selected="${esSeleccionado ? 'true' : 'false'}" onpointerdown="event.preventDefault()" onclick="seleccionarClienteDropdown(this.getAttribute('data-pb-cliente-opcion'))" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm transition cursor-pointer ${esActivo ? 'bg-blue-100 text-blue-950' : esSeleccionado ? 'bg-blue-50 text-blue-950' : 'bg-white hover:bg-blue-50/70 text-slate-800'}">
-              <span class="font-bold truncate">${escaparHtmlCliente(item.nombre)}</span>
+              <span class="min-w-0 flex-1">
+                <span class="font-bold truncate block">${escaparHtmlCliente(item.nombre)}</span>
+                ${renderizarIndicadorUltimaVisita(item.nombre, rutaActual)}
+              </span>
               <span class="text-[11px] font-semibold text-slate-500 shrink-0">${escaparHtmlCliente(resumenMaquina)}</span>
             </button>`
           );
@@ -7230,6 +7233,80 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
       mostrarMensaje("Guardado correctamente.", "✅");
     }
 
+
+    // Helper de última visita real (excluye eliminados, cambios de ruta/fecha/catálogo y auditoría administrativa)
+    function obtenerFechaUltimaVisitaReal(nombreCliente, rutaNombre = null) {
+      const cliNorm = normalizarTextoBusqueda(nombreCliente);
+      if (!cliNorm) return null;
+      const rutaNorm = rutaNombre ? normalizarTextoBusqueda(rutaNombre) : null;
+
+      let fechaMax = null;
+      (liquidacionesGuardadas || []).forEach(item => {
+        if (!item || !item.fecha) return;
+        if (normalizarTextoBusqueda(item.cliente) !== cliNorm) return;
+        if (rutaNorm && normalizarTextoBusqueda(item.ruta) !== rutaNorm) return;
+
+        const bruto = Number(item.bruto) || 0;
+        const monedas = Number(item.totalMonedas) || 0;
+        const coms = Array.isArray(item.comentarios) ? item.comentarios : [];
+        const obs = String(item.observaciones || '').trim();
+        const tieneVisitaReal = bruto > 0 || monedas > 0 || coms.length > 0 || obs.length > 0;
+        if (!tieneVisitaReal) return;
+
+        const fechaLimpia = String(item.fecha).split('T')[0].trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaLimpia)) return;
+
+        if (!fechaMax || fechaLimpia > fechaMax) {
+          fechaMax = fechaLimpia;
+        }
+      });
+
+      return fechaMax;
+    }
+
+    function calcularTiempoTranscurridoVisita(fechaISO) {
+      if (!fechaISO) return '';
+      const partes = String(fechaISO).split('T')[0].split('-').map(Number);
+      if (partes.length !== 3 || partes.some(isNaN)) return '';
+      const fechaVisita = new Date(partes[0], partes[1] - 1, partes[2]);
+      const ahora = new Date();
+      const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      const diffDias = Math.max(0, Math.floor((hoy - fechaVisita) / (1000 * 60 * 60 * 24)));
+
+      if (diffDias === 0) return 'Hoy';
+      if (diffDias === 1) return 'Hace 1 día';
+      if (diffDias < 7) return `Hace ${diffDias} días`;
+
+      const semanas = Math.floor(diffDias / 7);
+      if (diffDias < 30) {
+        return semanas === 1 ? 'Hace 1 semana' : `Hace ${semanas} semanas`;
+      }
+
+      let meses = (hoy.getFullYear() - fechaVisita.getFullYear()) * 12 + (hoy.getMonth() - fechaVisita.getMonth());
+      if (hoy.getDate() < fechaVisita.getDate()) meses -= 1;
+      meses = Math.max(1, meses);
+
+      if (meses < 12) {
+        return meses === 1 ? 'Hace 1 mes' : `Hace ${meses} meses`;
+      }
+
+      const anios = Math.max(1, Math.floor(meses / 12));
+      return anios === 1 ? 'Hace 1 año' : `Hace ${anios} años`;
+    }
+
+    function renderizarIndicadorUltimaVisita(nombreCliente, rutaNombre = null) {
+      const fechaISO = obtenerFechaUltimaVisitaReal(nombreCliente, rutaNombre);
+      if (!fechaISO) {
+        return `<span class="block text-[10px] font-medium text-slate-400 mt-0.5 leading-tight">🕒 Última visita: —</span>`;
+      }
+      const fechaFormateada = formatearFechaDMY(fechaISO);
+      const transcurrido = calcularTiempoTranscurridoVisita(fechaISO);
+      const texto = transcurrido
+        ? `🕒 Última visita: ${fechaFormateada} · ${transcurrido}`
+        : `🕒 Última visita: ${fechaFormateada}`;
+      return `<span class="block text-[10px] font-semibold text-slate-500 mt-0.5 leading-tight">${escaparHtmlCliente(texto)}</span>`;
+    }
+
     function renderizarListaClientesConfig() {
       const ruta = document.getElementById('selectRutaParaCliente').value;
       const lista = catalogoClientes.filter(c => c.ruta === ruta);
@@ -7256,7 +7333,7 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
           const btnDelCli = tienePermiso('eliminar', zCli)
             ? `<button onclick="eliminarClienteCatalogo(${c.id})" class="text-rose-500 font-bold text-xs">Eliminar</button>`
             : '';
-          cont.innerHTML += `<li class="p-3 flex justify-between items-center hover:bg-slate-50 border-b border-slate-100"><div><strong class="text-slate-800 text-xs block">${c.nombre}</strong><span class="text-[11px] text-slate-500 font-semibold">${c.concepto} - ${c.porcentaje}%</span></div>${btnDelCli}</li>`;
+          cont.innerHTML += `<li class="p-3 flex justify-between items-center hover:bg-slate-50 border-b border-slate-100"><div><strong class="text-slate-800 text-xs block">${c.nombre}</strong>${renderizarIndicadorUltimaVisita(c.nombre, ruta)}<span class="text-[11px] text-slate-500 font-semibold block mt-0.5">${c.concepto} - ${c.porcentaje}%</span></div>${btnDelCli}</li>`;
         } else {
           const detalleMaquinasHtml = maquinas.map(m => {
             const zCli = m.zona_id || zonaActiva;
@@ -7269,7 +7346,8 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
             </div>`;
           }).join('');
           cont.innerHTML += `<li class="p-3 hover:bg-slate-50 border-b border-slate-100">
-            <strong class="text-slate-800 text-xs block mb-1">${grupo.nombre}</strong>
+            <strong class="text-slate-800 text-xs block">${grupo.nombre}</strong>
+            <div class="mb-1">${renderizarIndicadorUltimaVisita(grupo.nombre, ruta)}</div>
             <div class="pl-2 space-y-0.5">${detalleMaquinasHtml}</div>
           </li>`;
         }
@@ -7400,14 +7478,12 @@ function cambiarPestana(p) {
              ? `${c.porcentaje}%`
              : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${m.porcentaje}%</div>`).join('');
 
-          const accionesHtml = maquinas.length === 1
-             ? `<button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`
-             : `<div class="flex flex-col items-center gap-1">${maquinas.map(m => `<button type="button" onclick="abrirModalEditarInfoCliente(${m.id})" title="Editar ${m.concepto}" class="text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-bold hover:bg-blue-100 transition text-[10px]">Editar ${m.concepto}</button>`).join('')}</div>`;
+          const accionesHtml = `<button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`;
 
           return `
           <tr class="hover:bg-slate-50 border-b border-slate-100 align-middle">
             <td class="p-2 font-mono text-slate-500 text-[10px]">${idHtml}</td>
-            <td class="p-2 font-bold text-slate-800">${c.nombre}</td>
+            <td class="p-2 font-bold text-slate-800"><span class="block">${c.nombre}</span>${renderizarIndicadorUltimaVisita(c.nombre, c.ruta)}</td>
             <td class="p-2 font-semibold text-blue-900">${c.ruta}</td>
             <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
             <td class="p-2 text-center font-black text-rose-600">${porcHtml}</td>
