@@ -7237,12 +7237,42 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
       cont.innerHTML = '';
       if (lista.length === 0) { cont.innerHTML = '<li class="p-3 text-slate-400 text-center">No hay clientes configurados en esta ruta.</li>'; return; }
 
+      // Agrupación únicamente visual por establecimiento dentro de la ruta
+      const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
+      const gruposMap = new Map();
       lista.forEach(c => {
-        const zCli = c.zona_id || zonaActiva;
-        const btnDelCli = tienePermiso('eliminar', zCli)
-          ? `<button onclick="eliminarClienteCatalogo(${c.id})" class="text-rose-500 font-bold text-xs">Eliminar</button>`
-          : '';
-        cont.innerHTML += `<li class="p-3 flex justify-between items-center hover:bg-slate-50 border-b border-slate-100"><div><strong class="text-slate-800 text-xs block">${c.nombre}</strong><span class="text-[11px] text-slate-500 font-semibold">${c.concepto} - ${c.porcentaje}%</span></div>${btnDelCli}</li>`;
+        const clave = normalizarTextoBusqueda(c.nombre);
+        if (!gruposMap.has(clave)) {
+          gruposMap.set(clave, { nombre: c.nombre, maquinas: [] });
+        }
+        gruposMap.get(clave).maquinas.push(c);
+      });
+
+      Array.from(gruposMap.values()).forEach(grupo => {
+        const maquinas = grupo.maquinas.slice().sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+        if (maquinas.length === 1) {
+          const c = maquinas[0];
+          const zCli = c.zona_id || zonaActiva;
+          const btnDelCli = tienePermiso('eliminar', zCli)
+            ? `<button onclick="eliminarClienteCatalogo(${c.id})" class="text-rose-500 font-bold text-xs">Eliminar</button>`
+            : '';
+          cont.innerHTML += `<li class="p-3 flex justify-between items-center hover:bg-slate-50 border-b border-slate-100"><div><strong class="text-slate-800 text-xs block">${c.nombre}</strong><span class="text-[11px] text-slate-500 font-semibold">${c.concepto} - ${c.porcentaje}%</span></div>${btnDelCli}</li>`;
+        } else {
+          const detalleMaquinasHtml = maquinas.map(m => {
+            const zCli = m.zona_id || zonaActiva;
+            const btnDel = tienePermiso('eliminar', zCli)
+              ? `<button onclick="eliminarClienteCatalogo(${m.id})" class="text-rose-500 hover:text-rose-700 font-bold text-[11px]">Eliminar</button>`
+              : '';
+            return `<div class="flex justify-between items-center gap-3 py-1 border-t border-slate-100 first:border-t-0">
+              <span class="text-[11px] text-slate-600 font-semibold"><span class="font-mono text-slate-400 mr-1">#${m.id}</span>${m.concepto} - ${m.porcentaje}%</span>
+              ${btnDel}
+            </div>`;
+          }).join('');
+          cont.innerHTML += `<li class="p-3 hover:bg-slate-50 border-b border-slate-100">
+            <strong class="text-slate-800 text-xs block mb-1">${grupo.nombre}</strong>
+            <div class="pl-2 space-y-0.5">${detalleMaquinasHtml}</div>
+          </li>`;
+        }
       });
     }
 
@@ -7345,23 +7375,50 @@ function cambiarPestana(p) {
           return;
        }
 
-       const filasHtml = catalogoClientes.map(c => `
-          <tr class="hover:bg-slate-50 border-b border-slate-100">
-            <td class="p-2 font-mono text-slate-500 text-[10px]">${c.id}</td>
+       // Agrupación únicamente visual por establecimiento (ruta + nombre normalizado)
+       const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
+       const gruposMap = new Map();
+       catalogoClientes.forEach(c => {
+          const clave = `${normalizarTextoBusqueda(c.ruta)}__${normalizarTextoBusqueda(c.nombre)}`;
+          if (!gruposMap.has(clave)) {
+             gruposMap.set(clave, { base: c, maquinas: [] });
+          }
+          gruposMap.get(clave).maquinas.push(c);
+       });
+
+       const filasHtml = Array.from(gruposMap.values()).map(grupo => {
+          const c = grupo.base;
+          const maquinas = grupo.maquinas.slice().sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+
+          const idHtml = `${c.id}`;
+
+          const tipoHtml = maquinas.length === 1
+             ? `${c.concepto}`
+             : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${m.concepto}</div>`).join('');
+
+          const porcHtml = maquinas.length === 1
+             ? `${c.porcentaje}%`
+             : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${m.porcentaje}%</div>`).join('');
+
+          const accionesHtml = maquinas.length === 1
+             ? `<button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`
+             : `<div class="flex flex-col items-center gap-1">${maquinas.map(m => `<button type="button" onclick="abrirModalEditarInfoCliente(${m.id})" title="Editar ${m.concepto}" class="text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-bold hover:bg-blue-100 transition text-[10px]">Editar ${m.concepto}</button>`).join('')}</div>`;
+
+          return `
+          <tr class="hover:bg-slate-50 border-b border-slate-100 align-middle">
+            <td class="p-2 font-mono text-slate-500 text-[10px]">${idHtml}</td>
             <td class="p-2 font-bold text-slate-800">${c.nombre}</td>
             <td class="p-2 font-semibold text-blue-900">${c.ruta}</td>
-            <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${c.concepto}</td>
-            <td class="p-2 text-center font-black text-rose-600">${c.porcentaje}%</td>
+            <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
+            <td class="p-2 text-center font-black text-rose-600">${porcHtml}</td>
             <td class="p-2 text-[10px] text-slate-600 truncate max-w-[120px]" title="${c.direccion || ''}">${c.direccion || '-'}</td>
             <td class="p-2 text-[10px] text-slate-600">${c.sector || '-'}</td>
             <td class="p-2 text-[10px] text-slate-600">${c.provincia || '-'}</td>
             <td class="p-2 text-[10px] font-semibold text-slate-700">${c.representante || '-'}</td>
             <td class="p-2 text-[10px] text-slate-600">${c.telefono || '-'}</td>
-            <td class="p-2 text-center">
-              <button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>
-            </td>
-          </tr>
-       `);
+            <td class="p-2 text-center">${accionesHtml}</td>
+          </tr>`;
+       });
 
        cuerpo.innerHTML = filasHtml.join('');
     }
