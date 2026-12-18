@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
   <meta name="theme-color" content="#1e3a8a">
-  <meta name="pb-web-version" content="2026.12.17-gasto2">
+  <meta name="pb-web-version" content="2026.12.17-gasto3">
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS Library -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -3080,7 +3080,7 @@
           liquidacionesGuardadas: Array.isArray(liquidacionesGuardadas) ? liquidacionesGuardadas : [],
           gastosGuardados: Array.isArray(gastosGuardados) ? gastosGuardados : [],
           firmasRecibosPorLiquidacion: firmasRecibosPorLiquidacion || {},
-          inventarioGuardado: Array.isArray(inventarioGuardado) ? inventarioGuardado : []
+          inventarioGuardado: (typeof inventarioGuardado !== 'undefined' && Array.isArray(inventarioGuardado)) ? inventarioGuardado : (Array.isArray(window.inventarioGuardado) ? window.inventarioGuardado : [])
         };
         localStorage.setItem(obtenerClaveSnapshotOffline(), JSON.stringify(payload));
       } catch (_) {}
@@ -4340,8 +4340,11 @@ function formatearFechaDMY(fechaStr) {
           if (snap.firmasRecibosPorLiquidacion && Object.keys(firmasRecibosPorLiquidacion).length === 0) {
             firmasRecibosPorLiquidacion = snap.firmasRecibosPorLiquidacion;
           }
-          if (Array.isArray(snap.inventarioGuardado) && inventarioGuardado.length === 0) {
-            inventarioGuardado = snap.inventarioGuardado;
+          if (Array.isArray(snap.inventarioGuardado)) {
+            if (typeof inventarioGuardado !== 'undefined' && inventarioGuardado.length === 0) {
+              inventarioGuardado = snap.inventarioGuardado;
+            }
+            window.inventarioGuardado = snap.inventarioGuardado;
           }
         }
       }
@@ -6820,7 +6823,7 @@ function fijarEstaSemanaDeposito() {
 
 
     const CLAVE_META_GASTOS = 'pb_meta_gastos_v1';
-    const BUCKET_FACTURAS_PB = typeof BUCKET_FIRMAS_PB !== 'undefined' ? BUCKET_FIRMAS_PB : 'firmas-planet-brands';
+    const BUCKET_FACTURAS_PB = (typeof window !== 'undefined' && window.BUCKET_FIRMAS_PB) ? window.BUCKET_FIRMAS_PB : 'firmas-planet-brands';
     const cacheUrlFacturaGasto = {};
 
     function leerMapaMetaGastos() {
@@ -8143,7 +8146,8 @@ function cambiarPestana(p) {
    // ==========================================
     // LÓGICA DEL MÓDULO DE INVENTARIO
     // ==========================================
-    let inventarioGuardado = [];
+    let inventarioGuardado = Array.isArray(window.inventarioGuardado) ? window.inventarioGuardado : [];
+    window.inventarioGuardado = inventarioGuardado;
 
     async function cargarInventario(opciones = {}) {
       const silencioso = Boolean(opciones && opciones.silencioso);
@@ -8165,6 +8169,7 @@ function cambiarPestana(p) {
           return;
         }
         inventarioGuardado = data || [];
+        window.inventarioGuardado = inventarioGuardado;
         guardarSnapshotOfflineLocal();
         renderizarInventario();
       } catch (_) {
@@ -9930,6 +9935,7 @@ function cambiarPestana(p) {
     // MI PERFIL, FIRMA PERSONAL VIGENTE Y FIRMAS DE RECIBOS
     // =========================================================
     const BUCKET_FIRMAS_PB = 'firmas-planet-brands';
+    if (typeof window !== 'undefined') window.BUCKET_FIRMAS_PB = BUCKET_FIRMAS_PB;
     const CLAVE_CACHE_FIRMA_PERSONAL = 'pb_firma_personal_cache_v1';
 
     let trazosCaptura = [];
