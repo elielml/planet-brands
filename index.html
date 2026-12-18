@@ -746,9 +746,14 @@
           <div class="flex items-center gap-2 min-w-0">
             <span id="estadoUbicacionClienteTexto" class="text-slate-500 font-semibold truncate">Este establecimiento aún no tiene ubicación</span>
           </div>
-          <button type="button" id="btnCapturarUbicacionCliente" onclick="capturarUbicacionEstablecimiento()" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-lg text-[11px] uppercase shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer">
-            <span>📍</span><span>Capturar ubicación</span>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="btnVerUbicacionCliente" onclick="verUbicacionEstablecimientoSeleccionado()" disabled class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 disabled:opacity-45 disabled:cursor-not-allowed font-black rounded-lg text-[11px] uppercase shadow-xs transition flex items-center gap-1 cursor-pointer">
+              <span>Ver 🗺️📌</span>
+            </button>
+            <button type="button" id="btnCapturarUbicacionCliente" onclick="capturarUbicacionEstablecimiento()" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-lg text-[11px] uppercase shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+              <span>📍</span><span>Capturar ubicación</span>
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -9029,28 +9034,52 @@ function cambiarPestana(p) {
       return candidatos.find((c) => c.concepto === conceptoTxt) || candidatos[0];
     }
 
-    function actualizarIndicadorUbicacionEstablecimiento() {
-      const txtEl = document.getElementById('estadoUbicacionClienteTexto');
-      if (!txtEl) return;
-
+    function obtenerCoordenadasEstablecimientoActual() {
       const est = resolverEstablecimientoSeleccionadoRecoleccion();
-      if (!est) {
-        txtEl.textContent = "Este establecimiento aún no tiene ubicación";
-        txtEl.className = "text-slate-500 font-semibold truncate";
-        return;
-      }
-
+      if (!est) return null;
       const grupo = obtenerFilasEstablecimientoExacto(est);
       const conCoord = grupo.find((item) => tieneCoordenadasValidasCliente(item)) || (tieneCoordenadasValidasCliente(est) ? est : null);
+      if (!conCoord) return null;
+      const hayPendiente = grupo.some((item) => Boolean(item.ubicacionPendienteSync));
+      return {
+        latitud: Number(conCoord.latitud),
+        longitud: Number(conCoord.longitud),
+        pendienteSync: hayPendiente,
+        establecimiento: est
+      };
+    }
 
-      if (!conCoord) {
+    function verUbicacionEstablecimientoSeleccionado() {
+      const info = obtenerCoordenadasEstablecimientoActual();
+      if (!info) {
+        mostrarMensaje("Este establecimiento aún no tiene ubicación guardada.", "⚠️", 3000);
+        return;
+      }
+      abrirMapaCoordenadasCliente(info.latitud, info.longitud);
+    }
+
+    function actualizarIndicadorUbicacionEstablecimiento() {
+      const txtEl = document.getElementById('estadoUbicacionClienteTexto');
+      const btnVer = document.getElementById('btnVerUbicacionCliente');
+      if (!txtEl) return;
+
+      const info = obtenerCoordenadasEstablecimientoActual();
+      if (!info) {
         txtEl.textContent = "Este establecimiento aún no tiene ubicación";
         txtEl.className = "text-slate-500 font-semibold truncate";
+        if (btnVer) {
+          btnVer.disabled = true;
+          btnVer.title = "Este establecimiento aún no tiene ubicación";
+        }
         return;
       }
 
-      const hayPendiente = grupo.some((item) => Boolean(item.ubicacionPendienteSync));
-      if (hayPendiente) {
+      if (btnVer) {
+        btnVer.disabled = false;
+        btnVer.title = `Abrir en Google Maps (${info.latitud.toFixed(5)}, ${info.longitud.toFixed(5)})`;
+      }
+
+      if (info.pendienteSync) {
         txtEl.textContent = "⏳ Ubicación pendiente de sincronizar";
         txtEl.className = "text-amber-700 font-bold truncate";
       } else {
