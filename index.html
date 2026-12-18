@@ -697,6 +697,9 @@
       <button type="button" id="tabAdminMaster" onclick="cambiarPestana('adminMaster')" class="hidden col-span-2 sm:col-span-4 py-2.5 rounded-lg text-amber-950 bg-amber-400 hover:bg-amber-300 border border-amber-500 font-black transition text-xs sm:text-sm uppercase shadow-sm mt-1">
         👑 Permisos / Papelera
       </button>
+      <button type="button" id="tabAdminGastos" onclick="cambiarPestana('adminGastos')" class="hidden col-span-2 sm:col-span-4 py-2.5 rounded-lg text-rose-950 bg-rose-100 hover:bg-rose-200 border border-rose-300 font-black transition text-xs sm:text-sm uppercase shadow-sm mt-1">
+        💸 Gastos
+      </button>
     </div>
   </nav>
 
@@ -748,7 +751,7 @@
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="btnVerUbicacionCliente" onclick="verUbicacionEstablecimientoSeleccionado()" disabled class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 disabled:opacity-45 disabled:cursor-not-allowed font-black rounded-lg text-[11px] uppercase shadow-xs transition flex items-center gap-1 cursor-pointer">
-              <span>Ver 🗺️📌</span>
+              <span>Ver 🗺️📍</span>
             </button>
             <button type="button" id="btnCapturarUbicacionCliente" onclick="capturarUbicacionEstablecimiento()" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-lg text-[11px] uppercase shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer">
               <span>📍</span><span>Capturar ubicación</span>
@@ -1559,6 +1562,179 @@
         </form>
       </div>
     </section>
+    <!-- ========================================== -->
+    <!-- VISTA ADMIN: GASTOS CENTRALIZADOS          -->
+    <!-- ========================================== -->
+    <section id="vistaAdminGastos" class="seccion-oculta space-y-4">
+      <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+              <span>💸</span> Administración de Gastos
+            </h2>
+            <p class="text-xs text-slate-500">Consulta, registro, categorías, gráficos y reportes de Cibao y Sur</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="exportarAdminGastos('pdf')" class="text-xs bg-rose-700 hover:bg-rose-800 text-white px-3 py-1.5 rounded-lg font-bold transition cursor-pointer">📕 PDF</button>
+            <button type="button" onclick="exportarAdminGastos('xlsx')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold transition cursor-pointer">📊 Excel (.xlsx)</button>
+          </div>
+        </div>
+
+        <!-- KPIs / Resumen -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-900 text-white p-4 rounded-xl">
+          <div>
+            <span class="text-[11px] uppercase text-slate-400 font-bold block">Total General del Período</span>
+            <p id="adminGastosTotalGeneral" class="text-xl sm:text-2xl font-black text-rose-400">$ 0.00</p>
+          </div>
+          <div>
+            <span class="text-[11px] uppercase text-slate-400 font-bold block">Gastos Registrados</span>
+            <p id="adminGastosCantidad" class="text-xl sm:text-2xl font-black text-white">0</p>
+          </div>
+          <div>
+            <span class="text-[11px] uppercase text-slate-400 font-bold block">Categoría con Mayor Gasto</span>
+            <p id="adminGastosMayorCategoria" class="text-sm sm:text-base font-black text-amber-300 truncate">—</p>
+          </div>
+        </div>
+
+        <!-- Filtros (Ruta, Categoría, Período: Día o Rango de fechas) -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Ruta</label>
+              <select id="adminGastosFiltroRuta" onchange="renderizarAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <option value="todas">Todas</option>
+                <option value="cibao">Cibao</option>
+                <option value="sur">Sur</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Categoría</label>
+              <select id="adminGastosFiltroCategoria" onchange="renderizarAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <option value="TODAS">Todas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Período</label>
+              <select id="adminGastosModoPeriodo" onchange="alternarPeriodoAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <option value="dia">Día</option>
+                <option value="rango">Rango de fechas</option>
+              </select>
+            </div>
+          </div>
+          <div id="adminGastosFiltroDiaBox" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Día específico</label>
+              <input type="date" id="adminGastosFechaDia" onchange="renderizarAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            </div>
+          </div>
+          <div id="adminGastosFiltroRangoBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Fecha inicial</label>
+              <input type="date" id="adminGastosFechaDesde" onchange="renderizarAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Fecha final</label>
+              <input type="date" id="adminGastosFechaHasta" onchange="renderizarAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfico Dona por Categoría -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-700">Distribución por Categoría (Dona)</h3>
+            <span id="adminGastosTotalDonaLabel" class="text-xs font-black text-rose-700">$ 0.00</span>
+          </div>
+          <div id="adminGastosDonaContenido" class="flex flex-col md:flex-row items-center gap-5">
+            <div class="relative w-36 h-36 rounded-full shrink-0 flex items-center justify-center shadow-inner" id="adminGastosDonaChart" style="background:#e2e8f0;">
+              <div class="w-20 h-20 rounded-full bg-white flex flex-col items-center justify-center text-center px-1 shadow-xs">
+                <span class="text-[9px] uppercase font-bold text-slate-400">Total</span>
+                <span id="adminGastosDonaCentro" class="text-[11px] font-black text-slate-800 leading-tight">$ 0</span>
+              </div>
+            </div>
+            <div id="adminGastosDonaLeyenda" class="flex-1 w-full space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- Formulario para agregar gastos (reutiliza adjuntos y flujo existente) -->
+        <form id="formAdminGasto" onsubmit="agregarGastoDesdeAdmin(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <h3 class="text-xs font-black uppercase tracking-wider text-slate-700">Registrar Nuevo Gasto</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Ruta</label>
+              <select id="adminGastoRuta" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <option value="cibao">Cibao</option>
+                <option value="sur">Sur</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Categoría</label>
+              <select id="adminGastoCategoria" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none"></select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tipo de Pago</label>
+              <select id="adminGastoTipoPago" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <option value="Efectivo">Efectivo</option>
+                <option value="Tarjeta">Tarjeta</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Fecha</label>
+              <input type="date" id="adminGastoFecha" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Monto ($)</label>
+              <input type="number" id="adminGastoMonto" min="1" step="any" placeholder="0.00" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Descripción / Concepto</label>
+            <input type="text" id="adminGastoConcepto" placeholder="Detalle o comentario..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+          </div>
+          <div class="bg-white p-2.5 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="abrirCamaraFacturaGasto()" class="text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">📷 Tomar foto</button>
+              <button type="button" onclick="abrirGaleriaFacturaGasto()" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg transition cursor-pointer">🖼️ Galería</button>
+              <span id="adminGastoFacturaEstado" class="text-[11px] text-slate-500 font-semibold">Usa el adjunto actual de factura (opcional)</span>
+            </div>
+            <button type="submit" class="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-xs font-black uppercase rounded-lg shadow transition cursor-pointer">
+              💾 Guardar Gasto
+            </button>
+          </div>
+        </form>
+
+        <!-- Listado centralizado de gastos -->
+        <div class="border border-slate-200 rounded-xl overflow-x-auto w-full">
+          <table class="w-full text-left text-xs border-collapse whitespace-nowrap min-w-[680px]">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+              <tr>
+                <th class="p-2.5">Fecha</th>
+                <th class="p-2.5">Ruta</th>
+                <th class="p-2.5">Categoría</th>
+                <th class="p-2.5">Descripción</th>
+                <th class="p-2.5 text-right">Monto</th>
+                <th class="p-2.5 text-center">Factura</th>
+                <th class="p-2.5 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpoAdminGastos" class="divide-y divide-slate-100 text-slate-700"></tbody>
+          </table>
+        </div>
+
+        <!-- Administración de categorías -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <h3 class="text-xs font-black uppercase tracking-wider text-slate-700">Administrar Categorías de Gastos</h3>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="nuevaCategoriaGastoInput" placeholder="Nueva categoría (ej: Peaje, Combustible...)" class="flex-1 min-w-[200px] p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            <button type="button" onclick="agregarCategoriaGastoAdmin()" class="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-black uppercase rounded-lg transition cursor-pointer">
+              + Agregar categoría
+            </button>
+          </div>
+          <div id="listaCategoriasGastosAdmin" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
    <!-- ======================================================== -->
     <!-- VISTA 5: USUARIOS REGISTRADOS Y PERMISOS (SOLO MASTER)   -->
     <!-- ======================================================== -->
@@ -3842,6 +4018,8 @@ function formatearFechaDMY(fechaStr) {
       document.getElementById('gastoFecha').value = hoy;
 
       fijarEstaSemanaDeposito();
+      cargarCategoriasGastosLocal();
+      sincronizarSelectoresCategoriasGastos();
 
       if (expiroLimite24Horas()) {
         localStorage.removeItem('pb_ultima_actividad');
@@ -8907,16 +9085,16 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
     // CAMBIO DE PESTAÑAS
     // ==========================================
 function cambiarPestana(p) {
-      if ((p === 'adminMaster' || p === 'clientes') && !esSuperAdmin) {
+      if ((p === 'adminMaster' || p === 'clientes' || p === 'adminGastos') && !esSuperAdmin) {
         return;
       }
 
-      ['vistaCuadre','vistaHistorial','vistaDeposito','vistaRutas','vistaAdminMaster','vistaClientesGeneral','vistaInventario'].forEach(id => {
+      ['vistaCuadre','vistaHistorial','vistaDeposito','vistaRutas','vistaAdminMaster','vistaAdminGastos','vistaClientesGeneral','vistaInventario'].forEach(id => {
         const el = document.getElementById(id);
         if(el) el.classList.add('seccion-oculta');
       });
 
-      ['tabCuadre','tabHistorial','tabDeposito','tabRutas','tabAdminMaster','tabClientes','tabInventario'].forEach(id => {
+      ['tabCuadre','tabHistorial','tabDeposito','tabRutas','tabAdminMaster','tabAdminGastos','tabClientes','tabInventario'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.className = "py-2.5 rounded-lg text-slate-600 hover:text-slate-900 transition text-xs sm:text-sm uppercase font-black";
       });
@@ -8928,10 +9106,14 @@ function cambiarPestana(p) {
 
       if (!esSuperAdmin) {
         if (tabAdmin) tabAdmin.classList.add('hidden');
+        const tabGastosAdmH = document.getElementById('tabAdminGastos');
+        if (tabGastosAdmH) tabGastosAdmH.classList.add('hidden');
         if (tabClientesBtn) tabClientesBtn.classList.add('hidden');
         if (cajaFiltro) cajaFiltro.classList.add('hidden');
       } else {
         if (tabAdmin) tabAdmin.classList.remove('hidden');
+        const tabGastosAdm = document.getElementById('tabAdminGastos');
+        if (tabGastosAdm) tabGastosAdm.classList.remove('hidden');
         if (tabClientesBtn) tabClientesBtn.classList.remove('hidden');
         if (cajaFiltro) cajaFiltro.classList.remove('hidden');
       }
@@ -8952,6 +9134,12 @@ function cambiarPestana(p) {
         document.getElementById('tabRutas').className = "py-2.5 rounded-lg bg-blue-900 text-white shadow transition text-xs sm:text-sm uppercase font-black";
         renderizarAdminRutas();
         renderizarListaClientesConfig();
+      } else if (p === 'adminGastos' && esSuperAdmin) {
+        document.getElementById('vistaAdminGastos').classList.remove('seccion-oculta');
+        document.getElementById('tabAdminGastos').className = "col-span-2 sm:col-span-4 py-2.5 rounded-lg bg-rose-700 text-white shadow transition text-xs sm:text-sm uppercase font-black mt-1";
+        inicializarFechasAdminGastosSiVacias();
+        sincronizarSelectoresCategoriasGastos();
+        renderizarAdminGastos();
       } else if (p === 'adminMaster' && esSuperAdmin) {
         document.getElementById('vistaAdminMaster').classList.remove('seccion-oculta');
         document.getElementById('tabAdminMaster').className = "col-span-2 sm:col-span-4 py-2.5 rounded-lg bg-amber-400 text-slate-950 shadow transition text-xs sm:text-sm uppercase font-black mt-1";
@@ -9357,6 +9545,436 @@ function cambiarPestana(p) {
       }
       const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latNum + ',' + lngNum)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // ==========================================
+    // ADMINISTRACIÓN CENTRALIZADA DE GASTOS
+    // ==========================================
+    const CLAVE_CATEGORIAS_GASTOS = 'pb_categorias_gastos_v1';
+    const CATEGORIAS_GASTOS_BASE = [
+      'Ayudantes',
+      'Compra de productos',
+      'Gasolina',
+      'Mantenimiento de vehículos',
+      'Materiales',
+      'Peaje'
+    ];
+    let categoriasGastosActivas = [];
+    let categoriasGastosDesactivadas = [];
+
+    function cargarCategoriasGastosLocal() {
+      try {
+        const raw = localStorage.getItem(CLAVE_CATEGORIAS_GASTOS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.activas)) {
+            categoriasGastosActivas = parsed.activas.slice();
+            categoriasGastosDesactivadas = Array.isArray(parsed.desactivadas) ? parsed.desactivadas.slice() : [];
+            return;
+          }
+        }
+      } catch (_) {}
+      categoriasGastosActivas = CATEGORIAS_GASTOS_BASE.slice();
+      categoriasGastosDesactivadas = [];
+    }
+
+    function guardarCategoriasGastosLocal() {
+      try {
+        localStorage.setItem(CLAVE_CATEGORIAS_GASTOS, JSON.stringify({
+          activas: categoriasGastosActivas,
+          desactivadas: categoriasGastosDesactivadas
+        }));
+      } catch (_) {}
+    }
+
+    function sincronizarSelectoresCategoriasGastos() {
+      if (!Array.isArray(categoriasGastosActivas) || categoriasGastosActivas.length === 0) {
+        cargarCategoriasGastosLocal();
+      }
+      const setCats = new Set(categoriasGastosActivas);
+      (gastosGuardados || []).forEach(g => {
+        if (g && g.categoria && !categoriasGastosDesactivadas.includes(g.categoria)) {
+          setCats.add(g.categoria);
+        }
+      });
+      const lista = Array.from(setCats).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+      const selDep = document.getElementById('gastoCategoria');
+      const selAdmForm = document.getElementById('adminGastoCategoria');
+      const selFiltro = document.getElementById('adminGastosFiltroCategoria');
+
+      if (selDep) {
+        const prev = selDep.value;
+        selDep.innerHTML = lista.map(c => `<option value="${escaparHtmlCliente(c)}">${escaparHtmlCliente(c)}</option>`).join('');
+        if (prev && lista.includes(prev)) selDep.value = prev;
+      }
+      if (selAdmForm) {
+        const prevA = selAdmForm.value;
+        selAdmForm.innerHTML = lista.map(c => `<option value="${escaparHtmlCliente(c)}">${escaparHtmlCliente(c)}</option>`).join('');
+        if (prevA && lista.includes(prevA)) selAdmForm.value = prevA;
+      }
+      if (selFiltro) {
+        const prevF = selFiltro.value;
+        selFiltro.innerHTML = `<option value="TODAS">Todas</option>` + lista.map(c => `<option value="${escaparHtmlCliente(c)}">${escaparHtmlCliente(c)}</option>`).join('');
+        if (prevF && (prevF === 'TODAS' || lista.includes(prevF))) selFiltro.value = prevF;
+      }
+
+      const contCats = document.getElementById('listaCategoriasGastosAdmin');
+      if (contCats) {
+        const chipsActivas = lista.map(c => `
+          <span class="inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-800 px-2.5 py-1 rounded-lg text-[11px] font-bold">
+            <span>${escaparHtmlCliente(c)}</span>
+            ${!CATEGORIAS_GASTOS_BASE.includes(c) ? `<button type="button" onclick="alternarCategoriaGastoAdmin('${escaparHtmlCliente(c)}')" title="Desactivar categoría" class="text-amber-700 hover:text-rose-700 font-black cursor-pointer">⏸</button>` : ''}
+          </span>
+        `).join('');
+        const chipsInactivas = (categoriasGastosDesactivadas || []).map(c => `
+          <span class="inline-flex items-center gap-1.5 bg-slate-200/80 border border-slate-300 text-slate-500 px-2.5 py-1 rounded-lg text-[11px] font-bold">
+            <span>${escaparHtmlCliente(c)} (inactiva)</span>
+            <button type="button" onclick="reactivarCategoriaGastoAdmin('${escaparHtmlCliente(c)}')" title="Reactivar categoría" class="text-emerald-700 font-black cursor-pointer">▶</button>
+          </span>
+        `).join('');
+        contCats.innerHTML = chipsActivas + chipsInactivas;
+      }
+    }
+
+    function agregarCategoriaGastoAdmin() {
+      const inp = document.getElementById('nuevaCategoriaGastoInput');
+      if (!inp) return;
+      const nombre = inp.value.trim();
+      if (!nombre) {
+        mostrarMensaje("Escribe el nombre de la categoría.", "⚠️", 2500);
+        return;
+      }
+      const norm = normalizarTextoBusqueda(nombre);
+      const existe = [...categoriasGastosActivas, ...categoriasGastosDesactivadas]
+        .some(c => normalizarTextoBusqueda(c) === norm);
+      if (existe) {
+        mostrarMensaje("Esa categoría ya existe.", "⚠️", 3000);
+        return;
+      }
+      categoriasGastosActivas.push(nombre);
+      guardarCategoriasGastosLocal();
+      inp.value = '';
+      sincronizarSelectoresCategoriasGastos();
+      mostrarMensaje("Categoría agregada correctamente.", "✅", 2500);
+    }
+
+    function alternarCategoriaGastoAdmin(nombre) {
+      categoriasGastosActivas = categoriasGastosActivas.filter(c => c !== nombre);
+      if (!categoriasGastosDesactivadas.includes(nombre)) {
+        categoriasGastosDesactivadas.push(nombre);
+      }
+      guardarCategoriasGastosLocal();
+      sincronizarSelectoresCategoriasGastos();
+      renderizarAdminGastos();
+    }
+
+    function reactivarCategoriaGastoAdmin(nombre) {
+      categoriasGastosDesactivadas = categoriasGastosDesactivadas.filter(c => c !== nombre);
+      if (!categoriasGastosActivas.includes(nombre)) {
+        categoriasGastosActivas.push(nombre);
+      }
+      guardarCategoriasGastosLocal();
+      sincronizarSelectoresCategoriasGastos();
+      renderizarAdminGastos();
+    }
+
+    function inicializarFechasAdminGastosSiVacias() {
+      const hoy = new Date().toISOString().split('T')[0];
+      const fDia = document.getElementById('adminGastosFechaDia');
+      const fDesde = document.getElementById('adminGastosFechaDesde');
+      const fHasta = document.getElementById('adminGastosFechaHasta');
+      const fForm = document.getElementById('adminGastoFecha');
+      if (fDia && !fDia.value) fDia.value = hoy;
+      if (fDesde && !fDesde.value) fDesde.value = hoy;
+      if (fHasta && !fHasta.value) fHasta.value = hoy;
+      if (fForm && !fForm.value) fForm.value = hoy;
+    }
+
+    function alternarPeriodoAdminGastos() {
+      const modo = document.getElementById('adminGastosModoPeriodo')?.value || 'dia';
+      const diaBox = document.getElementById('adminGastosFiltroDiaBox');
+      const rangoBox = document.getElementById('adminGastosFiltroRangoBox');
+      if (diaBox) diaBox.classList.toggle('hidden', modo !== 'dia');
+      if (rangoBox) rangoBox.classList.toggle('hidden', modo !== 'rango');
+      renderizarAdminGastos();
+    }
+
+    function obtenerGastosFiltradosAdmin() {
+      inicializarFechasAdminGastosSiVacias();
+      const rutaSel = (document.getElementById('adminGastosFiltroRuta')?.value || 'todas').toLowerCase();
+      const catSel = document.getElementById('adminGastosFiltroCategoria')?.value || 'TODAS';
+      const modo = document.getElementById('adminGastosModoPeriodo')?.value || 'dia';
+      const diaVal = document.getElementById('adminGastosFechaDia')?.value || '';
+      const desdeVal = document.getElementById('adminGastosFechaDesde')?.value || '';
+      const hastaVal = document.getElementById('adminGastosFechaHasta')?.value || '';
+
+      return (gastosGuardados || []).filter(g => {
+        const z = String(g.zona_id || '').toLowerCase();
+        if (rutaSel !== 'todas' && z !== rutaSel) return false;
+        const catG = g.categoria || 'Gasolina';
+        if (catSel !== 'TODAS' && catG !== catSel) return false;
+        if (modo === 'dia') {
+          if (diaVal && g.fecha !== diaVal) return false;
+        } else {
+          if (desdeVal && g.fecha < desdeVal) return false;
+          if (hastaVal && g.fecha > hastaVal) return false;
+        }
+        return true;
+      });
+    }
+
+    async function agregarGastoDesdeAdmin(e) {
+      e.preventDefault();
+      if (!esSuperAdmin) return;
+      const zonaElegida = (document.getElementById('adminGastoRuta')?.value || 'cibao').toLowerCase();
+      const catElegida = document.getElementById('adminGastoCategoria')?.value || 'Gasolina';
+      const tipoPagoElegido = document.getElementById('adminGastoTipoPago')?.value || 'Efectivo';
+      const fechaElegida = document.getElementById('adminGastoFecha')?.value || new Date().toISOString().split('T')[0];
+      const montoElegido = Number(document.getElementById('adminGastoMonto')?.value) || 0;
+      const conceptoElegido = (document.getElementById('adminGastoConcepto')?.value || '').trim();
+
+      if (!conceptoElegido || montoElegido <= 0) {
+        mostrarMensaje("Completa la descripción y un monto mayor a cero.", "⚠️", 3000);
+        return;
+      }
+
+      const zonaPrev = zonaActiva;
+      zonaActiva = zonaElegida;
+
+      const inpCat = document.getElementById('gastoCategoria');
+      const inpTipo = document.getElementById('gastoTipoPago');
+      const inpCon = document.getElementById('gastoConcepto');
+      const inpFec = document.getElementById('gastoFecha');
+      const inpMon = document.getElementById('gastoMonto');
+
+      const prevVals = {
+        cat: inpCat ? inpCat.value : '',
+        tipo: inpTipo ? inpTipo.value : '',
+        con: inpCon ? inpCon.value : '',
+        fec: inpFec ? inpFec.value : '',
+        mon: inpMon ? inpMon.value : ''
+      };
+
+      if (inpCat) inpCat.value = catElegida;
+      if (inpTipo) inpTipo.value = tipoPagoElegido;
+      if (inpCon) inpCon.value = conceptoElegido;
+      if (inpFec) inpFec.value = fechaElegida;
+      if (inpMon) inpMon.value = String(montoElegido);
+
+      const fakeEvt = { preventDefault: () => {} };
+      await agregarGasto(fakeEvt);
+
+      if (inpCat) inpCat.value = prevVals.cat;
+      if (inpTipo) inpTipo.value = prevVals.tipo;
+      if (inpCon) inpCon.value = prevVals.con;
+      if (inpFec) inpFec.value = prevVals.fec;
+      if (inpMon) inpMon.value = prevVals.mon;
+
+      zonaActiva = zonaPrev;
+
+      document.getElementById('adminGastoConcepto').value = '';
+      document.getElementById('adminGastoMonto').value = '';
+      sincronizarSelectoresCategoriasGastos();
+      renderizarAdminGastos();
+    }
+
+    async function descargarFacturaGasto(idGasto) {
+      const g = (gastosGuardados || []).find(item => String(item.id) === String(idGasto));
+      const fac = g && g.factura ? g.factura : null;
+      if (!fac) {
+        mostrarMensaje("Este gasto no tiene factura adjunta.", "ℹ️", 2500);
+        return;
+      }
+      if (fac.dataUrl) {
+        const a = document.createElement('a');
+        a.href = fac.dataUrl;
+        a.download = fac.nombre || `factura_${idGasto}`;
+        a.click();
+        return;
+      }
+      if (fac.storagePath) {
+        try {
+          const { data, error } = await sbClient.storage.from(BUCKET_FACTURAS_PB).download(fac.storagePath);
+          if (error || !data) {
+            mostrarMensaje("No se pudo descargar el archivo.", "⚠️", 3000);
+            return;
+          }
+          const url = URL.createObjectURL(data);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fac.nombre || `factura_${idGasto}`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        } catch (_) {
+          mostrarMensaje("Error al descargar el comprobante.", "⚠️", 3000);
+        }
+      }
+    }
+
+    function renderizarAdminGastos() {
+      const cuerpo = document.getElementById('cuerpoAdminGastos');
+      if (!cuerpo) return;
+      const lista = obtenerGastosFiltradosAdmin();
+
+      const totalGeneral = lista.reduce((acc, g) => acc + (Number(g.monto) || 0), 0);
+      const mapaCats = {};
+      lista.forEach(g => {
+        const c = g.categoria || 'Gasolina';
+        mapaCats[c] = (mapaCats[c] || 0) + (Number(g.monto) || 0);
+      });
+      const entriesCats = Object.entries(mapaCats).sort((a, b) => b[1] - a[1]);
+
+      const lblTotal = document.getElementById('adminGastosTotalGeneral');
+      const lblCant = document.getElementById('adminGastosCantidad');
+      const lblMayor = document.getElementById('adminGastosMayorCategoria');
+      const lblDonaTop = document.getElementById('adminGastosTotalDonaLabel');
+      const lblDonaCentro = document.getElementById('adminGastosDonaCentro');
+
+      if (lblTotal) lblTotal.textContent = formatearMontoLimpio(totalGeneral);
+      if (lblCant) lblCant.textContent = String(lista.length);
+      if (lblMayor) lblMayor.textContent = entriesCats.length > 0 ? `${entriesCats[0][0]} (${formatearMontoLimpio(entriesCats[0][1])})` : '—';
+      if (lblDonaTop) lblDonaTop.textContent = formatearMontoLimpio(totalGeneral);
+      if (lblDonaCentro) lblDonaCentro.textContent = formatearMontoLimpio(totalGeneral);
+
+      const donaEl = document.getElementById('adminGastosDonaChart');
+      const leyEl = document.getElementById('adminGastosDonaLeyenda');
+      const paleta = ['#e11d48', '#2563eb', '#d97706', '#059669', '#7c3aed', '#0891b2', '#4f46e5'];
+
+      if (donaEl && leyEl) {
+        if (lista.length === 0 || totalGeneral <= 0) {
+          donaEl.style.background = '#e2e8f0';
+          leyEl.innerHTML = '<p class="text-slate-400 italic">No hay gastos registrados para los filtros seleccionados.</p>';
+        } else {
+          let grad = '';
+          let acum = 0;
+          leyEl.innerHTML = entriesCats.map(([cat, val], idx) => {
+            const porc = (val / totalGeneral) * 100;
+            const col = paleta[idx % paleta.length];
+            grad += `${col} ${acum}% ${acum + porc}%, `;
+            acum += porc;
+            return `
+              <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                <span class="flex items-center gap-2 font-bold text-slate-700">
+                  <span class="w-3 h-3 rounded-full inline-block shrink-0" style="background:${col}"></span>
+                  ${escaparHtmlCliente(cat)} (${porc.toFixed(1)}%)
+                </span>
+                <span class="font-black text-slate-900">${formatearMontoLimpio(val)}</span>
+              </div>
+            `;
+          }).join('');
+          donaEl.style.background = `conic-gradient(${grad.slice(0, -2)})`;
+        }
+      }
+
+      if (lista.length === 0) {
+        cuerpo.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">No hay gastos para mostrar con los filtros actuales.</td></tr>';
+        return;
+      }
+
+      cuerpo.innerHTML = lista.map(g => {
+        const tieneFac = Boolean(g.factura && (g.factura.dataUrl || g.factura.storagePath));
+        const facHtml = tieneFac
+          ? `<div class="inline-flex items-center gap-1">
+               <button type="button" onclick="verFacturaGasto('${g.id}')" class="text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 rounded cursor-pointer">Ver</button>
+               <button type="button" onclick="descargarFacturaGasto('${g.id}')" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-1.5 py-0.5 rounded cursor-pointer">⬇</button>
+             </div>`
+          : `<span class="text-[10px] text-slate-400">Sin archivo</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5 font-medium">${formatearFechaDMY(g.fecha)}</td>
+            <td class="p-2.5 uppercase font-bold text-blue-900">${escaparHtmlCliente(g.zona_id || '-')}</td>
+            <td class="p-2.5 font-bold text-slate-700">${escaparHtmlCliente(g.categoria || 'Gasolina')}</td>
+            <td class="p-2.5 font-semibold text-slate-800">${escaparHtmlCliente(g.concepto || '-')}</td>
+            <td class="p-2.5 text-right font-black text-rose-700">${formatearMontoLimpio(g.monto)}</td>
+            <td class="p-2.5 text-center">${facHtml}</td>
+            <td class="p-2.5 text-center"><button type="button" onclick="eliminarGasto(${g.id})" class="text-rose-600 hover:underline font-bold cursor-pointer">✕</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function exportarAdminGastos(formato) {
+      const lista = obtenerGastosFiltradosAdmin();
+      if (lista.length === 0) {
+        mostrarMensaje("No hay gastos en el filtro actual para exportar.", "⚠️", 3000);
+        return;
+      }
+      const rutaSel = (document.getElementById('adminGastosFiltroRuta')?.value || 'todas').toUpperCase();
+      const modo = document.getElementById('adminGastosModoPeriodo')?.value || 'dia';
+      const periodoTxt = modo === 'dia'
+        ? `Día ${formatearFechaDMY(document.getElementById('adminGastosFechaDia')?.value || '')}`
+        : `${formatearFechaDMY(document.getElementById('adminGastosFechaDesde')?.value || '')} al ${formatearFechaDMY(document.getElementById('adminGastosFechaHasta')?.value || '')}`;
+      const totalGeneral = lista.reduce((acc, g) => acc + (Number(g.monto) || 0), 0);
+      const hoySlug = new Date().toISOString().split('T')[0];
+      const nombreBase = `Reporte_Gastos_${rutaSel}_${hoySlug}`;
+
+      const filas = lista.map(g => [
+        formatearFechaDMY(g.fecha),
+        String(g.zona_id || '').toUpperCase(),
+        g.categoria || 'Gasolina',
+        g.concepto || '',
+        Number(g.monto) || 0,
+        (g.factura && (g.factura.dataUrl || g.factura.storagePath)) ? 'Sí' : 'No'
+      ]);
+
+      if (formato === 'xlsx') {
+        const ok = pbDescargarXLSX(nombreBase, [{
+          nombre: 'Gastos',
+          encabezadoEmpresa: true,
+          titulo: 'REPORTE DE GASTOS',
+          zonaTexto: `RUTA: ${rutaSel}`,
+          periodoTexto: periodoTxt,
+          columnas: ['Fecha', 'Ruta', 'Categoría', 'Descripción', 'Monto', 'Factura Adjunta'],
+          filas
+        }]);
+        if (ok) mostrarMensaje("Excel de gastos descargado.", "✅");
+        return;
+      }
+
+      if (formato === 'pdf') {
+        const mapaCats = {};
+        lista.forEach(g => {
+          const c = g.categoria || 'Gasolina';
+          mapaCats[c] = (mapaCats[c] || 0) + (Number(g.monto) || 0);
+        });
+        const filasCats = Object.entries(mapaCats).sort((a, b) => b[1] - a[1]).map(([cat, val]) => [
+          cat,
+          `${((val / (totalGeneral || 1)) * 100).toFixed(1)}%`,
+          formatearMontoLimpio(val)
+        ]);
+        const ok = pbDescargarPDF(nombreBase, {
+          orientacion: 'landscape',
+          titulo: 'REPORTE DE GASTOS',
+          zonaTexto: `Ruta: ${rutaSel}`,
+          periodoTexto: periodoTxt,
+          kpis: [
+            { label: 'Total General', valor: formatearMontoLimpio(totalGeneral) },
+            { label: 'Cantidad', valor: String(lista.length) }
+          ],
+          bloques: [
+            {
+              titulo: 'Desglose por Categoría',
+              columnas: ['Categoría', '% del Total', 'Monto'],
+              filas: filasCats
+            },
+            {
+              titulo: 'Detalle de Gastos',
+              columnas: ['Fecha', 'Ruta', 'Categoría', 'Descripción', 'Monto', 'Factura'],
+              filas: lista.map(g => [
+                formatearFechaDMY(g.fecha),
+                String(g.zona_id || '').toUpperCase(),
+                g.categoria || 'Gasolina',
+                g.concepto || '',
+                formatearMontoLimpio(g.monto),
+                (g.factura && (g.factura.dataUrl || g.factura.storagePath)) ? 'Adjunta' : 'Sin archivo'
+              ])
+            }
+          ]
+        });
+        if (ok) mostrarMensaje("PDF de gastos descargado.", "✅");
+      }
     }
 
     function renderizarListaGlobalClientes() {
