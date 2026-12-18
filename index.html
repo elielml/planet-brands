@@ -675,7 +675,7 @@
   <nav id="navegacionApp" class="max-w-5xl mx-auto px-4 mt-3">
     <div id="contenedorGridPestanas" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-200/80 p-1.5 rounded-xl text-center">
       <button type="button" id="tabCuadre" onclick="cambiarPestana('cuadre')" class="py-2.5 rounded-lg bg-blue-900 text-white shadow transition text-xs sm:text-sm uppercase font-black">
-        📝 Liquidar
+        📝 Recolección
       </button>
       <button type="button" id="tabHistorial" onclick="cambiarPestana('historial')" class="py-2.5 rounded-lg text-slate-600 hover:text-slate-900 transition text-xs sm:text-sm uppercase font-black">
         📊 Registros
@@ -740,6 +740,15 @@
           </div>
           <div id="dropdownClientesLiquidar" role="listbox" aria-label="Lista de clientes registrados" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-xl z-40 max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
           <datalist id="listaClientesDatalist"></datalist>
+        </div>
+
+        <div id="barraUbicacionEstablecimiento" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="estadoUbicacionClienteTexto" class="text-slate-500 font-semibold truncate">Este establecimiento aún no tiene ubicación</span>
+          </div>
+          <button type="button" id="btnCapturarUbicacionCliente" onclick="capturarUbicacionEstablecimiento()" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-lg text-[11px] uppercase shadow-xs transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+            <span>📍</span><span>Capturar ubicación</span>
+          </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3051,6 +3060,26 @@
             }
             await idbDelete('operaciones_pendientes', op.idOperacion);
             sincronizadas++;
+          } else if (op.tipo === 'ACTUALIZAR_UBICACION_CLIENTE') {
+            const pUb = op.payload || {};
+            const latNum = Number(pUb.latitud);
+            const lngNum = Number(pUb.longitud);
+            if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) {
+              throw new Error('Coordenadas GPS inválidas en operación de ubicación.');
+            }
+            const okSrv = await persistirCoordenadasEstablecimientoRemoto({
+              zonaId: pUb.zona_id || zonaOp,
+              rutaNombre: pUb.ruta_nombre || '',
+              nombreNormalizado: pUb.nombre_normalizado || normalizarTextoBusqueda(pUb.nombre || ''),
+              idsRelacionados: Array.isArray(pUb.ids_relacionados) ? pUb.ids_relacionados : [],
+              latitud: latNum,
+              longitud: lngNum
+            });
+            if (!okSrv) {
+              throw new Error('No se pudo actualizar la ubicación del establecimiento en Supabase.');
+            }
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            sincronizadas++;
           } else {
             op.estado = 'error_datos';
             op.ultimoError = `Tipo de operación no reconocido: ${op.tipo}`;
@@ -4234,7 +4263,9 @@ function formatearFechaDMY(fechaStr) {
               sector: c.sector || '',
               provincia: c.provincia || '',
               representante: c.representante || '',
-              telefono: c.telefono || ''
+              telefono: c.telefono || '',
+              latitud: (c.latitud !== undefined && c.latitud !== null && c.latitud !== '') ? Number(c.latitud) : null,
+              longitud: (c.longitud !== undefined && c.longitud !== null && c.longitud !== '') ? Number(c.longitud) : null
             });
           }
         });
@@ -4478,6 +4509,31 @@ function formatearFechaDMY(fechaStr) {
             }
           }
         }
+      } catch (_) {}
+
+      try {
+        const opsPendUb = (await idbGetAll('operaciones_pendientes'))
+          .filter(op => op && op.tipo === 'ACTUALIZAR_UBICACION_CLIENTE' && op.estado !== 'sincronizado' && op.payload);
+        const uidActUb = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+        opsPendUb.forEach(op => {
+          if (uidActUb && op.ownerUserId && op.ownerUserId !== uidActUb) return;
+          const p = op.payload;
+          const zOp = String(p.zona_id || op.zonaId || '').trim().toLowerCase();
+          const rNorm = normalizarTextoBusqueda(p.ruta_nombre || '');
+          const nNorm = normalizarTextoBusqueda(p.nombre_normalizado || p.nombre || '');
+          const idsSet = new Set((Array.isArray(p.ids_relacionados) ? p.ids_relacionados : []).map(String));
+          catalogoClientes.forEach(cli => {
+            const cZona = String(cli.zona_id || '').trim().toLowerCase();
+            const matchZona = (!zOp || !cZona || cZona === zOp);
+            const matchId = idsSet.has(String(cli.id));
+            const matchEst = matchZona && normalizarTextoBusqueda(cli.ruta) === rNorm && normalizarTextoBusqueda(cli.nombre) === nNorm;
+            if (matchId || matchEst) {
+              cli.latitud = Number(p.latitud);
+              cli.longitud = Number(p.longitud);
+              cli.ubicacionPendienteSync = true;
+            }
+          });
+        });
       } catch (_) {}
       
       poblarFiltroColectores();
@@ -5814,6 +5870,7 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         }
         document.getElementById('porcentajeComision').value = elegido.porcentaje;
       }
+      actualizarIndicadorUbicacionEstablecimiento();
       calcularTodo();
     }
 
@@ -8916,6 +8973,363 @@ function cambiarPestana(p) {
     // ==========================================
     // LISTA GENERAL DE CLIENTES (DUEÑO/ADMIN)
     // ==========================================
+    // ==========================================
+    // UBICACIÓN GPS DE ESTABLECIMIENTOS
+    // ==========================================
+    function tieneCoordenadasValidasCliente(cli) {
+      if (!cli) return false;
+      const lat = Number(cli.latitud);
+      const lng = Number(cli.longitud);
+      return cli.latitud !== null && cli.latitud !== undefined && cli.latitud !== ''
+        && cli.longitud !== null && cli.longitud !== undefined && cli.longitud !== ''
+        && Number.isFinite(lat) && Number.isFinite(lng)
+        && !(lat === 0 && lng === 0);
+    }
+
+    function obtenerFilasEstablecimientoExacto(clienteReferencia) {
+      if (!clienteReferencia) return [];
+      const zRef = String(clienteReferencia.zona_id || zonaActiva || '').trim().toLowerCase();
+      const rNorm = normalizarTextoBusqueda(clienteReferencia.ruta || clienteReferencia.ruta_nombre || '');
+      const nNorm = normalizarTextoBusqueda(clienteReferencia.nombre || '');
+      const idRef = clienteReferencia.id !== undefined && clienteReferencia.id !== null ? String(clienteReferencia.id) : null;
+
+      return (catalogoClientes || []).filter((item) => {
+        const cZona = String(item.zona_id || '').trim().toLowerCase();
+        const mismaZona = (!zRef || !cZona || cZona === zRef);
+        const mismaRutaYNombre = mismaZona
+          && normalizarTextoBusqueda(item.ruta) === rNorm
+          && normalizarTextoBusqueda(item.nombre) === nNorm;
+        const mismoId = Boolean(idRef && String(item.id) === idRef && mismaZona);
+        return mismaRutaYNombre || mismoId;
+      });
+    }
+
+    function resolverEstablecimientoSeleccionadoRecoleccion() {
+      const inputEl = document.getElementById('inputCliente');
+      const rutaEl = document.getElementById('selectRutaForm');
+      const conceptoEl = document.getElementById('concepto');
+      const nombreTxt = inputEl ? inputEl.value.trim() : '';
+      const rutaTxt = rutaEl ? rutaEl.value : '';
+      if (!nombreTxt) return null;
+
+      const nombreNorm = normalizarTextoBusqueda(nombreTxt);
+      const rutaNorm = normalizarTextoBusqueda(rutaTxt);
+      const zAct = String(zonaActiva || '').trim().toLowerCase();
+      const conceptoTxt = conceptoEl ? conceptoEl.value : '';
+
+      const candidatos = (catalogoClientes || []).filter((c) => {
+        const cZona = String(c.zona_id || '').trim().toLowerCase();
+        const zonaOk = (!zAct || zAct === 'todas' || !cZona || cZona === zAct);
+        return zonaOk
+          && normalizarTextoBusqueda(c.ruta) === rutaNorm
+          && normalizarTextoBusqueda(c.nombre) === nombreNorm;
+      });
+
+      if (candidatos.length === 0) return null;
+      return candidatos.find((c) => c.concepto === conceptoTxt) || candidatos[0];
+    }
+
+    function actualizarIndicadorUbicacionEstablecimiento() {
+      const txtEl = document.getElementById('estadoUbicacionClienteTexto');
+      if (!txtEl) return;
+
+      const est = resolverEstablecimientoSeleccionadoRecoleccion();
+      if (!est) {
+        txtEl.textContent = "Este establecimiento aún no tiene ubicación";
+        txtEl.className = "text-slate-500 font-semibold truncate";
+        return;
+      }
+
+      const grupo = obtenerFilasEstablecimientoExacto(est);
+      const conCoord = grupo.find((item) => tieneCoordenadasValidasCliente(item)) || (tieneCoordenadasValidasCliente(est) ? est : null);
+
+      if (!conCoord) {
+        txtEl.textContent = "Este establecimiento aún no tiene ubicación";
+        txtEl.className = "text-slate-500 font-semibold truncate";
+        return;
+      }
+
+      const hayPendiente = grupo.some((item) => Boolean(item.ubicacionPendienteSync));
+      if (hayPendiente) {
+        txtEl.textContent = "⏳ Ubicación pendiente de sincronizar";
+        txtEl.className = "text-amber-700 font-bold truncate";
+      } else {
+        txtEl.textContent = "📍 Ubicación ya guardada";
+        txtEl.className = "text-emerald-700 font-bold truncate";
+      }
+    }
+
+    function obtenerPosicionActualPromesa() {
+      return new Promise((resolve, reject) => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          reject(new Error("La geolocalización no está disponible en este dispositivo o navegador."));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (!pos || !pos.coords) {
+              reject(new Error("No se recibieron coordenadas válidas del GPS."));
+              return;
+            }
+            const lat = Number(pos.coords.latitude);
+            const lng = Number(pos.coords.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+              reject(new Error("Las coordenadas GPS obtenidas no son válidas."));
+              return;
+            }
+            resolve({ lat, lng });
+          },
+          (err) => {
+            if (!err) {
+              reject(new Error("No se pudo obtener la ubicación actual."));
+              return;
+            }
+            if (err.code === 1) {
+              reject(new Error("Permiso de ubicación denegado. Activa el permiso GPS para este sitio o app."));
+            } else if (err.code === 2) {
+              reject(new Error("No se pudo determinar la posición GPS. Verifica que la ubicación esté encendida."));
+            } else if (err.code === 3) {
+              reject(new Error("Se agotó el tiempo de espera al obtener la ubicación GPS."));
+            } else {
+              reject(new Error(err.message || "Error al consultar la geolocalización."));
+            }
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0
+          }
+        );
+      });
+    }
+
+    async function persistirCoordenadasEstablecimientoRemoto({ zonaId, rutaNombre, nombreNormalizado, idsRelacionados, latitud, longitud }) {
+      if (!navigator.onLine || !sbClient) return false;
+      const zLimpia = String(zonaId || '').trim().toLowerCase();
+      const rNorm = normalizarTextoBusqueda(rutaNombre || '');
+      const nNorm = normalizarTextoBusqueda(nombreNormalizado || '');
+      const idsNum = (Array.isArray(idsRelacionados) ? idsRelacionados : [])
+        .map((x) => Number(x))
+        .filter((n) => Number.isInteger(n) && n > 0);
+
+      try {
+        let qCand = sbClient
+          .from('pb_clientes')
+          .select('id, zona_id, ruta_nombre, nombre')
+          .eq('eliminado', false);
+        if (zLimpia && zLimpia !== 'todas') {
+          qCand = qCand.eq('zona_id', zLimpia);
+        }
+        const resCand = await ejecutarConTimeout(() => qCand, 10000);
+        if (resCand.error) {
+          console.warn("Error consultando filas del establecimiento en pb_clientes:", resCand.error.message || resCand.error);
+          return false;
+        }
+
+        const idsSet = new Set(idsNum.map(String));
+        const idsVerificados = (resCand.data || [])
+          .filter((row) => {
+            const rowZona = String(row.zona_id || '').trim().toLowerCase();
+            const zonaOk = (!zLimpia || zLimpia === 'todas' || rowZona === zLimpia);
+            if (!zonaOk) return false;
+            const matchEst = rNorm && nNorm
+              && normalizarTextoBusqueda(row.ruta_nombre) === rNorm
+              && normalizarTextoBusqueda(row.nombre) === nNorm;
+            const matchId = idsSet.has(String(row.id));
+            return matchEst || matchId;
+          })
+          .map((row) => row.id)
+          .filter((idVal) => idVal !== undefined && idVal !== null);
+
+        if (idsVerificados.length === 0) return false;
+
+        let qUpd = sbClient
+          .from('pb_clientes')
+          .update({ latitud, longitud })
+          .in('id', idsVerificados);
+        if (zLimpia && zLimpia !== 'todas') {
+          qUpd = qUpd.eq('zona_id', zLimpia);
+        }
+        const resUpd = await ejecutarConTimeout(
+          () => qUpd.select('id, zona_id, ruta_nombre, nombre, latitud, longitud'),
+          10000
+        );
+        if (resUpd.error) {
+          console.warn("Error actualizando coordenadas del establecimiento en pb_clientes:", resUpd.error.message || resUpd.error);
+          return false;
+        }
+        return Array.isArray(resUpd.data) && resUpd.data.length > 0;
+      } catch (errUb) {
+        console.warn("Excepción al guardar ubicación en Supabase:", errUb);
+        return false;
+      }
+    }
+
+    async function capturarUbicacionEstablecimiento() {
+      try {
+        registrarActividad();
+        if (!usuarioActual || !usuarioActual.id) {
+          mostrarMensaje("Sesión no activa. Vuelve a iniciar sesión.", "⚠️", 3500);
+          return;
+        }
+
+        const est = resolverEstablecimientoSeleccionadoRecoleccion();
+        if (!est) {
+          mostrarMensaje("Selecciona primero un establecimiento registrado para guardar su ubicación.", "⚠️", 3500);
+          return;
+        }
+
+        const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal')
+          ? String(est.zona_id || 'cibao').toLowerCase()
+          : String(zonaActiva || est.zona_id || 'cibao').toLowerCase();
+
+        if (!tienePermiso('editar', zonaDestino) && !tienePermiso('crear', zonaDestino) && !esSuperAdmin) {
+          mostrarMensaje("No tienes permiso para actualizar la ubicación de este establecimiento.", "⛔", 3500);
+          return;
+        }
+
+        const grupoEst = obtenerFilasEstablecimientoExacto(est);
+        const idsRelacionados = grupoEst
+          .map((item) => item.id)
+          .filter((idVal) => idVal !== undefined && idVal !== null);
+
+        const filaConCoord = grupoEst.find((item) => tieneCoordenadasValidasCliente(item)) || (tieneCoordenadasValidasCliente(est) ? est : null);
+        const coordsPrevias = filaConCoord
+          ? {
+              latitud: Number(filaConCoord.latitud),
+              longitud: Number(filaConCoord.longitud),
+              ubicacionPendienteSync: Boolean(filaConCoord.ubicacionPendienteSync)
+            }
+          : null;
+
+        if (coordsPrevias) {
+          const confirmarAct = await pedirConfirmacion(
+            "Este establecimiento ya tiene una ubicación registrada. ¿Deseas actualizarla con tu ubicación actual?",
+            "ACTUALIZAR UBICACIÓN",
+            "📍"
+          );
+          if (!confirmarAct) {
+            return;
+          }
+        }
+
+        mostrarMensaje("Obteniendo ubicación GPS...", "📍", 2500);
+        const coordsNuevas = await obtenerPosicionActualPromesa();
+        const nuevaLat = coordsNuevas.lat;
+        const nuevaLng = coordsNuevas.lng;
+
+        const rNorm = normalizarTextoBusqueda(est.ruta);
+        const nNorm = normalizarTextoBusqueda(est.nombre);
+        const idOpUb = `ub_${zonaDestino}_${rNorm}_${nNorm}`.replace(/[^a-z0-9_-]/g, '_');
+
+        const aplicarCoordsEnMemoria = (latVal, lngVal, pendienteSync) => {
+          grupoEst.forEach((item) => {
+            item.latitud = latVal;
+            item.longitud = lngVal;
+            item.ubicacionPendienteSync = Boolean(pendienteSync);
+          });
+          (catalogoClientes || []).forEach((item) => {
+            const cZona = String(item.zona_id || '').trim().toLowerCase();
+            const mismaZona = (!zonaDestino || !cZona || cZona === zonaDestino);
+            if (mismaZona && normalizarTextoBusqueda(item.ruta) === rNorm && normalizarTextoBusqueda(item.nombre) === nNorm) {
+              item.latitud = latVal;
+              item.longitud = lngVal;
+              item.ubicacionPendienteSync = Boolean(pendienteSync);
+            }
+          });
+        };
+
+        if (navigator.onLine) {
+          const guardadoOk = await persistirCoordenadasEstablecimientoRemoto({
+            zonaId: zonaDestino,
+            rutaNombre: est.ruta,
+            nombreNormalizado: nNorm,
+            idsRelacionados,
+            latitud: nuevaLat,
+            longitud: nuevaLng
+          });
+
+          if (guardadoOk) {
+            aplicarCoordsEnMemoria(nuevaLat, nuevaLng, false);
+            try { await idbDelete('operaciones_pendientes', idOpUb); } catch (_) {}
+            guardarSnapshotOfflineLocal();
+            actualizarIndicadorUbicacionEstablecimiento();
+            const vistaCli = document.getElementById('vistaClientesGeneral');
+            if (vistaCli && !vistaCli.classList.contains('seccion-oculta')) {
+              renderizarListaGlobalClientes();
+            }
+            mostrarMensaje(
+              `Ubicación guardada (${nuevaLat.toFixed(5)}, ${nuevaLng.toFixed(5)}).`,
+              "✅",
+              3500
+            );
+            return;
+          }
+
+          if (coordsPrevias) {
+            aplicarCoordsEnMemoria(coordsPrevias.latitud, coordsPrevias.longitud, coordsPrevias.ubicacionPendienteSync);
+          } else {
+            aplicarCoordsEnMemoria(null, null, false);
+          }
+          actualizarIndicadorUbicacionEstablecimiento();
+          mostrarMensaje(
+            "No se pudo guardar la ubicación en Supabase. Se conservó la ubicación anterior.",
+            "⚠️",
+            4500
+          );
+          return;
+        }
+
+        aplicarCoordsEnMemoria(nuevaLat, nuevaLng, true);
+        await encolarOperacionOffline({
+          idOperacion: idOpUb,
+          tipo: 'ACTUALIZAR_UBICACION_CLIENTE',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaDestino,
+          payload: {
+            cliente_id: est.id,
+            ids_relacionados: idsRelacionados,
+            zona_id: zonaDestino,
+            ruta_nombre: est.ruta,
+            nombre: est.nombre,
+            nombre_normalizado: nNorm,
+            latitud: nuevaLat,
+            longitud: nuevaLng
+          }
+        });
+        guardarSnapshotOfflineLocal();
+        actualizarIndicadorUbicacionEstablecimiento();
+        const vistaCli = document.getElementById('vistaClientesGeneral');
+        if (vistaCli && !vistaCli.classList.contains('seccion-oculta')) {
+          renderizarListaGlobalClientes();
+        }
+        mostrarMensaje(
+          "Sin conexión: ubicación pendiente de sincronizar.",
+          "⏳",
+          4000
+        );
+      } catch (errGps) {
+        actualizarIndicadorUbicacionEstablecimiento();
+        mostrarMensaje(
+          (errGps && errGps.message) ? errGps.message : "No se pudo obtener la ubicación.",
+          "⚠️",
+          4000
+        );
+      }
+    }
+
+    function abrirMapaCoordenadasCliente(lat, lng) {
+      const latNum = Number(lat);
+      const lngNum = Number(lng);
+      if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) {
+        mostrarMensaje("Este establecimiento no tiene coordenadas válidas.", "⚠️", 3000);
+        return;
+      }
+      const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latNum + ',' + lngNum)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
     function renderizarListaGlobalClientes() {
        const cuerpo = document.getElementById('cuerpoListaClientes');
        if (!cuerpo) return;
@@ -8950,12 +9364,20 @@ function cambiarPestana(p) {
              ? `${c.porcentaje}%`
              : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${m.porcentaje}%</div>`).join('');
 
+          const cliConCoord = maquinas.find((m) => tieneCoordenadasValidasCliente(m)) || (tieneCoordenadasValidasCliente(c) ? c : null);
+          const hayUbPendiente = maquinas.some((m) => Boolean(m.ubicacionPendienteSync));
+          const ubicacionBadgeHtml = cliConCoord
+            ? (hayPendiente
+                ? `<button type="button" onclick="abrirMapaCoordenadasCliente(${cliConCoord.latitud}, ${cliConCoord.longitud})" title="Abrir en Google Maps (${cliConCoord.latitud}, ${cliConCoord.longitud})" class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded mt-0.5 cursor-pointer">📍 Ubicación pendiente de sincronizar</button>`
+                : `<button type="button" onclick="abrirMapaCoordenadasCliente(${cliConCoord.latitud}, ${cliConCoord.longitud})" title="Abrir en Google Maps (${cliConCoord.latitud}, ${cliConCoord.longitud})" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded mt-0.5 cursor-pointer">📍 Ver en Maps</button>`)
+            : `<span class="inline-block text-[10px] font-medium text-slate-400 mt-0.5">Sin ubicación</span>`;
+
           const accionesHtml = `<button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`;
 
           return `
           <tr class="hover:bg-slate-50 border-b border-slate-100 align-middle">
             <td class="p-2 font-mono text-slate-500 text-[10px]">${idHtml}</td>
-            <td class="p-2 font-bold text-slate-800"><span class="block">${c.nombre}</span>${renderizarIndicadorUltimaVisita(c.nombre, c.ruta)}</td>
+            <td class="p-2 font-bold text-slate-800"><span class="block">${c.nombre}</span>${ubicacionBadgeHtml}${renderizarIndicadorUltimaVisita(c.nombre, c.ruta)}</td>
             <td class="p-2 font-semibold text-blue-900">${c.ruta}</td>
             <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
             <td class="p-2 text-center font-black text-rose-600">${porcHtml}</td>
