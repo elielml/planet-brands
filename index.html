@@ -4144,8 +4144,10 @@ function formatearFechaDMY(fechaStr) {
 
       document.getElementById('labelUsuarioActivo').textContent = window.nombreMostrar;
       const tabAdmin = document.getElementById('tabAdminMaster');
+      const tabAdminGastosInit = document.getElementById('tabAdminGastos');
       if (esSuperAdmin) {
         tabAdmin.classList.remove('hidden');
+        if (tabAdminGastosInit) tabAdminGastosInit.classList.remove('hidden');
         permisoConsolidadoActual = true;
         permisosUsuario = [
           { zona_id: 'cibao', puede_leer: true, puede_crear: true, puede_editar: true, puede_eliminar: true },
@@ -4153,6 +4155,7 @@ function formatearFechaDMY(fechaStr) {
         ];
       } else {
         tabAdmin.classList.add('hidden');
+        if (tabAdminGastosInit) tabAdminGastosInit.classList.add('hidden');
         const { data: perms } = await sbClient.from('pb_permisos_zona').select('*').eq('user_id', usuarioActual.id);
         permisosUsuario = perms || [];
         permisoConsolidadoActual = await consultarPermisoConsolidadoUsuario(usuarioActual.id);
@@ -4269,14 +4272,17 @@ function formatearFechaDMY(fechaStr) {
 
       // BLINDAJE ESTRICTO: Solo el correo principal puede ver los botones de Admin y Clientes Globales
      const cajaFiltro = document.getElementById('cajaFiltroColector');
+      const tabAdminGastosLoad = document.getElementById('tabAdminGastos');
       if (!esSuperAdmin) {
         if (tabAdmin) tabAdmin.classList.add('hidden');
+        if (tabAdminGastosLoad) tabAdminGastosLoad.classList.add('hidden');
         if (tabClientes) tabClientes.classList.add('hidden');
         if (cajaFiltro) cajaFiltro.classList.add('hidden');
         const selFiltroCol = document.getElementById('filtroColector');
         if (selFiltroCol) selFiltroCol.value = 'TODOS';
       } else {
         if (tabAdmin) tabAdmin.classList.remove('hidden');
+        if (tabAdminGastosLoad) tabAdminGastosLoad.classList.remove('hidden');
         if (tabClientes) tabClientes.classList.remove('hidden');
         if (cajaFiltro) cajaFiltro.classList.remove('hidden');
       }
