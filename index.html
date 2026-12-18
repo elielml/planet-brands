@@ -1602,9 +1602,10 @@
             <div>
               <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Ruta</label>
               <select id="adminGastosFiltroRuta" onchange="renderizarAdminGastos()" class="w-full p-2 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
-                <option value="todas">Todas</option>
+                <option value="todas">Todos</option>
                 <option value="cibao">Cibao</option>
                 <option value="sur">Sur</option>
+                <option value="empresa">Empresa</option>
               </select>
             </div>
             <div>
@@ -1665,6 +1666,7 @@
               <select id="adminGastoRuta" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
                 <option value="cibao">Cibao</option>
                 <option value="sur">Sur</option>
+                <option value="empresa">Empresa</option>
               </select>
             </div>
             <div>
@@ -1711,8 +1713,10 @@
                 <th class="p-2.5">Fecha</th>
                 <th class="p-2.5">Ruta</th>
                 <th class="p-2.5">Categoría</th>
+                <th class="p-2.5">Tipo de pago</th>
                 <th class="p-2.5">Descripción</th>
                 <th class="p-2.5 text-right">Monto</th>
+                <th class="p-2.5">Registrado por</th>
                 <th class="p-2.5 text-center">Factura</th>
                 <th class="p-2.5 text-center">Acción</th>
               </tr>
@@ -4575,6 +4579,7 @@ function formatearFechaDMY(fechaStr) {
             fecha: g.fecha,
             monto: Number(g.monto),
             zona_id: g.zona_id,
+            creadoPorOriginal: (g.creado_por_email && String(g.creado_por_email).trim()) ? String(g.creado_por_email).trim() : 'No disponible',
             creadoPorEmail: formatearNombreUsuario(g.creado_por_email),
             esMio: g.creado_por === usuarioActual.id
           });
@@ -9700,6 +9705,22 @@ function cambiarPestana(p) {
       renderizarAdminGastos();
     }
 
+    function normalizarDestinoGasto(z) {
+      const v = String(z || '').trim().toLowerCase();
+      if (v === 'empresa') return 'Empresa';
+      if (v === 'sur') return 'Sur';
+      if (v === 'cibao') return 'Cibao';
+      return v ? v.charAt(0).toUpperCase() + v.slice(1) : 'No disponible';
+    }
+
+    function obtenerRegistradoPorGasto(g) {
+      if (!g) return 'No disponible';
+      const raw = g.creadoPorOriginal || g.creado_por_email || g.creadoPorEmail || '';
+      const limpio = String(raw).trim();
+      if (!limpio || limpio.toLowerCase() === 'no disponible') return 'No disponible';
+      return limpio;
+    }
+
     function obtenerGastosFiltradosAdmin() {
       inicializarFechasAdminGastosSiVacias();
       const rutaSel = (document.getElementById('adminGastosFiltroRuta')?.value || 'todas').toLowerCase();
@@ -9710,7 +9731,7 @@ function cambiarPestana(p) {
       const hastaVal = document.getElementById('adminGastosFechaHasta')?.value || '';
 
       return (gastosGuardados || []).filter(g => {
-        const z = String(g.zona_id || '').toLowerCase();
+        const z = String(g.zona_id || '').trim().toLowerCase();
         if (rutaSel !== 'todas' && z !== rutaSel) return false;
         const catG = g.categoria || 'Gasolina';
         if (catSel !== 'TODAS' && catG !== catSel) return false;
@@ -9844,7 +9865,7 @@ function cambiarPestana(p) {
       if (donaEl && leyEl) {
         if (lista.length === 0 || totalGeneral <= 0) {
           donaEl.style.background = '#e2e8f0';
-          leyEl.innerHTML = '<p class="text-slate-400 italic">No hay gastos registrados para los filtros seleccionados.</p>';
+          leyEl.innerHTML = '<p class="text-slate-400 italic">No hay registros disponibles para los filtros seleccionados.</p>';
         } else {
           let grad = '';
           let acum = 0;
@@ -9868,7 +9889,7 @@ function cambiarPestana(p) {
       }
 
       if (lista.length === 0) {
-        cuerpo.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">No hay gastos para mostrar con los filtros actuales.</td></tr>';
+        cuerpo.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-slate-400">No hay registros disponibles para los filtros seleccionados.</td></tr>';
         return;
       }
 
@@ -9881,13 +9902,18 @@ function cambiarPestana(p) {
              </div>`
           : `<span class="text-[10px] text-slate-400">Sin archivo</span>`;
 
+        const destinoTxt = normalizarDestinoGasto(g.zona_id);
+        const registradoPorTxt = obtenerRegistradoPorGasto(g);
+
         return `
           <tr class="hover:bg-slate-50">
             <td class="p-2.5 font-medium">${formatearFechaDMY(g.fecha)}</td>
-            <td class="p-2.5 uppercase font-bold text-blue-900">${escaparHtmlCliente(g.zona_id || '-')}</td>
+            <td class="p-2.5 uppercase font-bold text-blue-900">${escaparHtmlCliente(destinoTxt)}</td>
             <td class="p-2.5 font-bold text-slate-700">${escaparHtmlCliente(g.categoria || 'Gasolina')}</td>
+            <td class="p-2.5 font-semibold text-slate-600">${escaparHtmlCliente(g.tipoPago || 'Efectivo')}</td>
             <td class="p-2.5 font-semibold text-slate-800">${escaparHtmlCliente(g.concepto || '-')}</td>
             <td class="p-2.5 text-right font-black text-rose-700">${formatearMontoLimpio(g.monto)}</td>
+            <td class="p-2.5 text-slate-700 font-semibold">${escaparHtmlCliente(registradoPorTxt)}</td>
             <td class="p-2.5 text-center">${facHtml}</td>
             <td class="p-2.5 text-center"><button type="button" onclick="eliminarGasto(${g.id})" class="text-rose-600 hover:underline font-bold cursor-pointer">✕</button></td>
           </tr>
@@ -9901,22 +9927,26 @@ function cambiarPestana(p) {
         mostrarMensaje("No hay gastos en el filtro actual para exportar.", "⚠️", 3000);
         return;
       }
-      const rutaSel = (document.getElementById('adminGastosFiltroRuta')?.value || 'todas').toUpperCase();
+      const rutaSelRaw = (document.getElementById('adminGastosFiltroRuta')?.value || 'todas').toLowerCase();
+      const destinoSelTxt = rutaSelRaw === 'todas' ? 'Todos' : normalizarDestinoGasto(rutaSelRaw);
+      const catSelTxt = document.getElementById('adminGastosFiltroCategoria')?.value || 'TODAS';
       const modo = document.getElementById('adminGastosModoPeriodo')?.value || 'dia';
       const periodoTxt = modo === 'dia'
         ? `Día ${formatearFechaDMY(document.getElementById('adminGastosFechaDia')?.value || '')}`
         : `${formatearFechaDMY(document.getElementById('adminGastosFechaDesde')?.value || '')} al ${formatearFechaDMY(document.getElementById('adminGastosFechaHasta')?.value || '')}`;
       const totalGeneral = lista.reduce((acc, g) => acc + (Number(g.monto) || 0), 0);
       const hoySlug = new Date().toISOString().split('T')[0];
-      const nombreBase = `Reporte_Gastos_${rutaSel}_${hoySlug}`;
+      const nombreBase = `Reporte_Gastos_${destinoSelTxt}_${hoySlug}`;
 
       const filas = lista.map(g => [
         formatearFechaDMY(g.fecha),
-        String(g.zona_id || '').toUpperCase(),
+        normalizarDestinoGasto(g.zona_id),
         g.categoria || 'Gasolina',
+        g.tipoPago || 'Efectivo',
         g.concepto || '',
         Number(g.monto) || 0,
-        (g.factura && (g.factura.dataUrl || g.factura.storagePath)) ? 'Sí' : 'No'
+        obtenerRegistradoPorGasto(g),
+        (g.factura && (g.factura.dataUrl || g.factura.storagePath)) ? 'Disponible' : 'Sin archivo'
       ]);
 
       if (formato === 'xlsx') {
@@ -9924,9 +9954,9 @@ function cambiarPestana(p) {
           nombre: 'Gastos',
           encabezadoEmpresa: true,
           titulo: 'REPORTE DE GASTOS',
-          zonaTexto: `RUTA: ${rutaSel}`,
+          zonaTexto: `DESTINO: ${destinoSelTxt} · CATEGORÍA: ${catSelTxt}`,
           periodoTexto: periodoTxt,
-          columnas: ['Fecha', 'Ruta', 'Categoría', 'Descripción', 'Monto', 'Factura Adjunta'],
+          columnas: ['Fecha', 'Destino', 'Categoría', 'Tipo de pago', 'Descripción', 'Monto', 'Registrado por', 'Comprobante'],
           filas
         }]);
         if (ok) mostrarMensaje("Excel de gastos descargado.", "✅");
@@ -9947,7 +9977,7 @@ function cambiarPestana(p) {
         const ok = pbDescargarPDF(nombreBase, {
           orientacion: 'landscape',
           titulo: 'REPORTE DE GASTOS',
-          zonaTexto: `Ruta: ${rutaSel}`,
+          zonaTexto: `Destino: ${destinoSelTxt} · Categoría: ${catSelTxt}`,
           periodoTexto: periodoTxt,
           kpis: [
             { label: 'Total General', valor: formatearMontoLimpio(totalGeneral) },
@@ -9961,14 +9991,16 @@ function cambiarPestana(p) {
             },
             {
               titulo: 'Detalle de Gastos',
-              columnas: ['Fecha', 'Ruta', 'Categoría', 'Descripción', 'Monto', 'Factura'],
+              columnas: ['Fecha', 'Destino', 'Categoría', 'Tipo de pago', 'Descripción', 'Monto', 'Registrado por', 'Comprobante'],
               filas: lista.map(g => [
                 formatearFechaDMY(g.fecha),
-                String(g.zona_id || '').toUpperCase(),
+                normalizarDestinoGasto(g.zona_id),
                 g.categoria || 'Gasolina',
+                g.tipoPago || 'Efectivo',
                 g.concepto || '',
                 formatearMontoLimpio(g.monto),
-                (g.factura && (g.factura.dataUrl || g.factura.storagePath)) ? 'Adjunta' : 'Sin archivo'
+                obtenerRegistradoPorGasto(g),
+                (g.factura && (g.factura.dataUrl || g.factura.storagePath)) ? 'Disponible' : 'Sin archivo'
               ])
             }
           ]
