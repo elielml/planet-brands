@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="logo.png">
   <meta name="theme-color" content="#1e3a8a">
-  <meta name="pb-web-version" content="2026.12.17-gasto1">
+  <meta name="pb-web-version" content="2026.12.17-gasto2">
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS Library -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2765,44 +2765,77 @@
               } catch (_) {}
             }
 
+            const mapaSyncGas = leerMapaMetaGastos();
+            const metaPend = mapaSyncGas[String(op.idOperacion)] || (op.registroLocal && op.registroLocal.datos) || null;
+            const facPend = metaPend && metaPend.factura ? metaPend.factura : null;
+            const requiereFactura = Boolean(facPend && (facPend.dataUrl || facPend.file || facPend.storagePath));
+
+            let idSrvGas = gastoRemoto && gastoRemoto.id ? gastoRemoto.id : null;
+            let rutaSrvConfirmada = gastoRemoto && gastoRemoto.factura_path ? gastoRemoto.factura_path : null;
+
             if (!gastoRemoto) {
+              const payloadGasConOp = {
+                ...op.payload,
+                id_operacion: op.payload.id_operacion || op.idOperacion,
+                categoria: metaPend && metaPend.categoria ? metaPend.categoria : (op.payload.categoria || 'Gasolina'),
+                tipo_pago: metaPend && metaPend.tipoPago ? metaPend.tipoPago : (op.payload.tipo_pago || 'Efectivo')
+              };
               let resGasto = await ejecutarConTimeout(
-                () => sbClient.from('pb_gastos').insert(op.payload).select().maybeSingle(),
+                () => sbClient.from('pb_gastos').insert(payloadGasConOp).select().maybeSingle(),
                 10000
               );
-              if (!resGasto.error) {
-                const mapaSyncGas = leerMapaMetaGastos();
-                const metaPend = mapaSyncGas[String(op.idOperacion)] || (op.registroLocal && op.registroLocal.datos) || null;
-                const facPend = metaPend && metaPend.factura ? metaPend.factura : null;
-                if (facPend && (facPend.dataUrl || facPend.storagePath)) {
-                  const idSrvGas = (resGasto.data && resGasto.data.id) ? resGasto.data.id : null;
-                  const pathSrv = await subirFacturaGastoASupabase(facPend, op.zonaId || op.payload.zona_id, idSrvGas, op.idOperacion);
-                  const facActualizada = { ...facPend, storagePath: pathSrv || facPend.storagePath || null };
-                  guardarMetaGastoLocal(op.idOperacion, {
-                    categoria: metaPend.categoria || 'Gasolina',
-                    tipoPago: metaPend.tipoPago || 'Efectivo',
-                    factura: facActualizada
-                  });
-                  if (idSrvGas) {
-                    guardarMetaGastoLocal(idSrvGas, {
-                      categoria: metaPend.categoria || 'Gasolina',
-                      tipoPago: metaPend.tipoPago || 'Efectivo',
-                      factura: facActualizada
-                    });
-                  }
-                }
-              }
-              if (resGasto.error && /id_operacion/i.test(String(resGasto.error.message || ''))) {
-                const payloadGasSinOp = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
+              if (resGasto.error && /id_operacion|categoria|tipo_pago|factura_path|factura_nombre|factura_tipo/i.test(String(resGasto.error.message || ''))) {
+                const payloadGasMin = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
                 resGasto = await ejecutarConTimeout(
-                  () => sbClient.from('pb_gastos').insert(payloadGasSinOp).select().maybeSingle(),
+                  () => sbClient.from('pb_gastos').insert(payloadGasMin).select().maybeSingle(),
                   10000
                 );
               }
-              if (resGasto.error && resGasto.error.code !== '23505') {
+              if (resGasto.error && resGasto.error.code === '23505') {
+                gastoRemoto = await buscarRegistroPorIdOperacion('pb_gastos', op.idOperacion);
+                idSrvGas = gastoRemoto && gastoRemoto.id ? gastoRemoto.id : idSrvGas;
+                rutaSrvConfirmada = gastoRemoto && gastoRemoto.factura_path ? gastoRemoto.factura_path : rutaSrvConfirmada;
+              } else if (resGasto.error) {
                 throw resGasto.error;
+              } else if (resGasto.data) {
+                idSrvGas = resGasto.data.id || null;
+                rutaSrvConfirmada = resGasto.data.factura_path || null;
               }
             }
+
+            if (requiereFactura) {
+              const pathSrv = rutaSrvConfirmada || await subirFacturaGastoASupabase(facPend, op.zonaId || op.payload.zona_id, idSrvGas, op.idOperacion);
+              if (!pathSrv) {
+                throw new Error("No se pudo subir la factura adjunta a Supabase Storage. Se conserva localmente para reintentar.");
+              }
+              const facActualizada = {
+                ...facPend,
+                storagePath: pathSrv,
+                factura_path: pathSrv,
+                dataUrl: facPend.dataUrl || null
+              };
+              guardarMetaGastoLocal(op.idOperacion, {
+                categoria: metaPend && metaPend.categoria ? metaPend.categoria : 'Gasolina',
+                tipoPago: metaPend && metaPend.tipoPago ? metaPend.tipoPago : 'Efectivo',
+                factura: facActualizada
+              });
+              if (idSrvGas) {
+                guardarMetaGastoLocal(idSrvGas, {
+                  categoria: metaPend && metaPend.categoria ? metaPend.categoria : 'Gasolina',
+                  tipoPago: metaPend && metaPend.tipoPago ? metaPend.tipoPago : 'Efectivo',
+                  factura: facActualizada
+                });
+              }
+              const vinculada = await vincularFacturaGastoEnSupabase({
+                gastoId: idSrvGas,
+                idOpGasto: op.idOperacion,
+                facturaObj: facActualizada
+              });
+              if (!vinculada) {
+                throw new Error("Factura subida, pero no se confirmó el enlace de factura en pb_gastos. Se conserva localmente para reintentar.");
+              }
+            }
+
             await idbDelete('operaciones_pendientes', op.idOperacion);
             await idbDelete('registros_locales', op.idOperacion);
             sincronizadas++;
@@ -4224,12 +4257,38 @@ function formatearFechaDMY(fechaStr) {
           if (idsGasVistos.has(claveGas)) return;
           idsGasVistos.add(claveGas);
           const metaLocal = mapaMetaGastos[claveGas] || (g.id_operacion ? mapaMetaGastos[String(g.id_operacion)] : null) || {};
+          const metaFac = metaLocal.factura || null;
+          const rutaRemota = g.factura_path || (metaFac && metaFac.storagePath) || null;
+          const facturaCombinada = (rutaRemota || (metaFac && metaFac.dataUrl))
+            ? {
+                ...(metaFac || {}),
+                nombre: g.factura_nombre || (metaFac && metaFac.nombre) || 'Comprobante',
+                tipo: g.factura_tipo || (metaFac && metaFac.tipo) || 'application/octet-stream',
+                storagePath: rutaRemota,
+                factura_path: rutaRemota,
+                dataUrl: (metaFac && metaFac.dataUrl) || null
+              }
+            : null;
+          if (facturaCombinada && facturaCombinada.storagePath) {
+            guardarMetaGastoLocal(claveGas, {
+              categoria: g.categoria || metaLocal.categoria || 'Gasolina',
+              tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
+              factura: facturaCombinada
+            });
+            if (g.id_operacion) {
+              guardarMetaGastoLocal(g.id_operacion, {
+                categoria: g.categoria || metaLocal.categoria || 'Gasolina',
+                tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
+                factura: facturaCombinada
+              });
+            }
+          }
           gastosGuardados.push({
             id: g.id,
             id_operacion: g.id_operacion || null,
             categoria: g.categoria || metaLocal.categoria || 'Gasolina',
             tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
-            factura: metaLocal.factura || null,
+            factura: facturaCombinada,
             concepto: g.concepto,
             fecha: g.fecha,
             monto: Number(g.monto),
@@ -6914,6 +6973,37 @@ function fijarEstaSemanaDeposito() {
       }
     }
 
+    async function vincularFacturaGastoEnSupabase({ gastoId = null, idOpGasto = null, facturaObj }) {
+      if (!facturaObj || !facturaObj.storagePath || !navigator.onLine) return false;
+      const camposFactura = {
+        factura_path: facturaObj.storagePath,
+        factura_nombre: facturaObj.nombre || 'comprobante',
+        factura_tipo: facturaObj.tipo || 'application/octet-stream'
+      };
+      try {
+        let query = sbClient.from('pb_gastos').update(camposFactura);
+        if (gastoId !== null && gastoId !== undefined && typeof gastoId === 'number') {
+          query = query.eq('id', gastoId);
+        } else if (idOpGasto) {
+          query = query.eq('id_operacion', idOpGasto);
+        } else {
+          return false;
+        }
+        const { data, error } = await ejecutarConTimeout(
+          () => query.select('id, factura_path').maybeSingle(),
+          10000
+        );
+        if (error) {
+          console.warn("No se pudo vincular factura en pb_gastos:", error.message || error);
+          return false;
+        }
+        return Boolean(data && data.factura_path);
+      } catch (errLink) {
+        console.warn("Error vinculando factura en pb_gastos:", errLink);
+        return false;
+      }
+    }
+
     async function obtenerUrlFacturaDesdeStorage(storagePath) {
       if (!storagePath) return null;
       if (cacheUrlFacturaGasto[storagePath]) return cacheUrlFacturaGasto[storagePath];
@@ -6942,10 +7032,11 @@ function fijarEstaSemanaDeposito() {
         return;
       }
 
+      const rutaStorage = factura.storagePath || factura.factura_path || null;
       let fuenteUrl = factura.dataUrl || null;
-      if (!fuenteUrl && factura.storagePath) {
+      if (!fuenteUrl && rutaStorage) {
         mostrarMensaje("Cargando factura desde la nube...", "☁️", 2000);
-        fuenteUrl = await obtenerUrlFacturaDesdeStorage(factura.storagePath);
+        fuenteUrl = await obtenerUrlFacturaDesdeStorage(rutaStorage);
       }
 
       if (!fuenteUrl) {
@@ -7022,19 +7113,24 @@ function fijarEstaSemanaDeposito() {
         const payloadGasto = {
           zona_id: zonaDestino,
           concepto, fecha, monto,
+          categoria,
+          tipo_pago: tipoPago,
           creado_por: usuarioActual.id,
           creado_por_email: window.nombreMostrar,
           id_operacion: idOpGasto
         };
 
+        const tieneFacturaAdjunta = Boolean(facturaCopia && (facturaCopia.dataUrl || facturaCopia.file || facturaCopia.storagePath));
         let gastoGuardadoDirecto = false;
+        let facturaPendienteSync = false;
+
         if (navigator.onLine) {
           try {
             let resGastoDir = await ejecutarConTimeout(
               () => sbClient.from('pb_gastos').insert(payloadGasto).select().maybeSingle(),
               10000
             );
-            if (resGastoDir.error && String(resGastoDir.error.message || '').toLowerCase().includes('id_operacion')) {
+            if (resGastoDir.error && /id_operacion|categoria|tipo_pago|factura_path|factura_nombre|factura_tipo/i.test(String(resGastoDir.error.message || ''))) {
               const payloadGastoSinOp = {
                 zona_id: zonaDestino,
                 concepto, fecha, monto,
@@ -7048,35 +7144,81 @@ function fijarEstaSemanaDeposito() {
             }
             const errGastoDir = resGastoDir.error;
             if (!errGastoDir) {
-              gastoGuardadoDirecto = true;
-              const idCreado = (resGastoDir.data && resGastoDir.data.id) ? resGastoDir.data.id : idOpGasto;
+              const idCreado = (resGastoDir.data && resGastoDir.data.id) ? resGastoDir.data.id : null;
               let pathSubido = null;
-              if (facturaCopia) {
-                pathSubido = await subirFacturaGastoASupabase(facturaCopia, zonaDestino, idCreado, idOpGasto);
+              let vinculadaEnBd = false;
+
+              if (tieneFacturaAdjunta) {
+                pathSubido = await subirFacturaGastoASupabase(facturaCopia, zonaDestino, idCreado || idOpGasto, idOpGasto);
                 const facturaGuardada = {
                   nombre: facturaCopia.nombre,
                   tipo: facturaCopia.tipo,
                   tamano: facturaCopia.tamano,
                   storagePath: pathSubido || null,
+                  factura_path: pathSubido || null,
                   dataUrl: facturaCopia.dataUrl || null
                 };
                 guardarMetaGastoLocal(idOpGasto, { categoria, tipoPago, factura: facturaGuardada });
                 if (idCreado) {
                   guardarMetaGastoLocal(idCreado, { categoria, tipoPago, factura: facturaGuardada });
                 }
+                if (pathSubido) {
+                  vinculadaEnBd = await vincularFacturaGastoEnSupabase({
+                    gastoId: idCreado,
+                    idOpGasto: idOpGasto,
+                    facturaObj: facturaGuardada
+                  });
+                }
+                if (!pathSubido || !vinculadaEnBd) {
+                  facturaPendienteSync = true;
+                  await encolarOperacionOffline({
+                    idOperacion: idOpGasto,
+                    tipo: 'INSERT_GASTO',
+                    ownerUserId: usuarioActual.id,
+                    ownerEmail: usuarioActual.email || window.nombreMostrar,
+                    zonaId: zonaDestino,
+                    payload: payloadGasto,
+                    registroLocal: {
+                      idLocal: idOpGasto,
+                      tablaDestino: 'pb_gastos',
+                      zonaId: zonaDestino,
+                      datos: {
+                        id: idCreado || idOpGasto,
+                        id_operacion: idOpGasto,
+                        categoria,
+                        tipoPago,
+                        factura: facturaGuardada,
+                        concepto,
+                        fecha,
+                        monto: Number(monto),
+                        zona_id: zonaDestino,
+                        creadoPorEmail: nombreColector,
+                        esMio: true,
+                        pendienteSync: true
+                      }
+                    }
+                  });
+                }
               }
+
+              gastoGuardadoDirecto = !facturaPendienteSync;
               document.getElementById('gastoConcepto').value = '';
               document.getElementById('gastoMonto').value = '';
               limpiarFacturaGastoSeleccionada();
               await cargarDatosZonaActiva();
-              mostrarMensaje("Gasto guardado correctamente.", "✅", 3000);
+              if (facturaPendienteSync) {
+                mostrarMensaje("Gasto guardado; factura protegida localmente para reintentar subida a la nube.", "⚠️", 4500);
+                programarReintentoSync(3000);
+              } else {
+                mostrarMensaje("Gasto guardado correctamente.", "✅", 3000);
+              }
             }
           } catch (_) {
             gastoGuardadoDirecto = false;
           }
         }
 
-        if (!gastoGuardadoDirecto) {
+        if (!gastoGuardadoDirecto && !facturaPendienteSync) {
           await encolarOperacionOffline({
             idOperacion: idOpGasto,
             tipo: 'INSERT_GASTO',
