@@ -247,6 +247,59 @@
     </div>
   </div>
 
+
+  <!-- MODAL DE ESCANEO Y RECORTE DE FACTURA (IMÁGENES) -->
+  <div id="modalEscanerFactura" class="hidden fixed inset-0 bg-slate-950/90 z-[70] flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[95dvh]">
+      <div class="px-4 py-3 bg-blue-950 text-white flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xs sm:text-sm font-black uppercase tracking-wide">✂️ Escáner y recorte de factura</h3>
+          <p id="subtituloEscanerFactura" class="text-[10px] text-blue-200">Arrastra las esquinas si deseas corregir bordes o perspectiva</p>
+        </div>
+        <button type="button" onclick="cancelarEscanerFactura()" aria-label="Cerrar escáner" class="w-8 h-8 rounded-lg bg-blue-900 hover:bg-rose-600 text-white font-black text-sm flex items-center justify-center transition cursor-pointer">✕</button>
+      </div>
+
+      <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="rotarImagenEscaner90()" class="px-2.5 py-1.5 bg-white hover:bg-slate-200 text-slate-800 font-bold rounded-lg border border-slate-300 transition cursor-pointer">
+            🔄 Girar 90°
+          </button>
+          <button type="button" onclick="resetearEsquinasEscaner()" class="px-2.5 py-1.5 bg-white hover:bg-slate-200 text-slate-800 font-bold rounded-lg border border-slate-300 transition cursor-pointer">
+            ⬜ Marco completo
+          </button>
+          <button type="button" onclick="redetectarBordesEscaner()" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-lg border border-blue-200 transition cursor-pointer">
+            ✨ Auto-bordes
+          </button>
+        </div>
+        <button type="button" id="btnAlternarVistaPreviaEscaneo" onclick="alternarVistaPreviaEscaneo()" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold rounded-lg border border-indigo-200 transition cursor-pointer">
+          👁️ Vista previa
+        </button>
+      </div>
+
+      <div id="contenedorLienzoEscaner" class="flex-1 overflow-auto bg-slate-900 p-3 flex flex-col items-center justify-center min-h-[260px]">
+        <canvas id="canvasEscanerFactura" style="touch-action: none;" class="max-w-full max-h-[54dvh] rounded-lg shadow-lg bg-slate-950 cursor-crosshair"></canvas>
+        <div id="panelVistaPreviaEscaneada" class="hidden w-full flex flex-col items-center gap-2">
+          <img id="imgVistaPreviaEscaneada" alt="Vista previa de factura escaneada" class="max-h-[50dvh] rounded-lg border border-slate-700 bg-white object-contain">
+          <p id="infoTamanoVistaPreviaEscaneo" class="text-[11px] text-slate-200 font-mono"></p>
+        </div>
+      </div>
+
+      <div class="p-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="cancelarEscanerFactura()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition cursor-pointer">
+            Cancelar
+          </button>
+          <button type="button" onclick="conservarFotografiaOriginalEscaner()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold rounded-xl border border-amber-200 text-xs uppercase transition cursor-pointer">
+            Conservar original
+          </button>
+        </div>
+        <button type="button" id="btnConfirmarEscaneoFactura" onclick="confirmarEscaneoFactura()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs uppercase shadow transition cursor-pointer">
+          ✅ Aceptar JPG
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DE VISTA PREVIA DEL RECIBO -->
   <div id="modalVistaPreviaTicket" class="hidden fixed inset-0 bg-slate-950/85 z-[65] flex flex-col items-center justify-center p-2.5 sm:p-5 backdrop-blur-sm">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[94dvh] overflow-hidden">
@@ -1059,13 +1112,28 @@
                 <input type="number" id="gastoMonto" min="1" step="any" placeholder="0.00" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
               </div>
             </div>
-            <div class="bg-white p-2.5 rounded-lg border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <label for="gastoFacturaFile" class="text-[11px] font-bold text-slate-600 uppercase cursor-pointer">
-                📎 Factura adjunta (opcional - imagen o PDF)
-              </label>
-              <div class="flex items-center gap-2">
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-2">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <label for="gastoFacturaFile" class="text-[11px] font-bold text-slate-600 uppercase cursor-pointer">
+                  📎 Factura adjunta (opcional - foto, galería o PDF)
+                </label>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="abrirCamaraFacturaGasto()" class="text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                    📷 Tomar foto
+                  </button>
+                  <button type="button" onclick="abrirGaleriaFacturaGasto()" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                    🖼️ Galería
+                  </button>
+                  <button type="button" id="btnAbrirEscanerFactura" onclick="abrirEscanerFacturaActual()" class="hidden text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                    ✂️ Escanear
+                  </button>
+                  <button type="button" id="btnQuitarFacturaGasto" onclick="limpiarFacturaGastoSeleccionada()" class="hidden text-[11px] font-bold text-rose-600 hover:underline px-1 cursor-pointer">Quitar</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-0.5">
+                <input type="file" id="gastoFacturaCamara" accept="image/*" capture="environment" onchange="alSeleccionarFacturaGasto(this)" class="hidden">
+                <input type="file" id="gastoFacturaGaleria" accept="image/*" onchange="alSeleccionarFacturaGasto(this)" class="hidden">
                 <input type="file" id="gastoFacturaFile" accept="image/*,application/pdf" onchange="alSeleccionarFacturaGasto(this)" class="text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer">
-                <button type="button" id="btnQuitarFacturaGasto" onclick="limpiarFacturaGastoSeleccionada()" class="hidden text-[11px] font-bold text-rose-600 hover:underline">Quitar</button>
               </div>
             </div>
             <p id="labelFacturaGastoSeleccionada" class="hidden text-[11px] font-semibold text-blue-900 px-1"></p>
@@ -6877,49 +6945,741 @@ function fijarEstaSemanaDeposito() {
 
     
 
-    function alSeleccionarFacturaGasto(input) {
+    const LIMITE_BYTES_FACTURA_FINAL = 6 * 1024 * 1024;
+    let estadoEscanerFactura = null;
+
+    function actualizarUiFacturaAdjunta() {
       const lbl = document.getElementById('labelFacturaGastoSeleccionada');
       const btnQuitar = document.getElementById('btnQuitarFacturaGasto');
+      const btnScan = document.getElementById('btnAbrirEscanerFactura');
+      if (!facturaGastoAdjuntaTemporal) {
+        if (lbl) {
+          lbl.textContent = '';
+          lbl.classList.add('hidden');
+        }
+        if (btnQuitar) btnQuitar.classList.add('hidden');
+        if (btnScan) btnScan.classList.add('hidden');
+        return;
+      }
+      const esImg = String(facturaGastoAdjuntaTemporal.tipo || '').startsWith('image/');
+      const mbTxt = facturaGastoAdjuntaTemporal.tamano
+        ? ` (${(facturaGastoAdjuntaTemporal.tamano / (1024 * 1024)).toFixed(2)} MB)`
+        : '';
+      if (lbl) {
+        lbl.textContent = `📎 Factura lista: ${facturaGastoAdjuntaTemporal.nombre}${mbTxt}`;
+        lbl.classList.remove('hidden');
+      }
+      if (btnQuitar) btnQuitar.classList.remove('hidden');
+      if (btnScan) btnScan.classList.toggle('hidden', !esImg);
+    }
+
+    function abrirCamaraFacturaGasto() {
+      const inpCam = document.getElementById('gastoFacturaCamara');
+      if (!inpCam) return;
+      try {
+        inpCam.value = '';
+        inpCam.click();
+      } catch (_) {
+        const inpGen = document.getElementById('gastoFacturaFile');
+        if (inpGen) inpGen.click();
+      }
+    }
+
+    function abrirGaleriaFacturaGasto() {
+      const inpGal = document.getElementById('gastoFacturaGaleria');
+      if (!inpGal) return;
+      inpGal.value = '';
+      inpGal.click();
+    }
+
+    function alSeleccionarFacturaGasto(input) {
       const archivo = input && input.files && input.files[0] ? input.files[0] : null;
       if (!archivo) {
-        limpiarFacturaGastoSeleccionada();
         return;
       }
-      if (archivo.size > 6 * 1024 * 1024) {
-        mostrarMensaje("La factura supera el límite de 6 MB.", "⚠️", 3500);
-        input.value = '';
-        limpiarFacturaGastoSeleccionada();
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = function(ev) {
-        facturaGastoAdjuntaTemporal = {
-          nombre: archivo.name,
-          tipo: archivo.type || 'application/octet-stream',
-          tamano: archivo.size,
-          dataUrl: ev.target.result,
-          file: archivo
-        };
-        if (lbl) {
-          lbl.textContent = `📎 Factura lista: ${archivo.name}`;
-          lbl.classList.remove('hidden');
+
+      const esPdf = archivo.type === 'application/pdf' || String(archivo.name || '').toLowerCase().endsWith('.pdf');
+      if (esPdf) {
+        if (archivo.size > LIMITE_BYTES_FACTURA_FINAL) {
+          mostrarMensaje("El PDF supera el límite de 6 MB.", "⚠️", 3500);
+          if (input) input.value = '';
+          limpiarFacturaGastoSeleccionada();
+          return;
         }
-        if (btnQuitar) btnQuitar.classList.remove('hidden');
+        const readerPdf = new FileReader();
+        readerPdf.onload = function(ev) {
+          facturaGastoAdjuntaTemporal = {
+            nombre: archivo.name,
+            tipo: archivo.type || 'application/pdf',
+            tamano: archivo.size,
+            dataUrl: ev.target.result,
+            file: archivo
+          };
+          actualizarUiFacturaAdjunta();
+        };
+        readerPdf.readAsDataURL(archivo);
+        return;
+      }
+
+      // Para imágenes: NO rechazar por superar 6 MB antes de procesar/comprimir
+      const readerImg = new FileReader();
+      readerImg.onload = function(ev) {
+        const originalDataUrl = ev.target.result;
+        const facturaOriginal = {
+          nombre: archivo.name || 'factura.jpg',
+          tipo: archivo.type || 'image/jpeg',
+          tamano: archivo.size,
+          dataUrl: originalDataUrl,
+          file: archivo,
+          originalSnapshot: {
+            nombre: archivo.name || 'factura.jpg',
+            tipo: archivo.type || 'image/jpeg',
+            tamano: archivo.size,
+            dataUrl: originalDataUrl,
+            file: archivo
+          }
+        };
+        facturaGastoAdjuntaTemporal = facturaOriginal;
+        actualizarUiFacturaAdjunta();
+        abrirEscanerConImagen(facturaOriginal.originalSnapshot);
       };
-      reader.readAsDataURL(archivo);
+      readerImg.readAsDataURL(archivo);
+      if (input) input.value = '';
     }
 
     function limpiarFacturaGastoSeleccionada() {
       facturaGastoAdjuntaTemporal = null;
-      const inp = document.getElementById('gastoFacturaFile');
-      if (inp) inp.value = '';
-      const lbl = document.getElementById('labelFacturaGastoSeleccionada');
-      if (lbl) {
-        lbl.textContent = '';
-        lbl.classList.add('hidden');
+      estadoEscanerFactura = null;
+      ['gastoFacturaFile', 'gastoFacturaCamara', 'gastoFacturaGaleria'].forEach((id) => {
+        const inp = document.getElementById(id);
+        if (inp) inp.value = '';
+      });
+      actualizarUiFacturaAdjunta();
+    }
+
+    function abrirEscanerFacturaActual() {
+      if (!facturaGastoAdjuntaTemporal) return;
+      const base = facturaGastoAdjuntaTemporal.originalSnapshot || facturaGastoAdjuntaTemporal;
+      abrirEscanerConImagen(base);
+    }
+
+    function abrirEscanerConImagen(imgSourceObj) {
+      if (!imgSourceObj || !imgSourceObj.dataUrl) return;
+      const img = new Image();
+      img.onload = function() {
+        const naturalW = img.naturalWidth || img.width || 1;
+        const naturalH = img.naturalHeight || img.height || 1;
+        const maxWorkDim = 900;
+        const scaleWork = Math.min(1, maxWorkDim / Math.max(naturalW, naturalH));
+        const workW = Math.max(1, Math.round(naturalW * scaleWork));
+        const workH = Math.max(1, Math.round(naturalH * scaleWork));
+
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = workW;
+        workCanvas.height = workH;
+        const wCtx = workCanvas.getContext('2d');
+        wCtx.drawImage(img, 0, 0, workW, workH);
+
+        const puntosIniciales = detectarBordesFacturaOrientativo(wCtx, workW, workH);
+        estadoEscanerFactura = {
+          origen: imgSourceObj,
+          imgEl: img,
+          rotacion: 0,
+          workCanvas,
+          workW,
+          workH,
+          puntos: puntosIniciales,
+          arrastrandoIdx: -1,
+          vistaPreviaActiva: false,
+          resultadoPrevia: null
+        };
+
+        const modal = document.getElementById('modalEscanerFactura');
+        const canvas = document.getElementById('canvasEscanerFactura');
+        const panelPrev = document.getElementById('panelVistaPreviaEscaneada');
+        const btnPrev = document.getElementById('btnAlternarVistaPreviaEscaneo');
+        if (panelPrev) panelPrev.classList.add('hidden');
+        if (canvas) canvas.classList.remove('hidden');
+        if (btnPrev) btnPrev.textContent = '👁️ Vista previa';
+        if (modal) modal.classList.remove('hidden');
+
+        configurarEventosEscanerCanvas();
+        dibujarLienzoEscaner();
+      };
+      img.src = imgSourceObj.dataUrl;
+    }
+
+    function detectarBordesFacturaOrientativo(ctx, w, h) {
+      const margenFallback = {
+        tl: { x: w * 0.06, y: h * 0.04 },
+        tr: { x: w * 0.94, y: h * 0.04 },
+        br: { x: w * 0.94, y: h * 0.96 },
+        bl: { x: w * 0.06, y: h * 0.96 }
+      };
+      try {
+        if (w < 40 || h < 40) return [margenFallback.tl, margenFallback.tr, margenFallback.br, margenFallback.bl];
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const lum = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+          lum[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+
+        let sumaBorde = 0;
+        let contBorde = 0;
+        const paso = 2;
+        for (let x = 0; x < w; x += paso) {
+          for (let k = 0; k < 6; k++) {
+            const yTop = Math.min(h - 1, k);
+            const yBot = Math.max(0, h - 1 - k);
+            sumaBorde += lum[yTop * w + x] + lum[yBot * w + x];
+            contBorde += 2;
+          }
+        }
+        for (let y = 0; y < h; y += paso) {
+          for (let k = 0; k < 6; k++) {
+            const xLeft = Math.min(w - 1, k);
+            const xRight = Math.max(0, w - 1 - k);
+            sumaBorde += lum[y * w + xLeft] + lum[y * w + xRight];
+            contBorde += 2;
+          }
+        }
+        const fondoProm = contBorde > 0 ? sumaBorde / contBorde : 128;
+
+        let minX = w, maxX = 0, minY = h, maxY = 0, hits = 0;
+        for (let y = 4; y < h - 4; y += 2) {
+          for (let x = 4; x < w - 4; x += 2) {
+            const val = lum[y * w + x];
+            if (Math.abs(val - fondoProm) > 28) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              hits++;
+            }
+          }
+        }
+
+        const totalMuestras = ((w - 8) / 2) * ((h - 8) / 2);
+        if (hits < totalMuestras * 0.04 || (maxX - minX) < w * 0.25 || (maxY - minY) < h * 0.25) {
+          return [margenFallback.tl, margenFallback.tr, margenFallback.br, margenFallback.bl];
+        }
+
+        const padX = Math.max(2, (maxX - minX) * 0.01);
+        const padY = Math.max(2, (maxY - minY) * 0.01);
+        const x0 = Math.max(0, minX - padX);
+        const y0 = Math.max(0, minY - padY);
+        const x1 = Math.min(w, maxX + padX);
+        const y1 = Math.min(h, maxY + padY);
+
+        return [
+          { x: x0, y: y0 },
+          { x: x1, y: y0 },
+          { x: x1, y: y1 },
+          { x: x0, y: y1 }
+        ];
+      } catch (_) {
+        return [margenFallback.tl, margenFallback.tr, margenFallback.br, margenFallback.bl];
       }
-      const btnQuitar = document.getElementById('btnQuitarFacturaGasto');
-      if (btnQuitar) btnQuitar.classList.add('hidden');
+    }
+
+    function redetectarBordesEscaner() {
+      if (!estadoEscanerFactura) return;
+      estadoEscanerFactura.vistaPreviaActiva = false;
+      estadoEscanerFactura.resultadoPrevia = null;
+      const panelPrev = document.getElementById('panelVistaPreviaEscaneada');
+      const canvas = document.getElementById('canvasEscanerFactura');
+      const btnPrev = document.getElementById('btnAlternarVistaPreviaEscaneo');
+      if (panelPrev) panelPrev.classList.add('hidden');
+      if (canvas) canvas.classList.remove('hidden');
+      if (btnPrev) btnPrev.textContent = '👁️ Vista previa';
+
+      estadoEscanerFactura.puntos = detectarBordesFacturaOrientativo(
+        estadoEscanerFactura.workCanvas.getContext('2d'),
+        estadoEscanerFactura.workW,
+        estadoEscanerFactura.workH
+      );
+      dibujarLienzoEscaner();
+      mostrarMensaje("Bordes sugeridos recalculados.", "✨", 1800);
+    }
+
+    function resetearEsquinasEscaner() {
+      if (!estadoEscanerFactura) return;
+      estadoEscanerFactura.vistaPreviaActiva = false;
+      estadoEscanerFactura.resultadoPrevia = null;
+      const panelPrev = document.getElementById('panelVistaPreviaEscaneada');
+      const canvas = document.getElementById('canvasEscanerFactura');
+      const btnPrev = document.getElementById('btnAlternarVistaPreviaEscaneo');
+      if (panelPrev) panelPrev.classList.add('hidden');
+      if (canvas) canvas.classList.remove('hidden');
+      if (btnPrev) btnPrev.textContent = '👁️ Vista previa';
+
+      const { workW: w, workH: h } = estadoEscanerFactura;
+      estadoEscanerFactura.puntos = [
+        { x: 0, y: 0 },
+        { x: w, y: 0 },
+        { x: w, y: h },
+        { x: 0, y: h }
+      ];
+      dibujarLienzoEscaner();
+    }
+
+    function rotarImagenEscaner90() {
+      if (!estadoEscanerFactura) return;
+      const st = estadoEscanerFactura;
+      const oldW = st.workW;
+      const oldH = st.workH;
+      const newW = oldH;
+      const newH = oldW;
+
+      const rotCanvas = document.createElement('canvas');
+      rotCanvas.width = newW;
+      rotCanvas.height = newH;
+      const rCtx = rotCanvas.getContext('2d');
+      rCtx.translate(newW / 2, newH / 2);
+      rCtx.rotate(Math.PI / 2);
+      rCtx.drawImage(st.workCanvas, -oldW / 2, -oldH / 2);
+
+      st.puntos = st.puntos.map((pt) => ({
+        x: Math.max(0, Math.min(newW, oldH - pt.y)),
+        y: Math.max(0, Math.min(newH, pt.x))
+      }));
+
+      st.workCanvas = rotCanvas;
+      st.workW = newW;
+      st.workH = newH;
+      st.rotacion = (st.rotacion + 90) % 360;
+      st.vistaPreviaActiva = false;
+      st.resultadoPrevia = null;
+
+      const panelPrev = document.getElementById('panelVistaPreviaEscaneada');
+      const canvas = document.getElementById('canvasEscanerFactura');
+      const btnPrev = document.getElementById('btnAlternarVistaPreviaEscaneo');
+      if (panelPrev) panelPrev.classList.add('hidden');
+      if (canvas) canvas.classList.remove('hidden');
+      if (btnPrev) btnPrev.textContent = '👁️ Vista previa';
+
+      dibujarLienzoEscaner();
+    }
+
+    function dibujarLienzoEscaner() {
+      const canvas = document.getElementById('canvasEscanerFactura');
+      if (!canvas || !estadoEscanerFactura) return;
+      const { workCanvas, workW, workH, puntos, arrastrandoIdx } = estadoEscanerFactura;
+
+      canvas.width = workW;
+      canvas.height = workH;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, workW, workH);
+      ctx.drawImage(workCanvas, 0, 0, workW, workH);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, workW, workH);
+      ctx.moveTo(puntos[0].x, puntos[0].y);
+      for (let i = 1; i < puntos.length; i++) {
+        ctx.lineTo(puntos[i].x, puntos[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+      ctx.fill('evenodd');
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(puntos[0].x, puntos[0].y);
+      for (let i = 1; i < puntos.length; i++) {
+        ctx.lineTo(puntos[i].x, puntos[i].y);
+      }
+      ctx.closePath();
+      ctx.lineWidth = Math.max(2, Math.round(Math.min(workW, workH) * 0.004));
+      ctx.strokeStyle = '#38bdf8';
+      ctx.stroke();
+
+      const radio = Math.max(10, Math.round(Math.min(workW, workH) * 0.022));
+      puntos.forEach((pt, idx) => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, radio, 0, Math.PI * 2);
+        ctx.fillStyle = idx === arrastrandoIdx ? '#10b981' : '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function obtenerCoordenadasEnCanvas(canvas, evento) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { x: 0, y: 0 };
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        x: Math.max(0, Math.min(canvas.width, (evento.clientX - rect.left) * scaleX)),
+        y: Math.max(0, Math.min(canvas.height, (evento.clientY - rect.top) * scaleY))
+      };
+    }
+
+    let eventosEscanerRegistrados = false;
+    function configurarEventosEscanerCanvas() {
+      if (eventosEscanerRegistrados) return;
+      const canvas = document.getElementById('canvasEscanerFactura');
+      if (!canvas) return;
+      eventosEscanerRegistrados = true;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!estadoEscanerFactura || estadoEscanerFactura.vistaPreviaActiva) return;
+        const pos = obtenerCoordenadasEnCanvas(canvas, e);
+        const umbral = Math.max(24, Math.min(estadoEscanerFactura.workW, estadoEscanerFactura.workH) * 0.06);
+        let mejorIdx = -1;
+        let mejorDist = umbral;
+
+        estadoEscanerFactura.puntos.forEach((pt, idx) => {
+          const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
+          if (d <= mejorDist) {
+            mejorDist = d;
+            mejorIdx = idx;
+          }
+        });
+
+        if (mejorIdx !== -1) {
+          estadoEscanerFactura.arrastrandoIdx = mejorIdx;
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          dibujarLienzoEscaner();
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!estadoEscanerFactura || estadoEscanerFactura.arrastrandoIdx === -1) return;
+        const pos = obtenerCoordenadasEnCanvas(canvas, e);
+        estadoEscanerFactura.puntos[estadoEscanerFactura.arrastrandoIdx] = pos;
+        dibujarLienzoEscaner();
+      });
+
+      const soltarPuntero = (e) => {
+        if (!estadoEscanerFactura) return;
+        if (estadoEscanerFactura.arrastrandoIdx !== -1) {
+          estadoEscanerFactura.arrastrandoIdx = -1;
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          dibujarLienzoEscaner();
+        }
+      };
+
+      canvas.addEventListener('pointerup', soltarPuntero);
+      canvas.addEventListener('pointercancel', soltarPuntero);
+    }
+
+    function resolverHomografiaInversa(srcPts, dstW, dstH) {
+      const dstPts = [
+        { x: 0, y: 0 },
+        { x: dstW, y: 0 },
+        { x: dstW, y: dstH },
+        { x: 0, y: dstH }
+      ];
+      const A = [];
+      const b = [];
+      for (let i = 0; i < 4; i++) {
+        const u = dstPts[i].x;
+        const v = dstPts[i].y;
+        const x = srcPts[i].x;
+        const y = srcPts[i].y;
+        A.push([u, v, 1, 0, 0, 0, -x * u, -x * v]);
+        b.push(x);
+        A.push([0, 0, 0, u, v, 1, -y * u, -y * v]);
+        b.push(y);
+      }
+      const n = 8;
+      for (let col = 0; col < n; col++) {
+        let pivote = col;
+        for (let row = col + 1; row < n; row++) {
+          if (Math.abs(A[row][col]) > Math.abs(A[pivote][col])) {
+            pivote = row;
+          }
+        }
+        if (Math.abs(A[pivote][col]) < 1e-10) return null;
+        [A[col], A[pivote]] = [A[pivote], A[col]];
+        [b[col], b[pivote]] = [b[pivote], b[col]];
+
+        for (let row = col + 1; row < n; row++) {
+          const factor = A[row][col] / A[col][col];
+          b[row] -= factor * b[col];
+          for (let k = col; k < n; k++) {
+            A[row][k] -= factor * A[col][k];
+          }
+        }
+      }
+      const h = new Array(n).fill(0);
+      for (let row = n - 1; row >= 0; row--) {
+        let suma = b[row];
+        for (let k = row + 1; k < n; k++) {
+          suma -= A[row][k] * h[k];
+        }
+        h[row] = suma / A[row][row];
+      }
+      return h;
+    }
+
+    function aplicarRealceLegibilidadSuave(ctx, w, h) {
+      try {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const contraste = 1.08;
+        const brillo = 2;
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = Math.max(0, Math.min(255, (d[i] - 128) * contraste + 128 + brillo));
+          d[i + 1] = Math.max(0, Math.min(255, (d[i + 1] - 128) * contraste + 128 + brillo));
+          d[i + 2] = Math.max(0, Math.min(255, (d[i + 2] - 128) * contraste + 128 + brillo));
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch (_) {}
+    }
+
+    function generarFacturaJpgProcesada() {
+      if (!estadoEscanerFactura) return null;
+      const st = estadoEscanerFactura;
+
+      const baseRotCanvas = document.createElement('canvas');
+      const natW = st.imgEl.naturalWidth || st.imgEl.width || 1;
+      const natH = st.imgEl.naturalHeight || st.imgEl.height || 1;
+
+      const maxDimSalida = 2000;
+      const esRot90o270 = (st.rotacion % 180) !== 0;
+      const preW = esRot90o270 ? natH : natW;
+      const preH = esRot90o270 ? natW : natH;
+      const ratioSinAmpliar = Math.min(1, maxDimSalida / Math.max(preW, preH));
+      const outFullW = Math.max(1, Math.round(preW * ratioSinAmpliar));
+      const outFullH = Math.max(1, Math.round(preH * ratioSinAmpliar));
+
+      baseRotCanvas.width = outFullW;
+      baseRotCanvas.height = outFullH;
+      const bCtx = baseRotCanvas.getContext('2d');
+      bCtx.save();
+      bCtx.translate(outFullW / 2, outFullH / 2);
+      bCtx.rotate((st.rotacion * Math.PI) / 180);
+      if (esRot90o270) {
+        bCtx.drawImage(st.imgEl, -outFullH / 2, -outFullW / 2, outFullH, outFullW);
+      } else {
+        bCtx.drawImage(st.imgEl, -outFullW / 2, -outFullH / 2, outFullW, outFullH);
+      }
+      bCtx.restore();
+
+      const sx = outFullW / st.workW;
+      const sy = outFullH / st.workH;
+      const [tl, tr, br, bl] = st.puntos.map((p) => ({ x: p.x * sx, y: p.y * sy }));
+
+      const anchoSup = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      const anchoInf = Math.hypot(br.x - bl.x, br.y - bl.y);
+      const altoIzq = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+      const altoDer = Math.hypot(br.x - tr.x, br.y - tr.y);
+
+      let destW = Math.max(20, Math.round((anchoSup + anchoInf) / 2));
+      let destH = Math.max(20, Math.round((altoIzq + altoDer) / 2));
+
+      const maxLado = Math.max(destW, destH);
+      if (maxLado > maxDimSalida) {
+        const fRed = maxDimSalida / maxLado;
+        destW = Math.max(20, Math.round(destW * fRed));
+        destH = Math.max(20, Math.round(destH * fRed));
+      }
+
+      const srcData = bCtx.getImageData(0, 0, outFullW, outFullH).data;
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = destW;
+      outCanvas.height = destH;
+      const oCtx = outCanvas.getContext('2d');
+      const outImgData = oCtx.createImageData(destW, destH);
+      const dstData = outImgData.data;
+
+      const H = resolverHomografiaInversa([tl, tr, br, bl], destW, destH);
+
+      if (H) {
+        const [h0, h1, h2, h3, h4, h5, h6, h7] = H;
+        for (let v = 0; v < destH; v++) {
+          for (let u = 0; u < destW; u++) {
+            const denom = h6 * u + h7 * v + 1;
+            const px = (h0 * u + h1 * v + h2) / denom;
+            const py = (h3 * u + h4 * v + h5) / denom;
+
+            const x0 = Math.floor(px);
+            const y0 = Math.floor(py);
+            const idxDst = (v * destW + u) * 4;
+
+            if (x0 < 0 || y0 < 0 || x0 >= outFullW - 1 || y0 >= outFullH - 1) {
+              dstData[idxDst] = 255;
+              dstData[idxDst + 1] = 255;
+              dstData[idxDst + 2] = 255;
+              dstData[idxDst + 3] = 255;
+              continue;
+            }
+
+            const dx = px - x0;
+            const dy = py - y0;
+            const i00 = (y0 * outFullW + x0) * 4;
+            const i10 = i00 + 4;
+            const i01 = ((y0 + 1) * outFullW + x0) * 4;
+            const i11 = i01 + 4;
+
+            for (let c = 0; c < 3; c++) {
+              const top = srcData[i00 + c] * (1 - dx) + srcData[i10 + c] * dx;
+              const bot = srcData[i01 + c] * (1 - dx) + srcData[i11 + c] * dx;
+              dstData[idxDst + c] = Math.round(top * (1 - dy) + bot * dy);
+            }
+            dstData[idxDst + 3] = 255;
+          }
+        }
+        oCtx.putImageData(outImgData, 0, 0);
+      } else {
+        const minX = Math.max(0, Math.floor(Math.min(tl.x, bl.x)));
+        const minY = Math.max(0, Math.floor(Math.min(tl.y, tr.y)));
+        const maxX = Math.min(outFullW, Math.ceil(Math.max(tr.x, br.x)));
+        const maxY = Math.min(outFullH, Math.ceil(Math.max(bl.y, br.y)));
+        oCtx.drawImage(
+          baseRotCanvas,
+          minX,
+          minY,
+          Math.max(1, maxX - minX),
+          Math.max(1, maxY - minY),
+          0,
+          0,
+          destW,
+          destH
+        );
+      }
+
+      aplicarRealceLegibilidadSuave(oCtx, destW, destH);
+
+      const calidades = [0.90, 0.85, 0.80, 0.74];
+      let lienzoActual = outCanvas;
+      let dataUrlFinal = '';
+      let tamanoEstimado = Infinity;
+
+      for (let pasadasEscala = 0; pasadasEscala < 3; pasadasEscala++) {
+        for (const q of calidades) {
+          const urlCand = lienzoActual.toDataURL('image/jpeg', q);
+          const base64Part = urlCand.split(',')[1] || '';
+          const bytesEst = Math.round((base64Part.length * 3) / 4);
+          dataUrlFinal = urlCand;
+          tamanoEstimado = bytesEst;
+          if (bytesEst <= LIMITE_BYTES_FACTURA_FINAL) {
+            break;
+          }
+        }
+        if (tamanoEstimado <= LIMITE_BYTES_FACTURA_FINAL) break;
+
+        const sigCanvas = document.createElement('canvas');
+        sigCanvas.width = Math.max(300, Math.round(lienzoActual.width * 0.82));
+        sigCanvas.height = Math.max(300, Math.round(lienzoActual.height * 0.82));
+        sigCanvas.getContext('2d').drawImage(lienzoActual, 0, 0, sigCanvas.width, sigCanvas.height);
+        lienzoActual = sigCanvas;
+      }
+
+      const blobFinal = dataUrlToBlob(dataUrlFinal, 'image/jpeg');
+      const tamanoFinal = blobFinal ? blobFinal.size : tamanoEstimado;
+      const baseNombre = String(st.origen.nombre || 'factura').replace(/\.[^/.]+$/, '');
+      const fileFinal = blobFinal
+        ? new File([blobFinal], `${baseNombre}_escaneada.jpg`, { type: 'image/jpeg' })
+        : null;
+
+      return {
+        nombre: `${baseNombre}_escaneada.jpg`,
+        tipo: 'image/jpeg',
+        tamano: tamanoFinal,
+        dataUrl: dataUrlFinal,
+        file: fileFinal || blobFinal,
+        excedeLimite6Mb: tamanoFinal > LIMITE_BYTES_FACTURA_FINAL,
+        originalSnapshot: st.origen
+      };
+    }
+
+    function alternarVistaPreviaEscaneo() {
+      if (!estadoEscanerFactura) return;
+      const st = estadoEscanerFactura;
+      const panelPrev = document.getElementById('panelVistaPreviaEscaneada');
+      const canvas = document.getElementById('canvasEscanerFactura');
+      const imgPrev = document.getElementById('imgVistaPreviaEscaneada');
+      const lblInfo = document.getElementById('infoTamanoVistaPreviaEscaneo');
+      const btnPrev = document.getElementById('btnAlternarVistaPreviaEscaneo');
+
+      if (!st.vistaPreviaActiva) {
+        const res = generarFacturaJpgProcesada();
+        if (!res || !res.dataUrl) {
+          mostrarMensaje("No se pudo generar la vista previa.", "⚠️", 2500);
+          return;
+        }
+        st.resultadoPrevia = res;
+        st.vistaPreviaActiva = true;
+        if (imgPrev) imgPrev.src = res.dataUrl;
+        if (lblInfo) {
+          const mb = (res.tamano / (1024 * 1024)).toFixed(2);
+          lblInfo.textContent = `JPG · ${mb} MB${res.excedeLimite6Mb ? ' (Supera 6 MB)' : ' (Dentro de 6 MB)'}`;
+        }
+        if (canvas) canvas.classList.add('hidden');
+        if (panelPrev) panelPrev.classList.remove('hidden');
+        if (btnPrev) btnPrev.textContent = '✂️ Ajustar esquinas';
+      } else {
+        st.vistaPreviaActiva = false;
+        if (panelPrev) panelPrev.classList.add('hidden');
+        if (canvas) canvas.classList.remove('hidden');
+        if (btnPrev) btnPrev.textContent = '👁️ Vista previa';
+        dibujarLienzoEscaner();
+      }
+    }
+
+    function confirmarEscaneoFactura() {
+      if (!estadoEscanerFactura) return;
+      const res = estadoEscanerFactura.resultadoPrevia || generarFacturaJpgProcesada();
+      if (!res || !res.dataUrl) {
+        mostrarMensaje("No se pudo procesar la imagen.", "⚠️", 3000);
+        return;
+      }
+      if (res.excedeLimite6Mb) {
+        const mb = (res.tamano / (1024 * 1024)).toFixed(2);
+        mostrarMensaje(
+          `La factura pesa ${mb} MB y supera el límite de 6 MB manteniendo legibilidad. Conserva la imagen original o usa una captura más ligera.`,
+          "⚠️",
+          5000
+        );
+        return;
+      }
+      facturaGastoAdjuntaTemporal = res;
+      actualizarUiFacturaAdjunta();
+      const modal = document.getElementById('modalEscanerFactura');
+      if (modal) modal.classList.add('hidden');
+      estadoEscanerFactura = null;
+      mostrarMensaje("Factura escaneada lista en JPG.", "✅", 2200);
+    }
+
+    function conservarFotografiaOriginalEscaner() {
+      if (!estadoEscanerFactura || !estadoEscanerFactura.origen) return;
+      const orig = estadoEscanerFactura.origen;
+      if ((orig.tamano || 0) > LIMITE_BYTES_FACTURA_FINAL) {
+        const mb = ((orig.tamano || 0) / (1024 * 1024)).toFixed(2);
+        mostrarMensaje(
+          `La foto original pesa ${mb} MB y supera el límite de 6 MB para guardar.`,
+          "⚠️",
+          4500
+        );
+        return;
+      }
+      facturaGastoAdjuntaTemporal = {
+        nombre: orig.nombre,
+        tipo: orig.tipo,
+        tamano: orig.tamano,
+        dataUrl: orig.dataUrl,
+        file: orig.file,
+        originalSnapshot: orig
+      };
+      actualizarUiFacturaAdjunta();
+      const modal = document.getElementById('modalEscanerFactura');
+      if (modal) modal.classList.add('hidden');
+      estadoEscanerFactura = null;
+      mostrarMensaje("Se conservó la fotografía original.", "ℹ️", 2200);
+    }
+
+    function cancelarEscanerFactura() {
+      const modal = document.getElementById('modalEscanerFactura');
+      if (modal) modal.classList.add('hidden');
+      estadoEscanerFactura = null;
+      actualizarUiFacturaAdjunta();
     }
 
     function dataUrlToBlob(dataUrl, tipoFallback = 'image/jpeg') {
