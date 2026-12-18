@@ -7110,75 +7110,256 @@ function fijarEstaSemanaDeposito() {
     }
 
     function detectarBordesFacturaOrientativo(ctx, w, h) {
-      const margenFallback = {
-        tl: { x: w * 0.06, y: h * 0.04 },
-        tr: { x: w * 0.94, y: h * 0.04 },
-        br: { x: w * 0.94, y: h * 0.96 },
-        bl: { x: w * 0.06, y: h * 0.96 }
-      };
+      const marcoSeguroAmplio = [
+        { x: w * 0.04, y: h * 0.025 },
+        { x: w * 0.96, y: h * 0.025 },
+        { x: w * 0.96, y: h * 0.975 },
+        { x: w * 0.04, y: h * 0.975 }
+      ];
       try {
-        if (w < 40 || h < 40) return [margenFallback.tl, margenFallback.tr, margenFallback.br, margenFallback.bl];
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const lum = new Float32Array(w * h);
-        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-          lum[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        if (!ctx || w < 40 || h < 40) return marcoSeguroAmplio;
+        const rgba = ctx.getImageData(0, 0, w, h).data;
+        const nPix = w * h;
+        const lum = new Float32Array(nPix);
+        for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+          lum[p] = 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
         }
 
-        let sumaBorde = 0;
-        let contBorde = 0;
-        const paso = 2;
-        for (let x = 0; x < w; x += paso) {
-          for (let k = 0; k < 6; k++) {
-            const yTop = Math.min(h - 1, k);
-            const yBot = Math.max(0, h - 1 - k);
-            sumaBorde += lum[yTop * w + x] + lum[yBot * w + x];
-            contBorde += 2;
+        // 1. Media local rápida mediante imagen integral (ventana ~25x25) para separar papel de sombras/fondos
+        const radioWin = 12;
+        const strideW = w + 1;
+        const integral = new Float64Array((h + 1) * strideW);
+        for (let y = 1; y <= h; y++) {
+          let rowSum = 0;
+          const rowOff = (y - 1) * w;
+          const intOff = y * strideW;
+          const prevOff = (y - 1) * strideW;
+          for (let x = 1; x <= w; x++) {
+            rowSum += lum[rowOff + (x - 1)];
+            integral[intOff + x] = integral[prevOff + x] + rowSum;
           }
         }
-        for (let y = 0; y < h; y += paso) {
-          for (let k = 0; k < 6; k++) {
-            const xLeft = Math.min(w - 1, k);
-            const xRight = Math.max(0, w - 1 - k);
-            sumaBorde += lum[y * w + xLeft] + lum[y * w + xRight];
-            contBorde += 2;
-          }
-        }
-        const fondoProm = contBorde > 0 ? sumaBorde / contBorde : 128;
 
-        let minX = w, maxX = 0, minY = h, maxY = 0, hits = 0;
-        for (let y = 4; y < h - 4; y += 2) {
-          for (let x = 4; x < w - 4; x += 2) {
-            const val = lum[y * w + x];
-            if (Math.abs(val - fondoProm) > 28) {
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-              hits++;
+        const localDiff = new Float32Array(nPix);
+        const gradMag = new Float32Array(nPix);
+        const gradSamples = [];
+
+        for (let y = 0; y < h; y++) {
+          const y0 = Math.max(0, y - radioWin);
+          const y1 = Math.min(h, y + radioWin + 1);
+          const dyArea = Math.max(1, y1 - y0);
+          for (let x = 0; x < w; x++) {
+            const x0 = Math.max(0, x - radioWin);
+            const x1 = Math.min(w, x + radioWin + 1);
+            const dxArea = Math.max(1, x1 - x0);
+            const suma =
+              integral[y1 * strideW + x1] -
+              integral[y0 * strideW + x1] -
+              integral[y1 * strideW + x0] +
+              integral[y0 * strideW + x0];
+            const mediaLoc = suma / (dxArea * dyArea);
+            const idx = y * w + x;
+            localDiff[idx] = Math.abs(lum[idx] - mediaLoc);
+
+            const gx = (x > 0 && x < w - 1) ? (lum[idx + 1] - lum[idx - 1]) * 0.5 : 0;
+            const gy = (y > 0 && y < h - 1) ? (lum[idx + w] - lum[idx - w]) * 0.5 : 0;
+            const g = Math.hypot(gx, gy);
+            gradMag[idx] = g;
+            if (((x + y) & 3) === 0) gradSamples.push(g);
+          }
+        }
+
+        gradSamples.sort((a, b) => a - b);
+        const gradP72 = gradSamples.length > 0 ? gradSamples[Math.floor(gradSamples.length * 0.72)] : 10;
+
+        // 2. Estimación robusta de fondo en la franja perimetral mediante mediana
+        const franja = Math.max(4, Math.min(20, Math.floor(Math.min(w, h) * 0.04)));
+        const bordeVals = [];
+        for (let x = 0; x < w; x += 2) {
+          for (let k = 0; k < franja; k++) {
+            bordeVals.push(lum[k * w + x]);
+            bordeVals.push(lum[(h - 1 - k) * w + x]);
+          }
+        }
+        for (let y = franja; y < h - franja; y += 2) {
+          for (let k = 0; k < franja; k++) {
+            bordeVals.push(lum[y * w + k]);
+            bordeVals.push(lum[y * w + (w - 1 - k)]);
+          }
+        }
+        bordeVals.sort((a, b) => a - b);
+        const bgMediana = bordeVals.length > 0 ? bordeVals[Math.floor(bordeVals.length * 0.5)] : 128;
+
+        // 3. Máscara de documento que tolera facturas largas/estrechas y papel blanco sobre fondo claro con bordes/contraste local
+        const docMask = new Uint8Array(nPix);
+        const rowDense = new Float32Array(h);
+        const colDense = new Float32Array(w);
+
+        for (let y = 0; y < h; y++) {
+          let rHits = 0;
+          const rOff = y * w;
+          for (let x = 0; x < w; x++) {
+            const idx = rOff + x;
+            const diffFondo = Math.abs(lum[idx] - bgMediana);
+            const esDocumento = (diffFondo > 18) || (localDiff[idx] > 13.5 && gradMag[idx] > gradP72 * 0.85);
+            if (esDocumento) {
+              docMask[idx] = 1;
+              rHits++;
+              colDense[x]++;
             }
           }
+          rowDense[y] = rHits / w;
+        }
+        for (let x = 0; x < w; x++) {
+          colDense[x] = colDense[x] / h;
         }
 
-        const totalMuestras = ((w - 8) / 2) * ((h - 8) / 2);
-        if (hits < totalMuestras * 0.04 || (maxX - minX) < w * 0.25 || (maxY - minY) < h * 0.25) {
-          return [margenFallback.tl, margenFallback.tr, margenFallback.br, margenFallback.bl];
+        const filasValidas = [];
+        const colsValidas = [];
+        for (let y = 0; y < h; y++) {
+          if (rowDense[y] >= 0.07) filasValidas.push(y);
+        }
+        for (let x = 0; x < w; x++) {
+          if (colDense[x] >= 0.07) colsValidas.push(x);
         }
 
-        const padX = Math.max(2, (maxX - minX) * 0.01);
-        const padY = Math.max(2, (maxY - minY) * 0.01);
-        const x0 = Math.max(0, minX - padX);
-        const y0 = Math.max(0, minY - padY);
-        const x1 = Math.min(w, maxX + padX);
-        const y1 = Math.min(h, maxY + padY);
+        // Si no hay suficiente continuidad estructural, devolver marco seguro amplio sin forzar recorte dudoso
+        if (filasValidas.length < h * 0.22 || colsValidas.length < w * 0.10) {
+          return marcoSeguroAmplio;
+        }
 
-        return [
-          { x: x0, y: y0 },
-          { x: x1, y: y0 },
-          { x: x1, y: y1 },
-          { x: x0, y: y1 }
+        const percentilArr = (arr, pFrac) => {
+          if (!arr || arr.length === 0) return 0;
+          const pos = Math.max(0, Math.min(arr.length - 1, Math.floor((arr.length - 1) * pFrac)));
+          return arr[pos];
+        };
+
+        // Prioridad: recorte amplio y seguro (percentiles 2% y 98%) para conservar encabezados, totales y facturas largas
+        let yMin = percentilArr(filasValidas, 0.02);
+        let yMax = percentilArr(filasValidas, 0.98);
+        let xMin = percentilArr(colsValidas, 0.02);
+        let xMax = percentilArr(colsValidas, 0.98);
+
+        const anchoBox = xMax - xMin;
+        const altoBox = yMax - yMin;
+        if (anchoBox < w * 0.12 || altoBox < h * 0.20) {
+          return marcoSeguroAmplio;
+        }
+
+        // 4. Ajuste lineal ponderado de bordes superior, inferior, izquierdo y derecho para capturar inclinación y perspectiva
+        const ajustarRectaBorde = (esHorizontal, rangoInicio, rangoFin, bandaInicio, bandaFin) => {
+          const coordsSec = [];
+          const coordsPri = [];
+          const pesos = [];
+          const lenSec = rangoFin - rangoInicio;
+          if (lenSec < 12) return null;
+          const pasoSec = Math.max(1, Math.floor(lenSec / 28));
+
+          for (let s = rangoInicio; s <= rangoFin; s += pasoSec) {
+            let mejorG = 0;
+            let mejorP = -1;
+            for (let p = bandaInicio; p <= bandaFin; p++) {
+              if (p < 1 || p >= (esHorizontal ? h - 1 : w - 1)) continue;
+              const gVal = esHorizontal ? gradMag[p * w + s] : gradMag[s * w + p];
+              if (gVal > mejorG) {
+                mejorG = gVal;
+                mejorP = p;
+              }
+            }
+            if (mejorP >= 0 && mejorG > Math.max(5.5, gradP72 * 0.7)) {
+              coordsSec.push(s);
+              coordsPri.push(mejorP);
+              pesos.push(mejorG);
+            }
+          }
+
+          if (coordsSec.length < 5) return null;
+
+          let sumW = 0, sumS = 0, sumP = 0;
+          for (let i = 0; i < coordsSec.length; i++) {
+            sumW += pesos[i];
+            sumS += pesos[i] * coordsSec[i];
+            sumP += pesos[i] * coordsPri[i];
+          }
+          if (sumW <= 0) return null;
+          const meanS = sumS / sumW;
+          const meanP = sumP / sumW;
+
+          let num = 0, den = 0;
+          for (let i = 0; i < coordsSec.length; i++) {
+            const ds = coordsSec[i] - meanS;
+            num += pesos[i] * ds * (coordsPri[i] - meanP);
+            den += pesos[i] * ds * ds;
+          }
+          if (den < 1e-3) return { m: 0, b: meanP };
+          const pendiente = num / den;
+          // Evitar pendientes extremas causadas por líneas externas o ruido
+          if (Math.abs(pendiente) > 0.48) return null;
+          return { m: pendiente, b: meanP - pendiente * meanS };
+        };
+
+        const banda = Math.max(5, Math.floor(Math.min(w, h) * 0.065));
+        const rectaSup = ajustarRectaBorde(true, Math.max(0, Math.floor(xMin)), Math.min(w - 1, Math.ceil(xMax)), Math.max(0, Math.floor(yMin - banda)), Math.min(h - 1, Math.floor(yMin + banda)));
+        const rectaInf = ajustarRectaBorde(true, Math.max(0, Math.floor(xMin)), Math.min(w - 1, Math.ceil(xMax)), Math.max(0, Math.floor(yMax - banda)), Math.min(h - 1, Math.ceil(yMax + banda)));
+        const rectaIzq = ajustarRectaBorde(false, Math.max(0, Math.floor(yMin)), Math.min(h - 1, Math.ceil(yMax)), Math.max(0, Math.floor(xMin - banda)), Math.min(w - 1, Math.floor(xMin + banda)));
+        const rectaDer = ajustarRectaBorde(false, Math.max(0, Math.floor(yMin)), Math.min(h - 1, Math.ceil(yMax)), Math.max(0, Math.floor(xMax - banda)), Math.min(w - 1, Math.ceil(xMax + banda)));
+
+        // Margen de seguridad amplio para conservar siempre todo el contenido y evitar recortes
+        const padX = Math.max(4, anchoBox * 0.028);
+        const padY = Math.max(4, altoBox * 0.022);
+
+        let tlX = Math.max(0, xMin - padX);
+        let tlY = Math.max(0, yMin - padY);
+        let trX = Math.min(w, xMax + padX);
+        let trY = Math.max(0, yMin - padY);
+        let brX = Math.min(w, xMax + padX);
+        let brY = Math.min(h, yMax + padY);
+        let blX = Math.max(0, xMin - padX);
+        let blY = Math.min(h, yMax + padY);
+
+        if (rectaSup) {
+          tlY = Math.max(0, Math.min(h * 0.45, rectaSup.m * tlX + rectaSup.b - padY));
+          trY = Math.max(0, Math.min(h * 0.45, rectaSup.m * trX + rectaSup.b - padY));
+        }
+        if (rectaInf) {
+          blY = Math.min(h, Math.max(h * 0.55, rectaInf.m * blX + rectaInf.b + padY));
+          brY = Math.min(h, Math.max(h * 0.55, rectaInf.m * brX + rectaInf.b + padY));
+        }
+        if (rectaIzq) {
+          tlX = Math.max(0, Math.min(w * 0.48, rectaIzq.m * tlY + rectaIzq.b - padX));
+          blX = Math.max(0, Math.min(w * 0.48, rectaIzq.m * blY + rectaIzq.b - padX));
+        }
+        if (rectaDer) {
+          trX = Math.min(w, Math.max(w * 0.52, rectaDer.m * trY + rectaDer.b + padX));
+          brX = Math.min(w, Math.max(w * 0.52, rectaDer.m * brY + rectaDer.b + padX));
+        }
+
+        // Asegurar amplitud ante duda (nunca estrechar por debajo del bounding box seguro)
+        tlX = Math.min(tlX, Math.max(0, xMin - padX * 0.5));
+        blX = Math.min(blX, Math.max(0, xMin - padX * 0.5));
+        trX = Math.max(trX, Math.min(w, xMax + padX * 0.5));
+        brX = Math.max(brX, Math.min(w, xMax + padX * 0.5));
+        tlY = Math.min(tlY, Math.max(0, yMin - padY * 0.5));
+        trY = Math.min(trY, Math.max(0, yMin - padY * 0.5));
+        blY = Math.max(blY, Math.min(h, yMax + padY * 0.5));
+        brY = Math.max(brY, Math.min(h, yMax + padY * 0.5));
+
+        const cuad = [
+          { x: tlX, y: tlY },
+          { x: trX, y: trY },
+          { x: brX, y: brY },
+          { x: blX, y: blY }
         ];
+
+        const anchoFinal = Math.max(trX - tlX, brX - blX);
+        const altoFinal = Math.max(blY - tlY, brY - trY);
+        if (anchoFinal < w * 0.14 || altoFinal < h * 0.22) {
+          return marcoSeguroAmplio;
+        }
+
+        return cuad;
       } catch (_) {
-        return [margenFallback.tl, margenFallback.tr, margenFallback.br, margenFallback.bl];
+        return marcoSeguroAmplio;
       }
     }
 
