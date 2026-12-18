@@ -9334,63 +9334,86 @@ function cambiarPestana(p) {
        const cuerpo = document.getElementById('cuerpoListaClientes');
        if (!cuerpo) return;
 
-       if (!catalogoClientes || catalogoClientes.length === 0) {
-          cuerpo.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No hay clientes registrados.</td></tr>';
-          return;
+       try {
+         if (!Array.isArray(catalogoClientes) || catalogoClientes.length === 0) {
+            cuerpo.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No hay clientes registrados.</td></tr>';
+            return;
+         }
+
+         const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
+         const gruposMap = new Map();
+         catalogoClientes.forEach(c => {
+            if (!c || typeof c !== 'object') return;
+            const clave = `${normalizarTextoBusqueda(c.ruta)}__${normalizarTextoBusqueda(c.nombre)}`;
+            if (!gruposMap.has(clave)) {
+               gruposMap.set(clave, { base: c, maquinas: [] });
+            }
+            gruposMap.get(clave).maquinas.push(c);
+         });
+
+         const filasHtml = Array.from(gruposMap.values()).map(grupo => {
+            try {
+              const c = grupo.base || {};
+              const maquinas = (grupo.maquinas || []).slice().sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+
+              const idHtml = `${escaparHtmlCliente(c.id ?? '')}`;
+
+              const tipoHtml = maquinas.length === 1
+                 ? `${escaparHtmlCliente(c.concepto || '-')}`
+                 : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.concepto || '-')}</div>`).join('');
+
+              const porcHtml = maquinas.length === 1
+                 ? `${escaparHtmlCliente(c.porcentaje ?? 0)}%`
+                 : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.porcentaje ?? 0)}%</div>`).join('');
+
+              let ubicacionBadgeHtml = `<span class="inline-block text-[10px] font-medium text-slate-400 mt-0.5">Sin ubicación</span>`;
+              try {
+                const tieneCoordsFn = (typeof tieneCoordenadasValidasCliente === 'function')
+                  ? tieneCoordenadasValidasCliente
+                  : (item) => item && Number.isFinite(Number(item.latitud)) && Number.isFinite(Number(item.longitud)) && !(Number(item.latitud) === 0 && Number(item.longitud) === 0);
+                const cliConCoord = maquinas.find((m) => tieneCoordsFn(m)) || (tieneCoordsFn(c) ? c : null);
+                const hayUbPendiente = maquinas.some((m) => Boolean(m.ubicacionPendienteSync));
+                if (cliConCoord) {
+                  const latVal = Number(cliConCoord.latitud);
+                  const lngVal = Number(cliConCoord.longitud);
+                  ubicacionBadgeHtml = hayUbPendiente
+                    ? `<button type="button" onclick="abrirMapaCoordenadasCliente(${latVal}, ${lngVal})" title="Abrir en Google Maps (${latVal}, ${lngVal})" class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded mt-0.5 cursor-pointer">📍 Ubicación pendiente de sincronizar</button>`
+                    : `<button type="button" onclick="abrirMapaCoordenadasCliente(${latVal}, ${lngVal})" title="Abrir en Google Maps (${latVal}, ${lngVal})" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded mt-0.5 cursor-pointer">📍 Ver en Maps</button>`;
+                }
+              } catch (_) {}
+
+              let visitaHtml = '';
+              try {
+                if (typeof renderizarIndicadorUltimaVisita === 'function') {
+                  visitaHtml = renderizarIndicadorUltimaVisita(c.nombre, c.ruta) || '';
+                }
+              } catch (_) {}
+
+              const accionesHtml = `<button type="button" onclick="abrirModalEditarInfoCliente(${Number(c.id) || 0})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`;
+
+              return `
+              <tr class="hover:bg-slate-50 border-b border-slate-100 align-middle">
+                <td class="p-2 font-mono text-slate-500 text-[10px]">${idHtml}</td>
+                <td class="p-2 font-bold text-slate-800"><span class="block">${escaparHtmlCliente(c.nombre || '')}</span>${ubicacionBadgeHtml}${visitaHtml}</td>
+                <td class="p-2 font-semibold text-blue-900">${escaparHtmlCliente(c.ruta || '')}</td>
+                <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
+                <td class="p-2 text-center font-black text-rose-600">${porcHtml}</td>
+                <td class="p-2 text-[10px] text-slate-600 truncate max-w-[120px]" title="${escaparHtmlCliente(c.direccion || '')}">${escaparHtmlCliente(c.direccion || '-')}</td>
+                <td class="p-2 text-[10px] text-slate-600">${escaparHtmlCliente(c.sector || '-')}</td>
+                <td class="p-2 text-[10px] text-slate-600">${escaparHtmlCliente(c.provincia || '-')}</td>
+                <td class="p-2 text-[10px] font-semibold text-slate-700">${escaparHtmlCliente(c.representante || '-')}</td>
+                <td class="p-2 text-[10px] text-slate-600">${escaparHtmlCliente(c.telefono || '-')}</td>
+                <td class="p-2 text-center">${accionesHtml}</td>
+              </tr>`;
+            } catch (errFila) {
+              return `<tr class="bg-rose-50/50 border-b border-rose-100"><td colspan="11" class="p-2 text-[11px] text-rose-700">Error al mostrar cliente: ${escaparHtmlCliente(errFila && errFila.message ? errFila.message : 'dato inválido')}</td></tr>`;
+            }
+         });
+
+         cuerpo.innerHTML = filasHtml.join('');
+       } catch (errLista) {
+         cuerpo.innerHTML = `<tr><td colspan="11" class="p-3 text-center text-rose-600 font-bold text-xs">No se pudo cargar la lista de clientes: ${escaparHtmlCliente(errLista && errLista.message ? errLista.message : 'error inesperado')}</td></tr>`;
        }
-
-       // Agrupación únicamente visual por establecimiento (ruta + nombre normalizado)
-       const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
-       const gruposMap = new Map();
-       catalogoClientes.forEach(c => {
-          const clave = `${normalizarTextoBusqueda(c.ruta)}__${normalizarTextoBusqueda(c.nombre)}`;
-          if (!gruposMap.has(clave)) {
-             gruposMap.set(clave, { base: c, maquinas: [] });
-          }
-          gruposMap.get(clave).maquinas.push(c);
-       });
-
-       const filasHtml = Array.from(gruposMap.values()).map(grupo => {
-          const c = grupo.base;
-          const maquinas = grupo.maquinas.slice().sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
-
-          const idHtml = `${c.id}`;
-
-          const tipoHtml = maquinas.length === 1
-             ? `${c.concepto}`
-             : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${m.concepto}</div>`).join('');
-
-          const porcHtml = maquinas.length === 1
-             ? `${c.porcentaje}%`
-             : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${m.porcentaje}%</div>`).join('');
-
-          const cliConCoord = maquinas.find((m) => tieneCoordenadasValidasCliente(m)) || (tieneCoordenadasValidasCliente(c) ? c : null);
-          const hayUbPendiente = maquinas.some((m) => Boolean(m.ubicacionPendienteSync));
-          const ubicacionBadgeHtml = cliConCoord
-            ? (hayPendiente
-                ? `<button type="button" onclick="abrirMapaCoordenadasCliente(${cliConCoord.latitud}, ${cliConCoord.longitud})" title="Abrir en Google Maps (${cliConCoord.latitud}, ${cliConCoord.longitud})" class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded mt-0.5 cursor-pointer">📍 Ubicación pendiente de sincronizar</button>`
-                : `<button type="button" onclick="abrirMapaCoordenadasCliente(${cliConCoord.latitud}, ${cliConCoord.longitud})" title="Abrir en Google Maps (${cliConCoord.latitud}, ${cliConCoord.longitud})" class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded mt-0.5 cursor-pointer">📍 Ver en Maps</button>`)
-            : `<span class="inline-block text-[10px] font-medium text-slate-400 mt-0.5">Sin ubicación</span>`;
-
-          const accionesHtml = `<button type="button" onclick="abrirModalEditarInfoCliente(${c.id})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`;
-
-          return `
-          <tr class="hover:bg-slate-50 border-b border-slate-100 align-middle">
-            <td class="p-2 font-mono text-slate-500 text-[10px]">${idHtml}</td>
-            <td class="p-2 font-bold text-slate-800"><span class="block">${c.nombre}</span>${ubicacionBadgeHtml}${renderizarIndicadorUltimaVisita(c.nombre, c.ruta)}</td>
-            <td class="p-2 font-semibold text-blue-900">${c.ruta}</td>
-            <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
-            <td class="p-2 text-center font-black text-rose-600">${porcHtml}</td>
-            <td class="p-2 text-[10px] text-slate-600 truncate max-w-[120px]" title="${c.direccion || ''}">${c.direccion || '-'}</td>
-            <td class="p-2 text-[10px] text-slate-600">${c.sector || '-'}</td>
-            <td class="p-2 text-[10px] text-slate-600">${c.provincia || '-'}</td>
-            <td class="p-2 text-[10px] font-semibold text-slate-700">${c.representante || '-'}</td>
-            <td class="p-2 text-[10px] text-slate-600">${c.telefono || '-'}</td>
-            <td class="p-2 text-center">${accionesHtml}</td>
-          </tr>`;
-       });
-
-       cuerpo.innerHTML = filasHtml.join('');
     }
 
     function abrirModalEditarInfoCliente(id) {
