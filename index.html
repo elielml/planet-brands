@@ -7214,11 +7214,13 @@ function fijarEstaSemanaDeposito() {
       if (btnPrev) btnPrev.textContent = '👁️ Vista previa';
 
       const { workW: w, workH: h } = estadoEscanerFactura;
+      const padX = Math.min(12, w * 0.015);
+      const padY = Math.min(12, h * 0.015);
       estadoEscanerFactura.puntos = [
-        { x: 0, y: 0 },
-        { x: w, y: 0 },
-        { x: w, y: h },
-        { x: 0, y: h }
+        { x: padX, y: padY },
+        { x: w - padX, y: padY },
+        { x: w - padX, y: h - padY },
+        { x: padX, y: h - padY }
       ];
       dibujarLienzoEscaner();
     }
@@ -7295,15 +7297,27 @@ function fijarEstaSemanaDeposito() {
       ctx.strokeStyle = '#38bdf8';
       ctx.stroke();
 
-      const radio = Math.max(10, Math.round(Math.min(workW, workH) * 0.022));
+      const rectCanvas = canvas.getBoundingClientRect();
+      const escalaVisual = (rectCanvas && rectCanvas.width > 0) ? (workW / rectCanvas.width) : 1;
+      const radioVisualPx = 13;
+      const radio = Math.max(10, Math.min(28, Math.round(radioVisualPx * escalaVisual)));
+      const grosorBorde = Math.max(2, Math.round(2.5 * escalaVisual));
+      const margenSeguro = radio + grosorBorde + 2;
+
       puntos.forEach((pt, idx) => {
+        const cx = Math.max(margenSeguro, Math.min(workW - margenSeguro, pt.x));
+        const cy = Math.max(margenSeguro, Math.min(workH - margenSeguro, pt.y));
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, radio, 0, Math.PI * 2);
+        ctx.arc(cx, cy, radio, 0, Math.PI * 2);
         ctx.fillStyle = idx === arrastrandoIdx ? '#10b981' : '#ffffff';
         ctx.fill();
-        ctx.lineWidth = 3;
+        ctx.lineWidth = grosorBorde;
         ctx.strokeStyle = '#1e3a8a';
         ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, Math.round(radio * 0.28)), 0, Math.PI * 2);
+        ctx.fillStyle = idx === arrastrandoIdx ? '#ffffff' : '#1e3a8a';
+        ctx.fill();
       });
       ctx.restore();
     }
@@ -7333,8 +7347,16 @@ function fijarEstaSemanaDeposito() {
         let mejorIdx = -1;
         let mejorDist = umbral;
 
+        const rCanv = canvas.getBoundingClientRect();
+        const escVis = (rCanv && rCanv.width > 0) ? (estadoEscanerFactura.workW / rCanv.width) : 1;
+        const radioVis = Math.max(10, Math.min(28, Math.round(13 * escVis)));
+        const margSeg = radioVis + Math.max(2, Math.round(2.5 * escVis)) + 2;
+        const umbralToque = Math.max(26 * escVis, radioVis * 2.2);
+        mejorDist = umbralToque;
         estadoEscanerFactura.puntos.forEach((pt, idx) => {
-          const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
+          const hx = Math.max(margSeg, Math.min(estadoEscanerFactura.workW - margSeg, pt.x));
+          const hy = Math.max(margSeg, Math.min(estadoEscanerFactura.workH - margSeg, pt.y));
+          const d = Math.hypot(hx - pos.x, hy - pos.y);
           if (d <= mejorDist) {
             mejorDist = d;
             mejorIdx = idx;
