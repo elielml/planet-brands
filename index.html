@@ -1971,10 +1971,16 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
           <div>
             <label class="block text-sm font-bold uppercase text-slate-500 mb-1.5">🔍 Buscar Producto</label>
             <input type="text" id="inputBuscarInventario" oninput="alBuscarInventario()" placeholder="Escribe nombre o código..." class="w-full p-3 border rounded-lg text-sm font-bold bg-slate-50 border-slate-300 outline-none focus:bg-white focus:border-blue-500">
+          </div>
+          <div>
+            <label class="block text-sm font-bold uppercase text-slate-500 mb-1.5">Categoría</label>
+            <select id="selectCategoriaInventario" onchange="alFiltrarCategoriaInventario()" class="w-full p-3 border rounded-lg text-sm font-bold bg-slate-50 border-slate-300 outline-none cursor-pointer">
+              <option value="TODAS">Todas las categorías</option>
+            </select>
           </div>
           <div>
             <label class="block text-sm font-bold uppercase text-slate-500 mb-1.5">Ordenar Lista por</label>
@@ -2031,6 +2037,12 @@
                 <label class="text-[11px] font-bold text-slate-500 uppercase">Alerta Mínimo</label>
                 <input type="number" id="invProdMinimo" value="0" min="0" step="any" class="w-full p-2 border rounded-lg text-xs font-bold bg-slate-50 outline-none text-rose-700">
               </div>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase">Categoría</label>
+              <select id="invProdCategoria" class="w-full p-2 border rounded-lg text-xs font-bold bg-slate-50 outline-none focus:border-blue-600">
+                <option value="">Sin categoría</option>
+              </select>
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase">Observaciones</label>
@@ -10355,6 +10367,80 @@ function cambiarPestana(p) {
       ? BUCKET_FACTURAS_PB
       : ((typeof BUCKET_FIRMAS_PB !== 'undefined' && BUCKET_FIRMAS_PB) ? BUCKET_FIRMAS_PB : 'firmas-planet-brands');
     const INV_META_KEY = 'pb_inventario_fotos_v1';
+    const INV_CATS_META_KEY = 'pb_inventario_categorias_v1';
+    const CATEGORIAS_INVENTARIO_BASE = [
+      'Dulces',
+      'Juguetes',
+      'Juguetes a consignación',
+      'Kiddie rides',
+      'Máquinas de peluches',
+      'Máquinas dispensadoras',
+      'Muebles',
+      'Peluches',
+      'Piezas de máquinas'
+    ].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+    function leerMapaCategoriasInventario() {
+      try {
+        const raw = localStorage.getItem(INV_CATS_META_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function guardarCategoriaInventarioLocal(prodId, categoria) {
+      if (!prodId) return;
+      const mapa = leerMapaCategoriasInventario();
+      const key = String(prodId);
+      const val = String(categoria || '').trim();
+      if (val) {
+        mapa[key] = val;
+      } else {
+        delete mapa[key];
+      }
+      try { localStorage.setItem(INV_CATS_META_KEY, JSON.stringify(mapa)); } catch (_) {}
+    }
+
+    function obtenerCategoriaProducto(p) {
+      if (!p) return '';
+      if (p.categoria && String(p.categoria).trim()) return String(p.categoria).trim();
+      const mapa = leerMapaCategoriasInventario();
+      return String(mapa[String(p.id)] || '').trim();
+    }
+
+    function sincronizarSelectoresCategoriasInventario() {
+      const selFiltro = document.getElementById('selectCategoriaInventario');
+      const selForm = document.getElementById('invProdCategoria');
+
+      const extras = (inventarioGuardado || [])
+        .map(p => obtenerCategoriaProducto(p))
+        .filter(Boolean);
+      const todasOrdenadas = [...new Set([...CATEGORIAS_INVENTARIO_BASE, ...extras])]
+        .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+      if (selFiltro) {
+        const prevFiltro = selFiltro.value || 'TODAS';
+        selFiltro.innerHTML = `<option value="TODAS">Todas las categorías</option>` +
+          todasOrdenadas.map(c => `<option value="${escaparHtmlCliente(c)}">${escaparHtmlCliente(c)}</option>`).join('');
+        const existe = Array.from(selFiltro.options).some(o => o.value === prevFiltro);
+        selFiltro.value = existe ? prevFiltro : 'TODAS';
+      }
+
+      if (selForm) {
+        const prevForm = selForm.value || '';
+        selForm.innerHTML = `<option value="">Sin categoría</option>` +
+          todasOrdenadas.map(c => `<option value="${escaparHtmlCliente(c)}">${escaparHtmlCliente(c)}</option>`).join('');
+        const existeF = Array.from(selForm.options).some(o => o.value === prevForm);
+        selForm.value = existeF ? prevForm : '';
+      }
+    }
+
+    function alFiltrarCategoriaInventario() {
+      limiteInventarioVisible = INV_PAGE_SIZE;
+      renderizarInventario();
+    }
     const INV_PAGE_SIZE = 24;
     let limiteInventarioVisible = INV_PAGE_SIZE;
     let inventarioCargando = false;
@@ -10681,7 +10767,7 @@ function cambiarPestana(p) {
         const { data, error } = await ejecutarConTimeout(
           () => sbClient
             .from('pb_inventario')
-            .select('id,nombre,codigo,unidad_medida,stock,stock_minimo,observaciones,imagen_path,foto_path,creado_por_email')
+            .select('id,nombre,codigo,categoria,unidad_medida,stock,stock_minimo,observaciones,imagen_path,foto_path,creado_por_email')
             .eq('eliminado', false),
           10000
         );
@@ -10696,6 +10782,7 @@ function cambiarPestana(p) {
           inventarioGuardado = data || [];
         }
         window.inventarioGuardado = inventarioGuardado;
+        sincronizarSelectoresCategoriasInventario();
         guardarSnapshotOfflineLocal();
         renderizarInventario();
       } catch (_) {
@@ -10716,13 +10803,21 @@ function cambiarPestana(p) {
       const vacio = document.getElementById('mensajeInventarioVacio');
       const pagWrap = document.getElementById('contenedorPaginacionInventario');
       const btnMas = document.getElementById('btnCargarMasInventario');
+      sincronizarSelectoresCategoriasInventario();
       const query = document.getElementById('inputBuscarInventario').value.trim().toLowerCase();
+      const catSel = document.getElementById('selectCategoriaInventario') ? document.getElementById('selectCategoriaInventario').value : 'TODAS';
       const orden = document.getElementById('selectOrdenInventario').value;
 
-      let filtrados = inventarioGuardado.filter(p =>
-        (p.nombre || '').toLowerCase().includes(query) ||
-        (p.codigo && String(p.codigo).toLowerCase().includes(query))
-      );
+      let filtrados = inventarioGuardado.filter(p => {
+        const matchTexto = (p.nombre || '').toLowerCase().includes(query) ||
+          (p.codigo && String(p.codigo).toLowerCase().includes(query));
+        if (!matchTexto) return false;
+        if (catSel && catSel !== 'TODAS') {
+          const catProd = obtenerCategoriaProducto(p);
+          return catProd.toLowerCase() === catSel.toLowerCase();
+        }
+        return true;
+      });
 
       if (orden === 'AZ') filtrados.sort((a,b) => (a.nombre || '').localeCompare(b.nombre || ''));
       if (orden === 'ZA') filtrados.sort((a,b) => (b.nombre || '').localeCompare(a.nombre || ''));
@@ -10775,7 +10870,10 @@ function cambiarPestana(p) {
                 ${puedeEditarInv ? `<button onclick="abrirModalFormProducto(${p.id})" title="Editar" class="text-blue-500 hover:text-blue-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">⚙️</button>` : ''}
               </div>
             </div>
-            <p class="text-[11px] sm:text-xs text-slate-500 font-mono mb-3">${p.codigo ? 'Ref: '+escaparHtmlCliente(p.codigo) : ''}</p>
+            <div class="flex flex-wrap items-center gap-1.5 mb-3">
+              ${p.codigo ? `<span class="text-[11px] sm:text-xs text-slate-500 font-mono">Ref: ${escaparHtmlCliente(p.codigo)}</span>` : ''}
+              ${obtenerCategoriaProducto(p) ? `<span class="text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded">${escaparHtmlCliente(obtenerCategoriaProducto(p))}</span>` : ''}
+            </div>
             
             <div class="flex items-center gap-2 mb-4">
               <div class="bg-white px-4 py-3 rounded-lg border border-slate-200 flex-1 shadow-inner">
@@ -10841,6 +10939,10 @@ function cambiarPestana(p) {
         document.getElementById('tituloModalProducto').textContent = "Editar Producto";
         document.getElementById('invProdNombre').value = p.nombre;
         document.getElementById('invProdCodigo').value = p.codigo || '';
+        sincronizarSelectoresCategoriasInventario();
+        if (document.getElementById('invProdCategoria')) {
+          document.getElementById('invProdCategoria').value = obtenerCategoriaProducto(p);
+        }
         document.getElementById('invProdMedida').value = p.unidad_medida;
         document.getElementById('invProdObservaciones').value = p.observaciones || '';
         document.getElementById('invProdMinimo').value = p.stock_minimo || 0;
@@ -10850,6 +10952,10 @@ function cambiarPestana(p) {
         document.getElementById('tituloModalProducto').textContent = "Nuevo Producto";
         document.getElementById('invProdNombre').value = '';
         document.getElementById('invProdCodigo').value = '';
+        sincronizarSelectoresCategoriasInventario();
+        if (document.getElementById('invProdCategoria')) {
+          document.getElementById('invProdCategoria').value = '';
+        }
         document.getElementById('invProdMedida').value = 'unidades';
         document.getElementById('invProdObservaciones').value = '';
         document.getElementById('invProdStock').value = 0;
@@ -10866,6 +10972,7 @@ function cambiarPestana(p) {
         const id = document.getElementById('invProdId').value;
         const nombre = document.getElementById('invProdNombre').value.trim();
         const codigo = document.getElementById('invProdCodigo').value.trim();
+        const categoriaSel = document.getElementById('invProdCategoria') ? document.getElementById('invProdCategoria').value.trim() : '';
         const medida = document.getElementById('invProdMedida').value;
         const obs = document.getElementById('invProdObservaciones').value.trim();
         const stockIngresado = Number(document.getElementById('invProdStock').value) || 0;
@@ -10882,19 +10989,26 @@ function cambiarPestana(p) {
         const payload = {
           nombre, codigo, unidad_medida: medida, observaciones: obs, stock_minimo: min, stock: stockIngresado
         };
+        const payloadConCat = { ...payload, categoria: categoriaSel || null };
 
         let prodIdFinal = id ? Number(id) : null;
 
         if (!id) {
-          payload.creado_por = usuarioActual.id;
-          payload.creado_por_email = window.nombreMostrar;
-          const { data, error } = await sbClient.from('pb_inventario').insert(payload).select().single();
-          if (error) { mostrarMensaje("Error al crear: " + error.message, "❌"); return; }
-          prodIdFinal = data.id;
+          payloadConCat.creado_por = usuarioActual.id;
+          payloadConCat.creado_por_email = window.nombreMostrar;
+          let resIns = await sbClient.from('pb_inventario').insert(payloadConCat).select().single();
+          if (resIns.error && /categoria|column|schema cache/i.test(String(resIns.error.message || ''))) {
+            payload.creado_por = usuarioActual.id;
+            payload.creado_por_email = window.nombreMostrar;
+            resIns = await sbClient.from('pb_inventario').insert(payload).select().single();
+          }
+          if (resIns.error) { mostrarMensaje("Error al crear: " + resIns.error.message, "❌"); return; }
+          prodIdFinal = resIns.data.id;
+          guardarCategoriaInventarioLocal(prodIdFinal, categoriaSel);
           
           if (stockIngresado > 0) {
              await sbClient.from('pb_movimientos_inventario').insert({
-                producto_id: data.id, producto_nombre: nombre, tipo_movimiento: 'ENTRADA',
+                producto_id: resIns.data.id, producto_nombre: nombre, tipo_movimiento: 'ENTRADA',
                 cantidad_anterior: 0, cantidad_movimiento: stockIngresado, cantidad_resultante: stockIngresado,
                 motivo: 'Inventario Inicial', usuario_id: usuarioActual.id, usuario_email: window.nombreMostrar
              });
@@ -10903,8 +11017,12 @@ function cambiarPestana(p) {
           const prodAnterior = inventarioGuardado.find(i => i.id === Number(id));
           const stockAnterior = prodAnterior ? (Number(prodAnterior.stock) || 0) : stockIngresado;
           
-          const { error } = await sbClient.from('pb_inventario').update(payload).eq('id', id);
-          if (error) { mostrarMensaje("Error al actualizar: " + error.message, "❌"); return; }
+          let resUpd = await sbClient.from('pb_inventario').update(payloadConCat).eq('id', id);
+          if (resUpd.error && /categoria|column|schema cache/i.test(String(resUpd.error.message || ''))) {
+            resUpd = await sbClient.from('pb_inventario').update(payload).eq('id', id);
+          }
+          if (resUpd.error) { mostrarMensaje("Error al actualizar: " + resUpd.error.message, "❌"); return; }
+          guardarCategoriaInventarioLocal(id, categoriaSel);
 
           if (stockIngresado !== stockAnterior) {
               await sbClient.from('pb_movimientos_inventario').insert({
