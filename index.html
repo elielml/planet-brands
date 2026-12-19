@@ -1104,9 +1104,10 @@
               </div>
               <div>
                 <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Categoría</label>
-                <select id="gastoCategoria" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+                <select id="gastoCategoria" onchange="autoCompletarConceptoGasto('dep')" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
                   <option value="Ayudantes">Ayudantes</option>
                   <option value="Compra de productos">Compra de productos</option>
+                  <option value="Dieta">Dieta</option>
                   <option value="Gasolina">Gasolina</option>
                   <option value="Mantenimiento de vehículos">Mantenimiento de vehículos</option>
                   <option value="Materiales">Materiales</option>
@@ -1671,7 +1672,7 @@
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Categoría</label>
-              <select id="adminGastoCategoria" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none"></select>
+              <select id="adminGastoCategoria" onchange="autoCompletarConceptoGasto('admin')" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none"></select>
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tipo de Pago</label>
@@ -1988,8 +1989,12 @@
       </div>
 
       <!-- LISTA DE PRODUCTOS -->
+      <input type="file" id="invFotoRapidaInput" accept="image/*" onchange="alSeleccionarFotoRapidaInventario(this)" class="hidden">
       <div id="contenedorTarjetasInventario" class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <!-- Renderizado desde JS -->
+      </div>
+      <div id="contenedorPaginacionInventario" class="hidden flex justify-center pt-1">
+        <button type="button" id="btnCargarMasInventario" onclick="mostrarMasProductosInventario()" class="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-black uppercase rounded-xl shadow transition cursor-pointer"></button>
       </div>
       <p id="mensajeInventarioVacio" class="text-center py-6 text-xs text-slate-400 hidden font-medium">No se encontraron productos.</p>
 
@@ -2030,6 +2035,19 @@
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase">Observaciones</label>
               <input type="text" id="invProdObservaciones" class="w-full p-2 border rounded-lg text-xs bg-slate-50 outline-none">
+            </div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="invProdFotoFile" class="text-[11px] font-bold text-slate-600 uppercase cursor-pointer">📷 Fotografía del producto (opcional)</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btnInvQuitarFotoModal" onclick="quitarFotoModalInventario()" class="hidden text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Quitar</button>
+                </div>
+              </div>
+              <input type="file" id="invProdFotoFile" accept="image/*" onchange="alSeleccionarFotoModalInventario(this)" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border file:border-slate-300 file:text-[11px] file:font-bold file:bg-white file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
+              <div id="invProdFotoPreviewWrap" class="hidden flex items-center gap-2.5 pt-1">
+                <img id="invProdFotoPreviewImg" alt="Vista previa" class="w-14 h-14 rounded-lg object-cover border border-slate-300 bg-white shrink-0">
+                <span id="invProdFotoPreviewEstado" class="text-[11px] font-semibold text-slate-600 truncate"></span>
+              </div>
             </div>
             <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button type="button" onclick="cerrarModal('modalFormProducto')" class="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs uppercase">Cancelar</button>
@@ -4541,6 +4559,32 @@ function formatearFechaDMY(fechaStr) {
           });
         });
 
+        function inferirCategoriaGastoHistorico(g, metaLocal) {
+          if (g && g.categoria && String(g.categoria).trim()) {
+            return String(g.categoria).trim();
+          }
+          if (metaLocal && metaLocal.categoria && String(metaLocal.categoria).trim()) {
+            return String(metaLocal.categoria).trim();
+          }
+          const txt = normalizarTextoBusqueda(g && g.concepto ? g.concepto : '');
+          if (/\b(ayudante|ayudantes|pago de ayudante|jornal)\b/.test(txt)) {
+            return 'Ayudantes';
+          }
+          if (/\b(dieta|comida|almuerzo|cena|desayuno)\b/.test(txt)) {
+            return 'Dieta';
+          }
+          if (/\b(tapado de goma|goma|gomas|neumatico|neumaticos|ponchera|mecanico|taller|aceite|freno|frenos|bateria|mantenimiento|vehiculo|vehiculos|repuesto|repuestos)\b/.test(txt)) {
+            return 'Mantenimiento de vehículos';
+          }
+          if (/\b(gasolina|combustible|gasoil|diesel|bomba)\b/.test(txt)) {
+            return 'Gasolina';
+          }
+          if (/\b(peaje|peajes)\b/.test(txt)) {
+            return 'Peaje';
+          }
+          return 'Materiales';
+        }
+
         const idsGasVistos = new Set();
         const mapaMetaGastos = leerMapaMetaGastos();
         gastosGuardados = [];
@@ -4549,6 +4593,7 @@ function formatearFechaDMY(fechaStr) {
           if (idsGasVistos.has(claveGas)) return;
           idsGasVistos.add(claveGas);
           const metaLocal = mapaMetaGastos[claveGas] || (g.id_operacion ? mapaMetaGastos[String(g.id_operacion)] : null) || {};
+          const categoriaResuelta = inferirCategoriaGastoHistorico(g, metaLocal);
           const metaFac = metaLocal.factura || null;
           const rutaRemota = g.factura_path || (metaFac && metaFac.storagePath) || null;
           const facturaCombinada = (rutaRemota || (metaFac && metaFac.dataUrl))
@@ -4563,13 +4608,13 @@ function formatearFechaDMY(fechaStr) {
             : null;
           if (facturaCombinada && facturaCombinada.storagePath) {
             guardarMetaGastoLocal(claveGas, {
-              categoria: g.categoria || metaLocal.categoria || 'Gasolina',
+              categoria: categoriaResuelta,
               tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
               factura: facturaCombinada
             });
             if (g.id_operacion) {
               guardarMetaGastoLocal(g.id_operacion, {
-                categoria: g.categoria || metaLocal.categoria || 'Gasolina',
+                categoria: categoriaResuelta,
                 tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
                 factura: facturaCombinada
               });
@@ -4578,7 +4623,7 @@ function formatearFechaDMY(fechaStr) {
           gastosGuardados.push({
             id: g.id,
             id_operacion: g.id_operacion || null,
-            categoria: g.categoria || metaLocal.categoria || 'Gasolina',
+            categoria: categoriaResuelta,
             tipoPago: g.tipo_pago || g.tipoPago || metaLocal.tipoPago || 'Efectivo',
             factura: facturaCombinada,
             concepto: g.concepto,
@@ -5888,7 +5933,6 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             `<button type="button" role="option" data-pb-cliente-opcion="${escaparHtmlCliente(item.nombre)}" aria-selected="${esSeleccionado ? 'true' : 'false'}" onpointerdown="event.preventDefault()" onclick="seleccionarClienteDropdown(this.getAttribute('data-pb-cliente-opcion'))" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm transition cursor-pointer ${esActivo ? 'bg-blue-100 text-blue-950' : esSeleccionado ? 'bg-blue-50 text-blue-950' : 'bg-white hover:bg-blue-50/70 text-slate-800'}">
               <span class="min-w-0 flex-1">
                 <span class="font-bold truncate block">${escaparHtmlCliente(item.nombre)}</span>
-                ${renderizarIndicadorUltimaVisita(item.nombre, rutaActual)}
               </span>
               <span class="text-[11px] font-semibold text-slate-500 shrink-0">${escaparHtmlCliente(resumenMaquina)}</span>
             </button>`
@@ -9009,12 +9053,27 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
       if (hoy.getDate() < fechaVisita.getDate()) meses -= 1;
       meses = Math.max(1, meses);
 
+      const fechaAncla = new Date(fechaVisita.getFullYear(), fechaVisita.getMonth() + meses, fechaVisita.getDate());
+      const diasRestantes = Math.max(0, Math.floor((hoy - fechaAncla) / (1000 * 60 * 60 * 24)));
+      const semanasRestantes = Math.floor(diasRestantes / 7);
+
       if (meses < 12) {
-        return meses === 1 ? 'Hace 1 mes' : `Hace ${meses} meses`;
+        const txtMeses = meses === 1 ? '1 mes' : `${meses} meses`;
+        if (semanasRestantes >= 1) {
+          const txtSemanas = semanasRestantes === 1 ? '1 semana' : `${semanasRestantes} semanas`;
+          return `Hace ${txtMeses} y ${txtSemanas}`;
+        }
+        return `Hace ${txtMeses}`;
       }
 
       const anios = Math.max(1, Math.floor(meses / 12));
-      return anios === 1 ? 'Hace 1 año' : `Hace ${anios} años`;
+      const mesesExtra = meses % 12;
+      const txtAnios = anios === 1 ? '1 año' : `${anios} años`;
+      if (mesesExtra >= 1) {
+        const txtMesExtra = mesesExtra === 1 ? '1 mes' : `${mesesExtra} meses`;
+        return `Hace ${txtAnios} y ${txtMesExtra}`;
+      }
+      return `Hace ${txtAnios}`;
     }
 
     function renderizarIndicadorUltimaVisita(nombreCliente, rutaNombre = null) {
@@ -9565,6 +9624,7 @@ function cambiarPestana(p) {
     const CATEGORIAS_GASTOS_BASE = [
       'Ayudantes',
       'Compra de productos',
+      'Dieta',
       'Gasolina',
       'Mantenimiento de vehículos',
       'Materiales',
@@ -9581,6 +9641,12 @@ function cambiarPestana(p) {
           if (parsed && Array.isArray(parsed.activas)) {
             categoriasGastosActivas = parsed.activas.slice();
             categoriasGastosDesactivadas = Array.isArray(parsed.desactivadas) ? parsed.desactivadas.slice() : [];
+            CATEGORIAS_GASTOS_BASE.forEach(cBase => {
+              const normBase = normalizarTextoBusqueda(cBase);
+              const yaEsta = [...categoriasGastosActivas, ...categoriasGastosDesactivadas]
+                .some(item => normalizarTextoBusqueda(item) === normBase);
+              if (!yaEsta) categoriasGastosActivas.push(cBase);
+            });
             return;
           }
         }
@@ -9596,6 +9662,22 @@ function cambiarPestana(p) {
           desactivadas: categoriasGastosDesactivadas
         }));
       } catch (_) {}
+    }
+
+    function autoCompletarConceptoGasto(origen) {
+      const esAdmin = origen === 'admin';
+      const selCat = document.getElementById(esAdmin ? 'adminGastoCategoria' : 'gastoCategoria');
+      const inpCon = document.getElementById(esAdmin ? 'adminGastoConcepto' : 'gastoConcepto');
+      if (!selCat || !inpCon) return;
+      const catNorm = normalizarTextoBusqueda(selCat.value);
+      const valActual = inpCon.value.trim();
+      if (catNorm === 'gasolina') {
+        if (!valActual) {
+          inpCon.value = '⛽ Gasolina';
+        }
+      } else if (valActual === '⛽ Gasolina') {
+        inpCon.value = '';
+      }
     }
 
     function sincronizarSelectoresCategoriasGastos() {
@@ -10242,105 +10324,476 @@ function cambiarPestana(p) {
     let inventarioGuardado = Array.isArray(window.inventarioGuardado) ? window.inventarioGuardado : [];
     window.inventarioGuardado = inventarioGuardado;
 
+    const INV_BUCKET = (typeof BUCKET_FACTURAS_PB !== 'undefined' && BUCKET_FACTURAS_PB)
+      ? BUCKET_FACTURAS_PB
+      : ((typeof BUCKET_FIRMAS_PB !== 'undefined' && BUCKET_FIRMAS_PB) ? BUCKET_FIRMAS_PB : 'firmas-planet-brands');
+    const INV_META_KEY = 'pb_inventario_fotos_v1';
+    const INV_PAGE_SIZE = 24;
+    let limiteInventarioVisible = INV_PAGE_SIZE;
+    let inventarioCargando = false;
+    let inventarioFotoPendienteModal = null;
+    let inventarioFotoQuitarModal = false;
+    let inventarioProductoRapidoId = null;
+    const invUrlCache = new Map();
+    const invUrlInflight = new Map();
+    let invObserver = null;
+
+    function leerMapaFotosInventario() {
+      try {
+        const raw = localStorage.getItem(INV_META_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function guardarFotoMetaInventarioLocal(prodId, pathOrNull) {
+      if (!prodId) return;
+      const mapa = leerMapaFotosInventario();
+      const key = String(prodId);
+      if (pathOrNull) {
+        mapa[key] = pathOrNull;
+      } else {
+        delete mapa[key];
+      }
+      try { localStorage.setItem(INV_META_KEY, JSON.stringify(mapa)); } catch (_) {}
+    }
+
+    function obtenerFotoPathProducto(p) {
+      if (!p) return '';
+      const directo = p.imagen_path || p.foto_path || p.foto_url || p.imagen_url || '';
+      if (directo) return String(directo).trim();
+      const mapa = leerMapaFotosInventario();
+      return String(mapa[String(p.id)] || '').trim();
+    }
+
+    function construirRutaStorageInventario(prodId, ext = 'jpg') {
+      const safeExt = (ext || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg';
+      return `inventario/prod_${String(prodId)}_${Date.now()}.${safeExt}`;
+    }
+
+    async function generarMiniaturaOptimizada(file, maxDim = 640, quality = 0.76) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Imagen no válida.'));
+          img.onload = () => {
+            const w = img.naturalWidth || img.width || 1;
+            const h = img.naturalHeight || img.height || 1;
+            const scale = Math.min(1, maxDim / Math.max(w, h));
+            const cw = Math.max(1, Math.round(w * scale));
+            const ch = Math.max(1, Math.round(h * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            canvas.toBlob((blob) => {
+              if (!blob) {
+                reject(new Error('No se pudo optimizar la imagen.'));
+                return;
+              }
+              resolve({
+                blob,
+                ext: 'jpg',
+                mime: 'image/jpeg',
+                previewUrl: URL.createObjectURL(blob)
+              });
+            }, 'image/jpeg', quality);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function subirFotoProductoStorage(prodId, file) {
+      const opt = await generarMiniaturaOptimizada(file, 640, 0.76);
+      const path = construirRutaStorageInventario(prodId, opt.ext);
+      const { error } = await sbClient.storage
+        .from(INV_BUCKET)
+        .upload(path, opt.blob, { contentType: opt.mime, upsert: true });
+      if (error) {
+        throw new Error(error.message || 'Error al subir fotografía a Supabase Storage.');
+      }
+      return path;
+    }
+
+    async function eliminarFotoProductoStorage(path) {
+      if (!path || /^https?:\/\//i.test(path)) return;
+      try {
+        await sbClient.storage.from(INV_BUCKET).remove([path]);
+      } catch (_) {}
+    }
+
+    async function persistirReferenciaFotoProducto(prodId, pathOrNull) {
+      guardarFotoMetaInventarioLocal(prodId, pathOrNull);
+      if (!navigator.onLine) return true;
+      const camposPosibles = ['imagen_path', 'foto_path'];
+      for (const col of camposPosibles) {
+        const upd = {};
+        upd[col] = pathOrNull;
+        const { error } = await sbClient.from('pb_inventario').update(upd).eq('id', prodId);
+        if (!error) return true;
+        if (!/column|does not exist|schema cache/i.test(String(error.message || ''))) {
+          break;
+        }
+      }
+      return Boolean(pathOrNull);
+    }
+
+    async function resolverUrlFotoInventario(path) {
+      if (!path) return '';
+      if (/^https?:\/\//i.test(path)) return path;
+      const cached = invUrlCache.get(path);
+      if (cached && cached.exp > Date.now()) return cached.url;
+      if (invUrlInflight.has(path)) return invUrlInflight.get(path);
+
+      const promesa = (async () => {
+        try {
+          const { data: pub } = sbClient.storage.from(INV_BUCKET).getPublicUrl(path);
+          if (pub && pub.publicUrl) {
+            const { data: signed, error: errSigned } = await sbClient.storage
+              .from(INV_BUCKET)
+              .createSignedUrl(path, 3600);
+            const urlFinal = (!errSigned && signed && signed.signedUrl) ? signed.signedUrl : pub.publicUrl;
+            invUrlCache.set(path, { url: urlFinal, exp: Date.now() + 50 * 60 * 1000 });
+            return urlFinal;
+          }
+        } catch (_) {}
+        return '';
+      })();
+
+      invUrlInflight.set(path, promesa);
+      try {
+        return await promesa;
+      } finally {
+        invUrlInflight.delete(path);
+      }
+    }
+
+    function observarImagenesInventario() {
+      const imgs = Array.from(document.querySelectorAll('img[data-inv-path]'));
+      if (imgs.length === 0) return;
+
+      const cargarImg = async (imgEl) => {
+        if (!imgEl || imgEl.dataset.invLoaded === '1') return;
+        const path = imgEl.dataset.invPath;
+        if (!path) return;
+        imgEl.dataset.invLoaded = '1';
+        const url = await resolverUrlFotoInventario(path);
+        if (url) {
+          imgEl.src = url;
+          imgEl.classList.remove('opacity-0');
+        } else {
+          imgEl.classList.add('hidden');
+          const fallback = imgEl.parentElement && imgEl.parentElement.querySelector('[data-inv-fallback]');
+          if (fallback) fallback.classList.remove('hidden');
+        }
+      };
+
+      if (typeof IntersectionObserver === 'undefined') {
+        imgs.forEach(cargarImg);
+        return;
+      }
+
+      if (invObserver) invObserver.disconnect();
+      invObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            cargarImg(entry.target);
+            invObserver.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '160px 0px' });
+
+      imgs.forEach((imgEl) => invObserver.observe(imgEl));
+    }
+
+    function actualizarPreviewModalInventario() {
+      const wrap = document.getElementById('invProdFotoPreviewWrap');
+      const img = document.getElementById('invProdFotoPreviewImg');
+      const estado = document.getElementById('invProdFotoPreviewEstado');
+      const btnQuitar = document.getElementById('btnInvQuitarFotoModal');
+      if (!wrap || !img || !estado) return;
+
+      const id = document.getElementById('invProdId').value;
+      const prodActual = id ? inventarioGuardado.find(i => String(i.id) === String(id)) : null;
+      const pathActual = prodActual ? obtenerFotoPathProducto(prodActual) : '';
+
+      if (inventarioFotoPendienteModal && inventarioFotoPendienteModal.previewUrl) {
+        img.src = inventarioFotoPendienteModal.previewUrl;
+        wrap.classList.remove('hidden');
+        estado.textContent = 'Nueva fotografía optimizada lista';
+        if (btnQuitar) btnQuitar.classList.remove('hidden');
+        return;
+      }
+
+      if (!inventarioFotoQuitarModal && pathActual) {
+        wrap.classList.remove('hidden');
+        estado.textContent = 'Fotografía actual guardada';
+        resolverUrlFotoInventario(pathActual).then((u) => {
+          if (u && !inventarioFotoPendienteModal && !inventarioFotoQuitarModal) img.src = u;
+        });
+        if (btnQuitar) btnQuitar.classList.remove('hidden');
+        return;
+      }
+
+      img.removeAttribute('src');
+      wrap.classList.add('hidden');
+      estado.textContent = '';
+      if (btnQuitar) btnQuitar.classList.add('hidden');
+    }
+
+    async function alSeleccionarFotoModalInventario(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      try {
+        inventarioFotoPendienteModal = await generarMiniaturaOptimizada(file, 640, 0.76);
+        inventarioFotoQuitarModal = false;
+        actualizarPreviewModalInventario();
+      } catch (err) {
+        mostrarMensaje(err.message || "No se pudo procesar la fotografía.", "⚠️");
+      }
+    }
+
+    function quitarFotoModalInventario() {
+      inventarioFotoPendienteModal = null;
+      inventarioFotoQuitarModal = true;
+      const inp = document.getElementById('invProdFotoFile');
+      if (inp) inp.value = '';
+      actualizarPreviewModalInventario();
+    }
+
+    function solicitarFotoRapidaInventario(prodId) {
+      if (!tienePermiso('editar') && !tienePermiso('crear')) {
+        mostrarMensaje("No tienes permiso para modificar fotografías.", "⛔", 3500);
+        return;
+      }
+      inventarioProductoRapidoId = prodId;
+      const inp = document.getElementById('invFotoRapidaInput');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    async function alSeleccionarFotoRapidaInventario(input) {
+      const file = input && input.files && input.files[0];
+      const prodId = inventarioProductoRapidoId;
+      inventarioProductoRapidoId = null;
+      if (!file || !prodId) return;
+
+      const prod = inventarioGuardado.find(i => String(i.id) === String(prodId));
+      const pathAnterior = prod ? obtenerFotoPathProducto(prod) : '';
+
+      mostrarMensaje("Subiendo fotografía optimizada...", "⏳", 2500);
+      try {
+        const nuevoPath = await subirFotoProductoStorage(prodId, file);
+        await persistirReferenciaFotoProducto(prodId, nuevoPath);
+        if (pathAnterior && pathAnterior !== nuevoPath) {
+          await eliminarFotoProductoStorage(pathAnterior);
+        }
+        if (prod) {
+          prod.imagen_path = nuevoPath;
+          prod.foto_path = nuevoPath;
+        }
+        guardarSnapshotOfflineLocal();
+        renderizarInventario();
+        mostrarMensaje("Fotografía actualizada.", "✅");
+      } catch (err) {
+        mostrarMensaje("No se pudo subir la foto: " + (err.message || err), "❌", 4000);
+      }
+    }
+
+    async function eliminarFotoProductoDirecta(prodId) {
+      if (!tienePermiso('editar')) {
+        mostrarMensaje("No tienes permiso para eliminar fotografías.", "⛔", 3500);
+        return;
+      }
+      const ok = await pedirConfirmacion("¿Deseas eliminar la fotografía de este producto?", "ELIMINAR FOTOGRAFÍA", "🗑️");
+      if (!ok) return;
+
+      const prod = inventarioGuardado.find(i => String(i.id) === String(prodId));
+      const pathAnterior = prod ? obtenerFotoPathProducto(prod) : '';
+
+      try {
+        await persistirReferenciaFotoProducto(prodId, null);
+        if (pathAnterior) await eliminarFotoProductoStorage(pathAnterior);
+        if (prod) {
+          prod.imagen_path = null;
+          prod.foto_path = null;
+        }
+        invUrlCache.delete(pathAnterior);
+        guardarSnapshotOfflineLocal();
+        renderizarInventario();
+        mostrarMensaje("Fotografía eliminada.", "✅");
+      } catch (err) {
+        mostrarMensaje("Error al eliminar fotografía.", "❌");
+      }
+    }
+
     async function cargarInventario(opciones = {}) {
       const silencioso = Boolean(opciones && opciones.silencioso);
+      if (inventarioCargando) return;
       if (!navigator.onLine) {
         renderizarInventario();
         return;
+      }
+      inventarioCargando = true;
+      const contenedor = document.getElementById('contenedorTarjetasInventario');
+      if (!silencioso && contenedor && inventarioGuardado.length === 0) {
+        contenedor.innerHTML = '<div class="col-span-full text-center py-6 text-xs font-bold text-slate-500">⏳ Cargando inventario...</div>';
       }
       try {
         const { data, error } = await ejecutarConTimeout(
           () => sbClient
             .from('pb_inventario')
-            .select('*')
+            .select('id,nombre,codigo,unidad_medida,stock,stock_minimo,observaciones,imagen_path,foto_path,creado_por_email')
             .eq('eliminado', false),
           10000
         );
-        
         if (error) {
-          if (!silencioso) mostrarMensaje("Error al cargar inventario", "❌");
-          return;
+          const fallback = await sbClient.from('pb_inventario').select('*').eq('eliminado', false);
+          if (fallback.error) {
+            if (!silencioso) mostrarMensaje("Error al cargar inventario", "❌");
+            return;
+          }
+          inventarioGuardado = fallback.data || [];
+        } else {
+          inventarioGuardado = data || [];
         }
-        inventarioGuardado = data || [];
         window.inventarioGuardado = inventarioGuardado;
         guardarSnapshotOfflineLocal();
         renderizarInventario();
       } catch (_) {
         if (!silencioso) mostrarMensaje("Sin señal estable: mostrando inventario guardado en el dispositivo.", "📴", 3000);
         renderizarInventario();
+      } finally {
+        inventarioCargando = false;
       }
     }
 
-   function renderizarInventario() {
+    function mostrarMasProductosInventario() {
+      limiteInventarioVisible += INV_PAGE_SIZE;
+      renderizarInventario();
+    }
+
+    function renderizarInventario() {
       const contenedor = document.getElementById('contenedorTarjetasInventario');
       const vacio = document.getElementById('mensajeInventarioVacio');
+      const pagWrap = document.getElementById('contenedorPaginacionInventario');
+      const btnMas = document.getElementById('btnCargarMasInventario');
       const query = document.getElementById('inputBuscarInventario').value.trim().toLowerCase();
       const orden = document.getElementById('selectOrdenInventario').value;
 
-      let filtrados = inventarioGuardado.filter(p => 
-        p.nombre.toLowerCase().includes(query) || 
-        (p.codigo && p.codigo.toLowerCase().includes(query))
+      let filtrados = inventarioGuardado.filter(p =>
+        (p.nombre || '').toLowerCase().includes(query) ||
+        (p.codigo && String(p.codigo).toLowerCase().includes(query))
       );
 
-      if (orden === 'AZ') filtrados.sort((a,b) => a.nombre.localeCompare(b.nombre));
-      if (orden === 'ZA') filtrados.sort((a,b) => b.nombre.localeCompare(a.nombre));
-      if (orden === 'MAX') filtrados.sort((a,b) => b.stock - a.stock);
-      if (orden === 'MIN') filtrados.sort((a,b) => a.stock - b.stock);
+      if (orden === 'AZ') filtrados.sort((a,b) => (a.nombre || '').localeCompare(b.nombre || ''));
+      if (orden === 'ZA') filtrados.sort((a,b) => (b.nombre || '').localeCompare(a.nombre || ''));
+      if (orden === 'MAX') filtrados.sort((a,b) => (Number(b.stock) || 0) - (Number(a.stock) || 0));
+      if (orden === 'MIN') filtrados.sort((a,b) => (Number(a.stock) || 0) - (Number(b.stock) || 0));
 
       document.getElementById('labelTotalInventario').textContent = filtrados.length;
       contenedor.innerHTML = '';
 
       if (filtrados.length === 0) {
         vacio.classList.remove('hidden');
+        if (pagWrap) pagWrap.classList.add('hidden');
         return;
       }
       vacio.classList.add('hidden');
 
-      filtrados.forEach(p => {
+      const visibles = filtrados.slice(0, limiteInventarioVisible);
+      const puedeEditarInv = tienePermiso('editar');
+      const puedeCrearInv = tienePermiso('crear');
+      const fragment = document.createDocumentFragment();
+
+      visibles.forEach(p => {
         const stockNum = Number(p.stock) || 0;
         const minNum = Number(p.stock_minimo) || 0;
-        const alerta = (stockNum <= minNum && minNum > 0) 
-          ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-[11px] font-black uppercase shadow-sm border border-rose-200 ml-2">⚠️ Stock Bajo</span>` 
+        const alerta = (stockNum <= minNum && minNum > 0)
+          ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-[11px] font-black uppercase shadow-sm border border-rose-200 ml-2">⚠️ Stock Bajo</span>`
           : '';
 
-        contenedor.innerHTML += `
-          <div class="bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
-            <div>
-              <div class="flex justify-between items-start mb-2">
-                <h4 class="font-black text-slate-900 text-base sm:text-lg uppercase leading-tight">${p.nombre}</h4>
-                <div class="flex items-center gap-1.5 ml-2">
-                  <button onclick="abrirHistorialInventario(${p.id})" title="Historial" class="text-slate-500 hover:text-slate-800 bg-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">📜</button>
-                  ${tienePermiso('editar') ? `<button onclick="abrirModalFormProducto(${p.id})" title="Editar" class="text-blue-500 hover:text-blue-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">⚙️</button>` : ''}
-                </div>
-              </div>
-              <p class="text-[11px] sm:text-xs text-slate-500 font-mono mb-3">${p.codigo ? 'Ref: '+p.codigo : ''}</p>
-              
-              <div class="flex items-center gap-2 mb-4">
-                <div class="bg-white px-4 py-3 rounded-lg border border-slate-200 flex-1 shadow-inner">
-                   <span class="block text-xs uppercase text-slate-500 font-bold mb-1">Disponible</span>
-                   <div class="flex items-baseline gap-1.5 text-blue-900">
-                     <span class="text-3xl font-black">${stockNum}</span>
-                     <span class="text-sm font-bold lowercase text-slate-600">${p.unidad_medida}</span>
-                     ${alerta}
-                   </div>
-                </div>
+        const fotoPath = obtenerFotoPathProducto(p);
+        const fotoHtml = fotoPath
+          ? `<div class="relative w-full h-36 sm:h-40 mb-3 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center">
+               <img data-inv-path="${escaparHtmlCliente(fotoPath)}" alt="${escaparHtmlCliente(p.nombre)}" loading="lazy" decoding="async" class="w-full h-full object-cover opacity-0 transition-opacity duration-200">
+               <span data-inv-fallback class="hidden text-xs text-slate-400 font-semibold">Sin vista previa</span>
+               ${puedeEditarInv ? `<div class="absolute bottom-1.5 right-1.5 flex gap-1">
+                 <button type="button" onclick="solicitarFotoRapidaInventario(${p.id})" class="bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded-md cursor-pointer">📷 Cambiar</button>
+                 <button type="button" onclick="eliminarFotoProductoDirecta(${p.id})" class="bg-rose-700/85 hover:bg-rose-700 text-white text-[10px] font-bold px-2 py-1 rounded-md cursor-pointer">✕</button>
+               </div>` : ''}
+             </div>`
+          : (puedeEditarInv
+              ? `<button type="button" onclick="solicitarFotoRapidaInventario(${p.id})" class="w-full mb-3 py-2 px-3 rounded-lg border border-dashed border-slate-300 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-500 hover:text-blue-900 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                   <span>📷</span><span>Agregar fotografía</span>
+                 </button>`
+              : '');
+
+        const card = document.createElement('div');
+        card.className = "bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between";
+        card.innerHTML = `
+          <div>
+            ${fotoHtml}
+            <div class="flex justify-between items-start mb-2">
+              <h4 class="font-black text-slate-900 text-base sm:text-lg uppercase leading-tight">${escaparHtmlCliente(p.nombre)}</h4>
+              <div class="flex items-center gap-1.5 ml-2">
+                <button onclick="abrirHistorialInventario(${p.id})" title="Historial" class="text-slate-500 hover:text-slate-800 bg-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">📜</button>
+                ${puedeEditarInv ? `<button onclick="abrirModalFormProducto(${p.id})" title="Editar" class="text-blue-500 hover:text-blue-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">⚙️</button>` : ''}
               </div>
             </div>
+            <p class="text-[11px] sm:text-xs text-slate-500 font-mono mb-3">${p.codigo ? 'Ref: '+escaparHtmlCliente(p.codigo) : ''}</p>
             
-            ${tienePermiso('editar') || tienePermiso('crear') ? `
-            <div class="grid grid-cols-2 gap-3 mt-1 pt-4 border-t border-slate-200">
-              <button onclick="abrirModalMovimiento(${p.id}, 'SALIDA')" class="bg-rose-600 hover:bg-rose-700 text-white font-black text-sm py-3 rounded-lg uppercase shadow-sm flex items-center justify-center gap-1.5 transition">
-                <span>➖</span> Salida
-              </button>
-              <button onclick="abrirModalMovimiento(${p.id}, 'ENTRADA')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm py-3 rounded-lg uppercase shadow-sm flex items-center justify-center gap-1.5 transition">
-                <span>➕</span> Entrada
-              </button>
-            </div>` : ''}
+            <div class="flex items-center gap-2 mb-4">
+              <div class="bg-white px-4 py-3 rounded-lg border border-slate-200 flex-1 shadow-inner">
+                 <span class="block text-xs uppercase text-slate-500 font-bold mb-1">Disponible</span>
+                 <div class="flex items-baseline gap-1.5 text-blue-900">
+                   <span class="text-3xl font-black">${stockNum}</span>
+                   <span class="text-sm font-bold lowercase text-slate-600">${escaparHtmlCliente(p.unidad_medida)}</span>
+                   ${alerta}
+                 </div>
+              </div>
+            </div>
           </div>
+          
+          ${puedeEditarInv || puedeCrearInv ? `
+          <div class="grid grid-cols-2 gap-3 mt-1 pt-4 border-t border-slate-200">
+            <button onclick="abrirModalMovimiento(${p.id}, 'SALIDA')" class="bg-rose-600 hover:bg-rose-700 text-white font-black text-sm py-3 rounded-lg uppercase shadow-sm flex items-center justify-center gap-1.5 transition">
+              <span>➖</span> Salida
+            </button>
+            <button onclick="abrirModalMovimiento(${p.id}, 'ENTRADA')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm py-3 rounded-lg uppercase shadow-sm flex items-center justify-center gap-1.5 transition">
+              <span>➕</span> Entrada
+            </button>
+          </div>` : ''}
         `;
+        fragment.appendChild(card);
       });
+
+      contenedor.appendChild(fragment);
+      observarImagenesInventario();
+
+      if (pagWrap && btnMas) {
+        if (filtrados.length > visibles.length) {
+          pagWrap.classList.remove('hidden');
+          btnMas.textContent = `Mostrar más productos (${visibles.length} de ${filtrados.length})`;
+        } else {
+          pagWrap.classList.add('hidden');
+        }
+      }
     }
+
     function alBuscarInventario() {
+      limiteInventarioVisible = INV_PAGE_SIZE;
       renderizarInventario();
     }
 
@@ -10353,6 +10806,11 @@ function cambiarPestana(p) {
         mostrarMensaje("No tienes permiso para CREAR productos.", "⛔", 3500);
         return;
       }
+      inventarioFotoPendienteModal = null;
+      inventarioFotoQuitarModal = false;
+      const inpFoto = document.getElementById('invProdFotoFile');
+      if (inpFoto) inpFoto.value = '';
+
       document.getElementById('invProdId').value = id || '';
       if (id) {
         const p = inventarioGuardado.find(i => i.id === id);
@@ -10375,6 +10833,7 @@ function cambiarPestana(p) {
         document.getElementById('invProdMinimo').value = 0;
         document.getElementById('bloqueStockInicial').classList.remove('hidden');
       }
+      actualizarPreviewModalInventario();
       document.getElementById('modalFormProducto').classList.remove('hidden');
     }
 
@@ -10401,11 +10860,14 @@ function cambiarPestana(p) {
           nombre, codigo, unidad_medida: medida, observaciones: obs, stock_minimo: min, stock: stockIngresado
         };
 
+        let prodIdFinal = id ? Number(id) : null;
+
         if (!id) {
           payload.creado_por = usuarioActual.id;
           payload.creado_por_email = window.nombreMostrar;
           const { data, error } = await sbClient.from('pb_inventario').insert(payload).select().single();
           if (error) { mostrarMensaje("Error al crear: " + error.message, "❌"); return; }
+          prodIdFinal = data.id;
           
           if (stockIngresado > 0) {
              await sbClient.from('pb_movimientos_inventario').insert({
@@ -10415,9 +10877,8 @@ function cambiarPestana(p) {
              });
           }
         } else {
-          // Si estamos editando y el stock manual cambia, registramos el ajuste
           const prodAnterior = inventarioGuardado.find(i => i.id === Number(id));
-          const stockAnterior = Number(prodAnterior.stock) || 0;
+          const stockAnterior = prodAnterior ? (Number(prodAnterior.stock) || 0) : stockIngresado;
           
           const { error } = await sbClient.from('pb_inventario').update(payload).eq('id', id);
           if (error) { mostrarMensaje("Error al actualizar: " + error.message, "❌"); return; }
@@ -10431,12 +10892,28 @@ function cambiarPestana(p) {
           }
         }
 
+        if (prodIdFinal) {
+          const prodPrev = inventarioGuardado.find(i => String(i.id) === String(prodIdFinal));
+          const pathPrev = prodPrev ? obtenerFotoPathProducto(prodPrev) : '';
+          if (inventarioFotoPendienteModal && inventarioFotoPendienteModal.blob) {
+            const nuevoPath = await subirFotoProductoStorage(prodIdFinal, inventarioFotoPendienteModal.blob);
+            await persistirReferenciaFotoProducto(prodIdFinal, nuevoPath);
+            if (pathPrev && pathPrev !== nuevoPath) await eliminarFotoProductoStorage(pathPrev);
+          } else if (inventarioFotoQuitarModal && pathPrev) {
+            await persistirReferenciaFotoProducto(prodIdFinal, null);
+            await eliminarFotoProductoStorage(pathPrev);
+            invUrlCache.delete(pathPrev);
+          }
+        }
+
+        inventarioFotoPendienteModal = null;
+        inventarioFotoQuitarModal = false;
         cerrarModal('modalFormProducto');
         await cargarInventario();
         mostrarMensaje(id ? "Producto actualizado." : "Producto creado.", "✅");
         
       } catch (error) {
-        mostrarMensaje("Error interno.", "⚠️");
+        mostrarMensaje("Error interno: " + (error && error.message ? error.message : ""), "⚠️");
       }
     }
 
