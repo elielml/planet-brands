@@ -8138,12 +8138,39 @@ function fijarEstaSemanaDeposito() {
         );
         return;
       }
+      const origBytes = Number(
+        (res.originalSnapshot && res.originalSnapshot.tamano) ||
+        (estadoEscanerFactura.origen && estadoEscanerFactura.origen.tamano) ||
+        0
+      );
+      const finalBytes = Number(res.tamano || 0);
+      const fmtSize = (bytes) => {
+        if (!bytes || bytes <= 0) return 'N/D';
+        if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        return `${(bytes / 1024).toFixed(0)} KB`;
+      };
+      let ahorroTxt = '';
+      if (origBytes > 0 && finalBytes > 0) {
+        const diff = origBytes - finalBytes;
+        const pct = Math.round((Math.abs(diff) / origBytes) * 100);
+        if (diff > 0) {
+          ahorroTxt = ` · Ahorro: ${fmtSize(diff)} (-${pct}%)`;
+        } else if (diff < 0) {
+          ahorroTxt = ` · +${fmtSize(Math.abs(diff))} (+${pct}%)`;
+        } else {
+          ahorroTxt = ' · Sin cambio';
+        }
+      }
       facturaGastoAdjuntaTemporal = res;
       actualizarUiFacturaAdjunta();
       const modal = document.getElementById('modalEscanerFactura');
       if (modal) modal.classList.add('hidden');
       estadoEscanerFactura = null;
-      mostrarMensaje("Factura escaneada lista en JPG.", "✅", 2200);
+      mostrarMensaje(
+        `Factura JPG lista. Original: ${fmtSize(origBytes)} → Final: ${fmtSize(finalBytes)}${ahorroTxt}`,
+        "✅",
+        4200
+      );
     }
 
     function conservarFotografiaOriginalEscaner() {
@@ -10729,10 +10756,6 @@ function cambiarPestana(p) {
           ? `<div class="relative w-full h-36 sm:h-40 mb-3 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center">
                <img data-inv-path="${escaparHtmlCliente(fotoPath)}" alt="${escaparHtmlCliente(p.nombre)}" loading="lazy" decoding="async" class="w-full h-full object-cover opacity-0 transition-opacity duration-200">
                <span data-inv-fallback class="hidden text-xs text-slate-400 font-semibold">Sin vista previa</span>
-               ${puedeEditarInv ? `<div class="absolute bottom-1.5 right-1.5 flex gap-1">
-                 <button type="button" onclick="solicitarFotoRapidaInventario(${p.id})" class="bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded-md cursor-pointer">📷 Cambiar</button>
-                 <button type="button" onclick="eliminarFotoProductoDirecta(${p.id})" class="bg-rose-700/85 hover:bg-rose-700 text-white text-[10px] font-bold px-2 py-1 rounded-md cursor-pointer">✕</button>
-               </div>` : ''}
              </div>`
           : (puedeEditarInv
               ? `<button type="button" onclick="solicitarFotoRapidaInventario(${p.id})" class="w-full mb-3 py-2 px-3 rounded-lg border border-dashed border-slate-300 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-500 hover:text-blue-900 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
