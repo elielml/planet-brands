@@ -2315,6 +2315,84 @@
       return Boolean(permisoConsolidadoActual);
     }
 
+    let ultimaValidacionPermisosMs = 0;
+    let validacionPermisosEnCurso = null;
+
+    async function refrescarPermisosUsuarioActual(opciones = {}) {
+      const reevaluarUI = opciones.reevaluarUI !== false;
+      const notificarSiCambio = Boolean(opciones.notificarSiCambio);
+      if (!usuarioActual || !usuarioActual.id) return { ok: false, motivo: 'Sin sesión activa.' };
+
+      if (esSuperAdmin) {
+        ultimaValidacionPermisosMs = Date.now();
+        return { ok: true, esSuperAdmin: true, cambio: false };
+      }
+
+      if (validacionPermisosEnCurso) {
+        return validacionPermisosEnCurso;
+      }
+
+      validacionPermisosEnCurso = (async () => {
+        if (!navigator.onLine) {
+          return { ok: false, sinConexion: true, motivo: 'Sin conexión a Internet para verificar permisos.' };
+        }
+        try {
+          const firmaAntes = JSON.stringify({ p: permisosUsuario, c: permisoConsolidadoActual });
+          const [resZona, resCons] = await ejecutarConTimeout(
+            () => Promise.all([
+              sbClient.from('pb_permisos_zona').select('*').eq('user_id', usuarioActual.id),
+              sbClient.from('pb_permisos_consolidado').select('ver_resumen_consolidado').eq('user_id', usuarioActual.id).maybeSingle()
+            ]),
+            8000
+          );
+
+          if (resZona && resZona.error) {
+            return { ok: false, error: resZona.error, motivo: resZona.error.message || 'No se pudieron verificar permisos.' };
+          }
+
+          permisosUsuario = Array.isArray(resZona?.data) ? resZona.data : [];
+
+          if (resCons && !resCons.error) {
+            const valCons = Boolean(resCons.data && resCons.data.ver_resumen_consolidado);
+            permisoConsolidadoActual = valCons;
+            guardarMapaConsolidadoLocal(usuarioActual.id, valCons);
+          }
+
+          ultimaValidacionPermisosMs = Date.now();
+          const firmaDespues = JSON.stringify({ p: permisosUsuario, c: permisoConsolidadoActual });
+          const cambio = firmaAntes !== firmaDespues;
+
+          if (reevaluarUI && cambio) {
+            const zonaPrevia = zonaActiva;
+            const tieneLeerPrevia = (zonaPrevia === 'todas' && puedeVerResumenConsolidado()) || tienePermiso('leer', zonaPrevia);
+            poblarSelectorZonas();
+            if (tieneLeerPrevia && zonaPrevia !== 'sin_acceso') {
+              const selZ = document.getElementById('selectZonaActiva');
+              if (selZ && Array.from(selZ.options).some(o => o.value === zonaPrevia)) {
+                zonaActiva = zonaPrevia;
+                selZ.value = zonaPrevia;
+              }
+            }
+            aplicarEstadoPermisosUI();
+            if (typeof cargarDatosZonaActiva === 'function') {
+              await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
+            }
+            if (notificarSiCambio) {
+              mostrarMensaje("Tus permisos fueron actualizados por el administrador.", "🔒", 3500);
+            }
+          }
+
+          return { ok: true, cambio };
+        } catch (errPerm) {
+          return { ok: false, error: errPerm, motivo: (errPerm && errPerm.message) ? errPerm.message : 'Error verificando permisos.' };
+        } finally {
+          validacionPermisosEnCurso = null;
+        }
+      })();
+
+      return validacionPermisosEnCurso;
+    }
+
     function tienePermiso(accion, zonaId = null) {
       if (esSuperAdmin) return true;
       if (zonaId === 'todas' && accion === 'leer' && puedeVerResumenConsolidado()) {
@@ -2903,11 +2981,31 @@
       let erroresSupabase = 0;
       ultimoErrorSyncResumen = '';
 
+      if (!esSuperAdmin) {
+        const checkPermCola = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+        if (!checkPermCola.ok) {
+          sincronizandoCola = false;
+          setEstadoSyncVisual('pendiente', opsPendientes.length);
+          return { sincronizadas: 0, pendientes: opsPendientes.length, errores: 0, sinConexion: true };
+        }
+      }
+
+      const mapearPermisoOperacion = (tipoOp) => {
+        if (tipoOp === 'ACTUALIZAR_UBICACION_CLIENTE') return 'editar';
+        if (tipoOp === 'GUARDAR_ARQUEO_SEMANAL') return 'crear';
+        return 'crear';
+      };
+
       for (const op of opsPendientes) {
         const zonaOp = op.zonaId || op.payload?.zona_id || 'cibao';
-        if (!tienePermiso('crear', zonaOp) && !esSuperAdmin) {
+        const accionReq = mapearPermisoOperacion(op.tipo);
+        const permitidoOp = esSuperAdmin
+          || (op.tipo === 'GUARDAR_ARQUEO_SEMANAL'
+              ? (tienePermiso('crear', zonaOp) || tienePermiso('editar', zonaOp))
+              : tienePermiso(accionReq, zonaOp));
+        if (!permitidoOp) {
           op.estado = 'error_permiso';
-          op.ultimoError = `Sin permiso para crear/modificar registros en la zona ${String(zonaOp).toUpperCase()}.`;
+          op.ultimoError = `Permiso '${accionReq}' revocado o no disponible en la zona ${String(zonaOp).toUpperCase()}.`;
           op.actualizadoEn = new Date().toISOString();
           await idbPut('operaciones_pendientes', op);
           erroresSupabase++;
@@ -3646,6 +3744,12 @@
           return false;
         }
 
+        try {
+          await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: !silencioso });
+        } catch (ePerm) {
+          console.warn('Aviso al verificar permisos durante actualización:', ePerm);
+        }
+
         let resCola = { sincronizadas: 0, pendientes: 0, errores: 0 };
         try {
           resCola = await sincronizarColaOffline({ silencioso: true });
@@ -3794,6 +3898,16 @@
           canal.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, () => {
             programarRefrescoRemotoSeguro(tabla);
           });
+        });
+
+        ['pb_permisos_zona', 'pb_permisos_consolidado'].forEach((tablaPerm) => {
+          canal.on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: tablaPerm, filter: `user_id=eq.${usuarioActual.id}` },
+            () => {
+              refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+            }
+          );
         });
 
         canal.subscribe((status) => {
@@ -6496,6 +6610,13 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
     async function eliminarRegistro(id) {
       const regObj = liquidacionesGuardadas.find(x => x.id === id);
       const zonaReg = regObj ? regObj.zona_id : zonaActiva;
+      if (!esSuperAdmin) {
+        const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+        if (!verif.ok) {
+          mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
+          return;
+        }
+      }
       if (!tienePermiso('eliminar', zonaReg)) {
         mostrarMensaje("No tienes permiso para ELIMINAR registros en esta zona.", "⛔", 3500);
         return;
@@ -8594,6 +8715,13 @@ function fijarEstaSemanaDeposito() {
     async function eliminarGasto(id) {
       const gastoObj = gastosGuardados.find(x => x.id === id);
       const zonaGasto = gastoObj ? gastoObj.zona_id : zonaActiva;
+      if (!esSuperAdmin) {
+        const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+        if (!verif.ok) {
+          mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
+          return;
+        }
+      }
       if (!tienePermiso('eliminar', zonaGasto)) {
         mostrarMensaje("No tienes permiso para ELIMINAR gastos en esta zona.", "⛔", 3500);
         return;
@@ -10263,6 +10391,15 @@ function cambiarPestana(p) {
     async function guardarInfoCliente(e) {
        e.preventDefault();
        const id = document.getElementById('editClienteId').value;
+       const cliObj = catalogoClientes.find(c => String(c.id) === String(id));
+       const zonaCli = cliObj ? cliObj.zona_id : zonaActiva;
+       if (!esSuperAdmin) {
+         const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+         if (!verif.ok || !tienePermiso('editar', zonaCli)) {
+           mostrarMensaje("No tienes permiso para EDITAR clientes en esta zona.", "⛔", 3500);
+           return;
+         }
+       }
        const nombre = document.getElementById('editNombre').value.trim();
        const ruta = document.getElementById('editRuta').value;
        const concepto = document.getElementById('editConcepto').value;
@@ -10998,6 +11135,14 @@ function cambiarPestana(p) {
       e.preventDefault();
       try {
         const id = document.getElementById('invProdId').value;
+        const accionInv = id ? 'editar' : 'crear';
+        if (!esSuperAdmin) {
+          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+          if (!verif.ok || !tienePermiso(accionInv, zonaActiva)) {
+            mostrarMensaje(`No tienes permiso para ${accionInv.toUpperCase()} productos en inventario.`, "⛔", 3500);
+            return;
+          }
+        }
         const nombre = document.getElementById('invProdNombre').value.trim();
         const codigo = document.getElementById('invProdCodigo').value.trim();
         const categoriaSel = document.getElementById('invProdCategoria') ? document.getElementById('invProdCategoria').value.trim() : '';
@@ -11146,6 +11291,13 @@ function cambiarPestana(p) {
     async function ejecutarMovimientoInventario(e) {
       e.preventDefault();
       try {
+        if (!esSuperAdmin) {
+          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+          if (!verif.ok || !tienePermiso('editar', zonaActiva)) {
+            mostrarMensaje("No tienes permiso para registrar movimientos de inventario.", "⛔", 3500);
+            return;
+          }
+        }
         const id = Number(document.getElementById('movProdId').value);
         const tipo = document.getElementById('movTipo').value;
         const cantInp = Number(document.getElementById('movCantidad').value);
