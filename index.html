@@ -1510,11 +1510,25 @@
     <!-- ========================================== -->
     <section id="vistaClientesGeneral" class="seccion-oculta space-y-4">
       <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-2">
           <h2 class="text-sm font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
             <span>📋</span> Base de Datos de Clientes
           </h2>
-          <div class="flex gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <input type="text" id="buscarCodigoCliente" oninput="renderizarListaGlobalClientes()" placeholder="Código oficial..." aria-label="Buscar por código oficial" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 w-28">
+            <input type="text" id="buscarNombreCliente" oninput="renderizarListaGlobalClientes()" placeholder="Buscar establecimiento..." aria-label="Buscar por nombre del establecimiento" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 w-40">
+            <select id="filtroEstadoMaquinaClientes" aria-label="Filtrar por estado de máquina" onchange="renderizarListaGlobalClientes()" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 cursor-pointer">
+              <option value="TODAS">Todas</option>
+              <option value="ACTIVAS">Activas</option>
+              <option value="RETIRADAS">Retiradas</option>
+            </select>
+            <select id="filtroTipoMaquinaClientes" aria-label="Filtrar por tipo de máquina" onchange="renderizarListaGlobalClientes()" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 cursor-pointer">
+              <option value="TODOS">Todos los tipos</option>
+              <option value="Dulces">Dulces</option>
+              <option value="Peluches">Peluches</option>
+              <option value="Kiddie Rides">Kiddie Rides</option>
+              <option value="Boxing Machine">Boxing Machine</option>
+            </select>
             <button type="button" onclick="exportarSeccion('clientes', 'pdf')" class="text-xs bg-rose-100 text-rose-800 px-3 py-1.5 rounded-lg font-bold hover:bg-rose-200 transition">📕 PDF</button>
             <button type="button" onclick="exportarSeccion('clientes', 'xlsx')" class="text-xs bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-lg font-bold hover:bg-emerald-200 transition">📊 Excel (.xlsx)</button>
             <button type="button" onclick="exportarSeccion('clientes', 'csv')" class="text-xs bg-slate-200 text-slate-800 px-3 py-1.5 rounded-lg font-bold hover:bg-slate-300 transition">🧾 CSV</button>
@@ -1558,6 +1572,7 @@
           <h3 class="font-black text-sm uppercase text-slate-800 border-b border-slate-100 pb-2">Editar Cliente</h3>
           <input type="hidden" id="editClienteId">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2"><label class="text-[10px] font-bold text-slate-500 uppercase">Código oficial del establecimiento</label><input type="text" id="editCodigoCliente" placeholder="Sin asignar (ej: 0045 o CB-12)" class="w-full p-2 border rounded-lg text-xs font-mono font-bold bg-slate-50"></div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Nombre</label><input type="text" id="editNombre" class="w-full p-2 border rounded-lg text-xs font-bold" required></div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Ruta</label><select id="editRuta" class="w-full p-2 border rounded-lg text-xs font-bold"></select></div>
             <div>
@@ -1575,6 +1590,10 @@
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Provincia</label><input type="text" id="editProv" class="w-full p-2 border rounded-lg text-xs"></div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Representante</label><input type="text" id="editRep" class="w-full p-2 border rounded-lg text-xs"></div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Teléfono</label><input type="text" id="editTel" class="w-full p-2 border rounded-lg text-xs"></div>
+          </div>
+          <div id="editEstadoMaquinaBanner" class="hidden flex items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-xs">
+            <span id="editEstadoMaquinaTexto" class="font-bold text-amber-900"></span>
+            <button type="button" id="btnReactivarMaquinaModal" onclick="reactivarMaquinaDesdeModal()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-lg text-[11px] uppercase cursor-pointer">Reactivar máquina</button>
           </div>
           <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
             <button type="button" onclick="document.getElementById('modalEditarCliente').classList.add('hidden')" class="px-4 py-2 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs uppercase">Cancelar</button>
@@ -3457,6 +3476,22 @@
             }
             await idbDelete('operaciones_pendientes', op.idOperacion);
             sincronizadas++;
+          } else if (op.tipo === 'RETIRAR_MAQUINA_CLIENTE' || op.tipo === 'REACTIVAR_MAQUINA_CLIENTE') {
+            const pRet = op.payload || {};
+            const targetId = pRet.cliente_id;
+            const esRetiro = op.tipo === 'RETIRAR_MAQUINA_CLIENTE';
+            if (targetId && !String(targetId).startsWith('op_')) {
+              const patchRet = esRetiro
+                ? { estado_maquina: 'retirada', fecha_retiro: pRet.fecha_retiro || new Date().toISOString().split('T')[0] }
+                : { estado_maquina: 'activa', fecha_retiro: null };
+              const { error: errRet } = await ejecutarConTimeout(
+                () => sbClient.from('pb_clientes').update(patchRet).eq('id', targetId),
+                10000
+              );
+              if (errRet) throw errRet;
+            }
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            sincronizadas++;
           } else {
             op.estado = 'error_datos';
             op.ultimoError = `Tipo de operación no reconocido: ${op.tipo}`;
@@ -4449,7 +4484,11 @@ function formatearFechaDMY(fechaStr) {
 
     async function cambiarZonaOperativa() {
       zonaActiva = document.getElementById('selectZonaActiva').value;
-      await cargarDatosZonaActiva();
+      const vistaCli = document.getElementById('vistaClientesGeneral');
+      if (vistaCli && !vistaCli.classList.contains('seccion-oculta') && typeof renderizarListaGlobalClientes === 'function') {
+        renderizarListaGlobalClientes();
+      }
+      await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
     }
 
     async function cargarDatosZonaActiva(opciones = {}) {
@@ -4683,7 +4722,10 @@ function formatearFechaDMY(fechaStr) {
               latitud: (c.latitud !== undefined && c.latitud !== null && c.latitud !== '') ? Number(c.latitud) : null,
               longitud: (c.longitud !== undefined && c.longitud !== null && c.longitud !== '') ? Number(c.longitud) : null,
               cubos_grandes: normalizarEnteroCuboNullable(c.cubos_grandes),
-              cubos_pequenos: normalizarEnteroCuboNullable(c.cubos_pequenos)
+              cubos_pequenos: normalizarEnteroCuboNullable(c.cubos_pequenos),
+              codigo_cliente: (c.codigo_cliente !== undefined && c.codigo_cliente !== null && String(c.codigo_cliente).trim() !== '') ? String(c.codigo_cliente).trim() : null,
+              estado_maquina: (c.estado_maquina && String(c.estado_maquina).trim().toLowerCase() === 'retirada') ? 'retirada' : 'activa',
+              fecha_retiro: c.fecha_retiro ? String(c.fecha_retiro).split('T')[0] : null
             });
           }
         });
@@ -4981,6 +5023,23 @@ function formatearFechaDMY(fechaStr) {
               cli.latitud = Number(p.latitud);
               cli.longitud = Number(p.longitud);
               cli.ubicacionPendienteSync = true;
+            }
+          });
+        });
+      } catch (_) {}
+
+      try {
+        const opsRet = (await idbGetAll('operaciones_pendientes'))
+          .filter(op => op && (op.tipo === 'RETIRAR_MAQUINA_CLIENTE' || op.tipo === 'REACTIVAR_MAQUINA_CLIENTE') && op.estado !== 'sincronizado' && op.payload);
+        const uidRet = (usuarioActual && usuarioActual.id) ? usuarioActual.id : null;
+        opsRet.forEach(op => {
+          if (uidRet && op.ownerUserId && op.ownerUserId !== uidRet) return;
+          const p = op.payload;
+          const esRet = op.tipo === 'RETIRAR_MAQUINA_CLIENTE';
+          catalogoClientes.forEach(cli => {
+            if (String(cli.id) === String(p.cliente_id)) {
+              cli.estado_maquina = esRet ? 'retirada' : 'activa';
+              cli.fecha_retiro = esRet ? (p.fecha_retiro || null) : null;
             }
           });
         });
@@ -6682,6 +6741,15 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
               alCambiarRangoSemana();
               guardarSnapshotOfflineLocal();
               mostrarMensaje("Guardado correctamente.", "✅", 2500);
+              if (comentariosSeleccionados.includes('Máquina retirada')) {
+                await procesarRetiroMaquinaDesdeRecoleccion({
+                  zonaId: zonaDestino,
+                  rutaNombre: rutaActual,
+                  clienteNombre: clienteNombre,
+                  concepto: conceptoActual,
+                  fechaRetiro: fechaVal
+                });
+              }
             }
           } catch (_) {
             guardadoDirecto = false;
@@ -6711,6 +6779,15 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
             mostrarMensaje("Sin señal estable: guardado en el dispositivo para sincronizar luego.", "💾", 3500);
           }
           programarReintentoSync(3000);
+          if (comentariosSeleccionados.includes('Máquina retirada')) {
+            await procesarRetiroMaquinaDesdeRecoleccion({
+              zonaId: zonaDestino,
+              rutaNombre: rutaActual,
+              clienteNombre: clienteNombre,
+              concepto: conceptoActual,
+              fechaRetiro: fechaVal
+            });
+          }
         }
       } catch (err) {
         console.error("Error en guardarCuadre:", err);
@@ -10495,7 +10572,11 @@ function cambiarPestana(p) {
       };
     }
 
-    function abrirModalDetalleCubos(rutaEncoded, nombreEncoded) {
+    function esMaquinaDulcesCubos(m) {
+      return normalizarTextoBusqueda(m && m.concepto) === 'dulces';
+    }
+
+    function abrirModalDetalleCubos(rutaEncoded, nombreEncoded, zonaEncoded = '') {
       const modal = document.getElementById('modalDetalleCubos');
       const lblEst = document.getElementById('detalleCubosEstablecimiento');
       const cont = document.getElementById('detalleCubosContenido');
@@ -10503,46 +10584,50 @@ function cambiarPestana(p) {
 
       const rutaNorm = decodeURIComponent(rutaEncoded || '');
       const nombreNorm = decodeURIComponent(nombreEncoded || '');
-      const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
+      const zonaFiltro = decodeURIComponent(zonaEncoded || '').trim().toLowerCase();
 
-      const maquinas = (catalogoClientes || [])
-        .filter(c => c && normalizarTextoBusqueda(c.ruta) === rutaNorm && normalizarTextoBusqueda(c.nombre) === nombreNorm)
-        .slice()
-        .sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+      const maquinasDulces = (catalogoClientes || []).filter(c => {
+        if (!c || !esMaquinaDulcesCubos(c)) return false;
+        if (normalizarTextoBusqueda(c.ruta) !== rutaNorm || normalizarTextoBusqueda(c.nombre) !== nombreNorm) return false;
+        const zC = String(c.zona_id || '').trim().toLowerCase();
+        if (zonaFiltro && zonaFiltro !== 'todas') {
+          if (zC && zC !== zonaFiltro) return false;
+        } else if (zonaActiva && zonaActiva !== 'todas' && zonaActiva !== 'sin_acceso') {
+          if (zC && zC !== String(zonaActiva).toLowerCase()) return false;
+        }
+        return calcularResumenCubosMaquina(c).tieneRegistro;
+      });
 
-      if (maquinas.length === 0) return;
+      if (maquinasDulces.length === 0) return;
 
-      lblEst.textContent = `${maquinas[0].nombre || ''} · ${maquinas[0].ruta || ''}`;
+      lblEst.textContent = `${maquinasDulces[0].nombre || ''} · ${maquinasDulces[0].ruta || ''}`;
 
-      const bloques = maquinas.map(m => {
+      const bloques = maquinasDulces.map((m, idx) => {
         const res = calcularResumenCubosMaquina(m);
         const grandesTxt = res.grandes !== null ? res.grandes : '—';
         const pequenosTxt = res.pequenos !== null ? res.pequenos : '—';
-        const totalTxt = res.tieneRegistro ? res.total : 'Sin registrar';
         return `
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
-            ${maquinas.length > 1 ? `<div class="font-black text-slate-800 uppercase text-[11px] border-b border-slate-200 pb-1">${escaparHtmlCliente(m.concepto || 'Máquina')}</div>` : ''}
+            ${maquinasDulces.length > 1 ? `<div class="font-black text-slate-800 uppercase text-[11px] border-b border-slate-200 pb-1">Dulces #${idx + 1}</div>` : ''}
             <div class="flex justify-between items-center"><span class="text-slate-600 font-semibold">Grandes:</span><span class="font-black text-slate-900">${grandesTxt}</span></div>
             <div class="flex justify-between items-center"><span class="text-slate-600 font-semibold">Pequeños:</span><span class="font-black text-slate-900">${pequenosTxt}</span></div>
-            <div class="flex justify-between items-center border-t border-slate-200 pt-1"><span class="text-blue-900 font-bold">Total:</span><span class="font-black text-blue-950">${totalTxt}</span></div>
+            <div class="flex justify-between items-center border-t border-slate-200 pt-1"><span class="text-blue-900 font-bold">Total:</span><span class="font-black text-blue-950">${res.total}</span></div>
           </div>`;
       });
 
-      if (maquinas.length > 1) {
-        let sumG = 0, sumP = 0, algunoReg = false;
-        maquinas.forEach(m => {
+      if (maquinasDulces.length > 1) {
+        let sumG = 0, sumP = 0, sumT = 0;
+        maquinasDulces.forEach(m => {
           const res = calcularResumenCubosMaquina(m);
           if (res.grandes !== null) sumG += res.grandes;
           if (res.pequenos !== null) sumP += res.pequenos;
-          if (res.tieneRegistro) algunoReg = true;
+          sumT += res.total;
         });
-        if (algunoReg) {
-          bloques.push(`
-            <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 flex justify-between items-center font-black text-blue-950">
-              <span>Total establecimiento:</span>
-              <span>${sumG + sumP}</span>
-            </div>`);
-        }
+        bloques.push(`
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 flex justify-between items-center font-black text-blue-950">
+            <span>Total:</span>
+            <span>${sumT}</span>
+          </div>`);
       }
 
       cont.innerHTML = bloques.join('');
@@ -10552,6 +10637,139 @@ function cambiarPestana(p) {
     function cerrarModalDetalleCubos() {
       const modal = document.getElementById('modalDetalleCubos');
       if (modal) modal.classList.add('hidden');
+    }
+
+    function compararCodigoOficialNatural(a, b) {
+      const ca = (a && String(a).trim()) ? String(a).trim() : null;
+      const cb = (b && String(b).trim()) ? String(b).trim() : null;
+      if (!ca && !cb) return 0;
+      if (!ca) return 1;
+      if (!cb) return -1;
+      return ca.localeCompare(cb, 'es', { numeric: true, sensitivity: 'base' });
+    }
+
+    function buscarMaquinaExactaParaRecoleccion({ zonaId, rutaNombre, clienteNombre, concepto }) {
+      const zNorm = String(zonaId || '').trim().toLowerCase();
+      const rNorm = normalizarTextoBusqueda(rutaNombre);
+      const nNorm = normalizarTextoBusqueda(clienteNombre);
+      const cNorm = normalizarTextoBusqueda(concepto);
+      const candidatas = (catalogoClientes || []).filter(item =>
+        item &&
+        normalizarTextoBusqueda(item.ruta) === rNorm &&
+        normalizarTextoBusqueda(item.nombre) === nNorm &&
+        normalizarTextoBusqueda(item.concepto) === cNorm &&
+        (!zNorm || String(item.zona_id || '').trim().toLowerCase() === zNorm)
+      );
+      if (candidatas.length === 0) return null;
+      const realId = candidatas.find(x => x.id !== undefined && x.id !== null && !String(x.id).startsWith('op_'));
+      return realId || candidatas[0];
+    }
+
+    async function procesarRetiroMaquinaDesdeRecoleccion(datos) {
+      const maq = buscarMaquinaExactaParaRecoleccion(datos);
+      if (!maq) return;
+      const fechaRet = datos.fechaRetiro || new Date().toISOString().split('T')[0];
+      const confirmado = await pedirConfirmacion(
+        `¿Deseas marcar la máquina «${maq.concepto}» de «${maq.nombre}» como RETIRADA con fecha ${formatearFechaDMY(fechaRet)}? El historial de recolecciones se conservará.`,
+        'CONFIRMAR RETIRO DE MÁQUINA',
+        '🛑'
+      );
+      if (!confirmado) return;
+      await aplicarEstadoRetiroMaquina(maq.id, true, fechaRet);
+    }
+
+    async function aplicarEstadoRetiroMaquina(clienteId, retirar, fechaRetiro = null) {
+      const target = (catalogoClientes || []).find(c => String(c.id) === String(clienteId));
+      if (!target) return;
+      const zonaTarget = target.zona_id || zonaActiva;
+      if (!esSuperAdmin && !tienePermiso('editar', zonaTarget)) {
+        mostrarMensaje("No tienes permiso para cambiar el estado de la máquina en esta zona.", "⛔", 3500);
+        return;
+      }
+      const backup = catalogoClientes.map(x => ({ ...x }));
+      const estadoNuevo = retirar ? 'retirada' : 'activa';
+      const fechaNuevo = retirar ? (fechaRetiro || new Date().toISOString().split('T')[0]) : null;
+
+      catalogoClientes = catalogoClientes.map(c =>
+        String(c.id) === String(target.id)
+          ? { ...c, estado_maquina: estadoNuevo, fecha_retiro: fechaNuevo }
+          : c
+      );
+      guardarSnapshotOfflineLocal();
+      if (!document.getElementById('vistaClientesGeneral').classList.contains('seccion-oculta')) {
+        renderizarListaGlobalClientes();
+      }
+
+      const esOfflineTemp = String(target.id).startsWith('op_');
+      if (!esOfflineTemp && navigator.onLine) {
+        const { error } = await sbClient
+          .from('pb_clientes')
+          .update({ estado_maquina: estadoNuevo, fecha_retiro: fechaNuevo })
+          .eq('id', target.id);
+        if (error) {
+          catalogoClientes = backup;
+          guardarSnapshotOfflineLocal();
+          if (!document.getElementById('vistaClientesGeneral').classList.contains('seccion-oculta')) {
+            renderizarListaGlobalClientes();
+          }
+          mostrarMensaje(esErrorRlsPermiso(error) ? "Actualización de estado denegada por RLS." : "No se pudo actualizar el estado en Supabase.", "❌", 4000);
+          return;
+        }
+      } else {
+        await encolarOperacionOffline({
+          tipo: retirar ? 'RETIRAR_MAQUINA_CLIENTE' : 'REACTIVAR_MAQUINA_CLIENTE',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: zonaTarget,
+          payload: {
+            cliente_id: target.id,
+            zona_id: zonaTarget,
+            ruta_nombre: target.ruta,
+            nombre: target.nombre,
+            concepto: target.concepto,
+            fecha_retiro: fechaNuevo
+          }
+        });
+      }
+      mostrarMensaje(retirar ? "Máquina marcada como retirada." : "Máquina reactivada.", "✅", 2800);
+    }
+
+    async function reactivarMaquinaDesdeModal() {
+      const id = document.getElementById('editClienteId').value;
+      if (!id) return;
+      await aplicarEstadoRetiroMaquina(id, false, null);
+      abrirModalEditarInfoCliente(id);
+    }
+
+    function sincronizarOpcionesFiltroMaquinaClientes(itemsZona) {
+      const sel = document.getElementById('filtroTipoMaquinaClientes');
+      if (!sel) return;
+      const valorActual = sel.value || 'TODOS';
+      const baseFijos = ['TODOS', 'Dulces', 'Peluches', 'Kiddie Rides', 'Boxing Machine'];
+      const extrasMap = new Map();
+      (itemsZona || []).forEach(c => {
+        const concepto = c && c.concepto ? String(c.concepto).trim() : '';
+        if (!concepto) return;
+        const norm = normalizarTextoBusqueda(concepto);
+        if (!baseFijos.some(f => normalizarTextoBusqueda(f) === norm) && !extrasMap.has(norm)) {
+          extrasMap.set(norm, concepto);
+        }
+      });
+      const opciones = [
+        `<option value="TODOS">Todos los tipos</option>`,
+        `<option value="Dulces">Dulces</option>`,
+        `<option value="Peluches">Peluches</option>`,
+        `<option value="Kiddie Rides">Kiddie Rides</option>`,
+        `<option value="Boxing Machine">Boxing Machine</option>`
+      ];
+      Array.from(extrasMap.values())
+        .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
+        .forEach(ext => {
+          opciones.push(`<option value="${escaparHtmlCliente(ext)}">${escaparHtmlCliente(ext)}</option>`);
+        });
+      sel.innerHTML = opciones.join('');
+      const matchPrev = Array.from(sel.options).find(o => normalizarTextoBusqueda(o.value) === normalizarTextoBusqueda(valorActual));
+      sel.value = matchPrev ? matchPrev.value : 'TODOS';
     }
 
     function renderizarListaGlobalClientes() {
@@ -10564,45 +10782,106 @@ function cambiarPestana(p) {
             return;
          }
 
-         const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
-         const gruposMap = new Map();
-         catalogoClientes.forEach(c => {
-            if (!c || typeof c !== 'object') return;
-            const clave = `${normalizarTextoBusqueda(c.ruta)}__${normalizarTextoBusqueda(c.nombre)}`;
-            if (!gruposMap.has(clave)) {
-               gruposMap.set(clave, { base: c, maquinas: [] });
-            }
-            gruposMap.get(clave).maquinas.push(c);
+         const zonaSel = String(zonaActiva || 'cibao').trim().toLowerCase();
+         const clientesPorZona = catalogoClientes.filter(c => {
+            if (!c || typeof c !== 'object') return false;
+            if (zonaSel === 'sin_acceso') return false;
+            if (zonaSel === 'todas') return true;
+            const zC = String(c.zona_id || '').trim().toLowerCase();
+            if (zC) return zC === zonaSel;
+            const rutaObj = (rutasGuardadas || []).find(r => normalizarTextoBusqueda(r.nombre) === normalizarTextoBusqueda(c.ruta));
+            return rutaObj ? String(rutaObj.zona_id || '').trim().toLowerCase() === zonaSel : false;
          });
 
-         const filasHtml = Array.from(gruposMap.values()).map(grupo => {
+         sincizarOpcionesFiltroMaquinaClientes(clientesPorZona);
+
+         const codigoQuery = normalizarTextoBusqueda(document.getElementById('buscarCodigoCliente')?.value || '');
+         const nombreQuery = normalizarTextoBusqueda(document.getElementById('buscarNombreCliente')?.value || '');
+         const estadoFiltro = String(document.getElementById('filtroEstadoMaquinaClientes')?.value || 'TODAS').toUpperCase();
+         const selTipo = document.getElementById('filtroTipoMaquinaClientes');
+         const filtroTipoNorm = selTipo && selTipo.value && selTipo.value !== 'TODOS'
+            ? normalizarTextoBusqueda(selTipo.value)
+            : 'TODOS';
+
+         const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
+         const gruposMap = new Map();
+         clientesPorZona.forEach(c => {
+            const zC = String(c.zona_id || '').trim().toLowerCase();
+            const clave = `${zC}__${normalizarTextoBusqueda(c.ruta)}__${normalizarTextoBusqueda(c.nombre)}`;
+            if (!gruposMap.has(clave)) {
+               gruposMap.set(clave, { base: c, todasMaquinas: [], maquinasFiltradas: [] });
+            }
+            const grupo = gruposMap.get(clave);
+            grupo.todasMaquinas.push(c);
+
+            const coincideTipo = filtroTipoNorm === 'TODOS' || normalizarTextoBusqueda(c.concepto) === filtroTipoNorm;
+            const esRetirada = (c.estado_maquina || 'activa') === 'retirada';
+            const coincideEstado =
+              estadoFiltro === 'TODAS' ||
+              (estadoFiltro === 'RETIRADAS' && esRetirada) ||
+              (estadoFiltro === 'ACTIVAS' && !esRetirada);
+
+            if (coincideTipo && coincideEstado) {
+               grupo.maquinasFiltradas.push(c);
+            }
+         });
+
+         const gruposVisibles = Array.from(gruposMap.values())
+           .filter(g => {
+              if (g.maquinasFiltradas.length === 0) return false;
+              const base = g.base || {};
+              const codigoComp = (g.todasMaquinas.find(m => m.codigo_cliente)?.codigo_cliente) || base.codigo_cliente || '';
+              if (codigoQuery && !normalizarTextoBusqueda(codigoComp).includes(codigoQuery)) return false;
+              if (nombreQuery && !normalizarTextoBusqueda(base.nombre).includes(nombreQuery)) return false;
+              return true;
+           })
+           .sort((ga, gb) => {
+              const codA = (ga.todasMaquinas.find(m => m.codigo_cliente)?.codigo_cliente) || ga.base?.codigo_cliente || null;
+              const codB = (gb.todasMaquinas.find(m => m.codigo_cliente)?.codigo_cliente) || gb.base?.codigo_cliente || null;
+              const cmpCod = compararCodigoOficialNatural(codA, codB);
+              if (cmpCod !== 0) return cmpCod;
+              return String(ga.base?.nombre || '').localeCompare(String(gb.base?.nombre || ''), 'es', { sensitivity: 'base' });
+           });
+
+         if (gruposVisibles.length === 0) {
+            cuerpo.innerHTML = '<tr><td colspan="12" class="p-3 text-center text-slate-400">No hay clientes registrados para este filtro.</td></tr>';
+            return;
+         }
+
+         const filasHtml = gruposVisibles.map(grupo => {
             try {
-              const c = grupo.base || {};
-              const maquinas = (grupo.maquinas || []).slice().sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+              const maquinas = grupo.maquinasFiltradas.slice().sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+              const c = maquinas[0] || grupo.base || {};
+              const codigoOficial = (grupo.todasMaquinas.find(m => m.codigo_cliente)?.codigo_cliente) || c.codigo_cliente || null;
+              const idHtml = codigoOficial ? escaparHtmlCliente(codigoOficial) : '—';
 
-              const idHtml = `${escaparHtmlCliente(c.id ?? '')}`;
-
-              const tipoHtml = maquinas.length === 1
-                 ? `${escaparHtmlCliente(c.concepto || '-')}`
-                 : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.concepto || '-')}</div>`).join('');
+              const tipoHtml = maquinas.map(m => {
+                 const esRet = (m.estado_maquina || 'activa') === 'retirada';
+                 const badgeRet = esRet
+                   ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black uppercase">Retirada${m.fecha_retiro ? ' · ' + escaparHtmlCliente(formatearFechaDMY(m.fecha_retiro)) : ''}</span>`
+                   : '';
+                 return `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.concepto || '-')}${badgeRet}</div>`;
+              }).join('');
 
               const porcHtml = maquinas.length === 1
                  ? `${escaparHtmlCliente(c.porcentaje ?? 0)}%`
                  : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.porcentaje ?? 0)}%</div>`).join('');
 
-              let totalCubosEst = 0;
-              let tieneAlgunCubo = false;
-              maquinas.forEach(m => {
+              let totalCubosDulces = 0;
+              let tieneCubosDulces = false;
+              (grupo.todasMaquinas || []).forEach(m => {
+                if (!esMaquinaDulcesCubos(m)) return;
                 const rc = calcularResumenCubosMaquina(m);
                 if (rc.tieneRegistro) {
-                  tieneAlgunCubo = true;
-                  totalCubosEst += rc.total;
+                  tieneCubosDulces = true;
+                  totalCubosDulces += rc.total;
                 }
               });
               const rutaEnc = encodeURIComponent(normalizarTextoBusqueda(c.ruta));
               const nombreEnc = encodeURIComponent(normalizarTextoBusqueda(c.nombre));
-              const cubosHtml = tieneAlgunCubo
-                 ? `<button type="button" onclick="abrirModalDetalleCubos('${rutaEnc}', '${nombreEnc}')" class="px-1.5 py-0.5 rounded font-black text-blue-900 hover:bg-blue-50 cursor-pointer">${totalCubosEst}</button>`
+              const zonaEnc = encodeURIComponent(String(c.zona_id || zonaSel || ''));
+              const cubosHtml = tieneCubosDulces
+                 ? `<button type="button" onclick="abrirModalDetalleCubos('${rutaEnc}', '${nombreEnc}', '${zonaEnc}')" class="px-1.5 py-0.5 rounded font-black text-blue-900 hover:bg-blue-50 cursor-pointer">${totalCubosDulces}</button>`
                  : '';
 
               let ubicacionBadgeHtml = `<span class="inline-block text-[10px] font-medium text-slate-400 mt-0.5">Sin ubicación</span>`;
@@ -10628,11 +10907,11 @@ function cambiarPestana(p) {
                 }
               } catch (_) {}
 
-              const accionesHtml = `<button type="button" onclick="abrirModalEditarInfoCliente(${Number(c.id) || 0})" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`;
+              const accionesHtml = `<button type="button" onclick="abrirModalEditarInfoCliente('${escaparHtmlCliente(String(c.id ?? ''))}')" class="text-blue-600 bg-blue-50 px-2 py-1 rounded font-bold hover:bg-blue-100 transition">Editar</button>`;
 
               return `
               <tr class="hover:bg-slate-50 border-b border-slate-100 align-middle">
-                <td class="p-2 font-mono text-slate-500 text-[10px]">${idHtml}</td>
+                <td class="p-2 font-mono text-slate-700 text-[10px] font-bold">${idHtml}</td>
                 <td class="p-2 font-bold text-slate-800"><span class="block">${escaparHtmlCliente(c.nombre || '')}</span>${ubicacionBadgeHtml}${visitaHtml}</td>
                 <td class="p-2 font-semibold text-blue-900">${escaparHtmlCliente(c.ruta || '')}</td>
                 <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
@@ -10657,10 +10936,12 @@ function cambiarPestana(p) {
     }
 
     function abrirModalEditarInfoCliente(id) {
-       const c = catalogoClientes.find(item => item.id === id);
+       const c = catalogoClientes.find(item => String(item.id) === String(id));
        if(!c) return;
 
        document.getElementById('editClienteId').value = c.id;
+       const inpCod = document.getElementById('editCodigoCliente');
+       if (inpCod) inpCod.value = c.codigo_cliente || '';
        document.getElementById('editNombre').value = c.nombre;
        document.getElementById('editConcepto').value = c.concepto;
        document.getElementById('editPorc').value = c.porcentaje;
@@ -10679,6 +10960,17 @@ function cambiarPestana(p) {
        sRuta.innerHTML = rutasApp.map(r => `<option value="${r}">${r}</option>`).join('');
        sRuta.value = c.ruta;
 
+       const bannerRet = document.getElementById('editEstadoMaquinaBanner');
+       const txtRet = document.getElementById('editEstadoMaquinaTexto');
+       if (bannerRet && txtRet) {
+         if ((c.estado_maquina || 'activa') === 'retirada') {
+           txtRet.textContent = `Máquina retirada${c.fecha_retiro ? ' el ' + formatearFechaDMY(c.fecha_retiro) : ''}.`;
+           bannerRet.classList.remove('hidden');
+         } else {
+           bannerRet.classList.add('hidden');
+         }
+       }
+
        document.getElementById('modalEditarCliente').classList.remove('hidden');
     }
 
@@ -10691,10 +10983,26 @@ function cambiarPestana(p) {
          mostrarMensaje("No tienes permiso para EDITAR clientes en esta zona.", "⛔", 3500);
          return;
        }
+       const codigoRaw = (document.getElementById('editCodigoCliente')?.value || '').trim();
+       const codigoOficial = codigoRaw !== '' ? codigoRaw : null;
        const nombre = document.getElementById('editNombre').value.trim();
        const ruta = document.getElementById('editRuta').value;
        const concepto = document.getElementById('editConcepto').value;
        const porc = document.getElementById('editPorc').value;
+
+       if (codigoOficial && cliObj) {
+         const claveActualEst = `${String(cliObj.zona_id || '').toLowerCase()}__${normalizarTextoBusqueda(cliObj.ruta)}__${normalizarTextoBusqueda(cliObj.nombre)}`;
+         const choqueOtroEst = (catalogoClientes || []).some(other => {
+           if (!other || !other.codigo_cliente) return false;
+           if (normalizarTextoBusqueda(other.codigo_cliente) !== normalizarTextoBusqueda(codigoOficial)) return false;
+           const claveOther = `${String(other.zona_id || '').toLowerCase()}__${normalizarTextoBusqueda(other.ruta)}__${normalizarTextoBusqueda(other.nombre)}`;
+           return claveOther !== claveActualEst;
+         });
+         if (choqueOtroEst) {
+           mostrarMensaje("Ese código oficial ya está asignado a otro establecimiento.", "⚠️", 4000);
+           return;
+         }
+       }
 
        const cubosGrandesEdit = leerEnteroCuboInput('editCubosGrandes');
        if (cubosGrandesEdit === 'INVALID') {
@@ -10708,6 +11016,7 @@ function cambiarPestana(p) {
        }
 
        const payload = {
+          codigo_cliente: codigoOficial,
           nombre: nombre,
           ruta_nombre: ruta,
           concepto: concepto,
@@ -10721,21 +11030,42 @@ function cambiarPestana(p) {
           telefono: document.getElementById('editTel').value.trim()
        };
 
-       const backupCat = [...catalogoClientes];
-       catalogoClientes = catalogoClientes.map(c => String(c.id) === String(id) ? {
-         ...c,
-         nombre: payload.nombre,
-         ruta: payload.ruta_nombre,
-         concepto: payload.concepto,
-         porcentaje: payload.porcentaje,
-         cubos_grandes: payload.cubos_grandes,
-         cubos_pequenos: payload.cubos_pequenos,
-         direccion: payload.direccion,
-         sector: payload.sector,
-         provincia: payload.provincia,
-         representante: payload.representante,
-         telefono: payload.telefono
-       } : c);
+       const backupCat = catalogoClientes.map(x => ({ ...x }));
+       const esMismoEstablecimiento = (item) => {
+         if (!cliObj) return String(item.id) === String(id);
+         return (
+           String(item.zona_id || '').toLowerCase() === String(cliObj.zona_id || '').toLowerCase() &&
+           normalizarTextoBusqueda(item.ruta) === normalizarTextoBusqueda(cliObj.ruta) &&
+           normalizarTextoBusqueda(item.nombre) === normalizarTextoBusqueda(cliObj.nombre)
+         );
+       };
+       const idsEstablecimiento = catalogoClientes
+         .filter(item => esMismoEstablecimiento(item) && !String(item.id).startsWith('op_'))
+         .map(item => item.id);
+
+       catalogoClientes = catalogoClientes.map(c => {
+         if (String(c.id) === String(id)) {
+           return {
+             ...c,
+             codigo_cliente: payload.codigo_cliente,
+             nombre: payload.nombre,
+             ruta: payload.ruta_nombre,
+             concepto: payload.concepto,
+             porcentaje: payload.porcentaje,
+             cubos_grandes: payload.cubos_grandes,
+             cubos_pequenos: payload.cubos_pequenos,
+             direccion: payload.direccion,
+             sector: payload.sector,
+             provincia: payload.provincia,
+             representante: payload.representante,
+             telefono: payload.telefono
+           };
+         }
+         if (esMismoEstablecimiento(c)) {
+           return { ...c, codigo_cliente: payload.codigo_cliente };
+         }
+         return c;
+       });
        document.getElementById('modalEditarCliente').classList.add('hidden');
        renderizarListaClientesConfig();
        actualizarClientesSegunRuta({ preservarFormulario: true });
@@ -10753,9 +11083,14 @@ function cambiarPestana(p) {
              renderizarListaGlobalClientes();
           }
           mostrarMensaje(esErrorRlsPermiso(error) ? "Edición de cliente denegada por RLS." : "Error al actualizar.", "❌", 4000);
-       } else {
-          guardarSnapshotOfflineLocal();
+          return;
        }
+
+       const otrosIds = idsEstablecimiento.filter(x => String(x) !== String(id));
+       if (otrosIds.length > 0) {
+         await sbClient.from('pb_clientes').update({ codigo_cliente: payload.codigo_cliente }).in('id', otrosIds);
+       }
+       guardarSnapshotOfflineLocal();
     }
 
     function exportarListaClientesExcel() { return exportarSeccion('clientes', 'xlsx'); }
