@@ -10848,8 +10848,8 @@ function cambiarPestana(p) {
 
         const fotoPath = obtenerFotoPathProducto(p);
         const fotoHtml = fotoPath
-          ? `<div class="relative w-full h-36 sm:h-40 mb-3 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center">
-               <img data-inv-path="${escaparHtmlCliente(fotoPath)}" alt="${escaparHtmlCliente(p.nombre)}" loading="lazy" decoding="async" class="w-full h-full object-cover opacity-0 transition-opacity duration-200">
+          ? `<div class="relative w-full aspect-square mb-3 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center p-1.5">
+               <img data-inv-path="${escaparHtmlCliente(fotoPath)}" alt="${escaparHtmlCliente(p.nombre)}" loading="lazy" decoding="async" class="max-w-full max-h-full w-auto h-auto object-contain object-center opacity-0 transition-opacity duration-200">
                <span data-inv-fallback class="hidden text-xs text-slate-400 font-semibold">Sin vista previa</span>
              </div>`
           : (puedeEditarInv
