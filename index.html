@@ -2287,7 +2287,8 @@
       } catch (e) {
         // Fallback a caché local si la tabla aún no fue creada en el entorno
       }
-      return Boolean(mapaLocal[String(userId)]);
+      // Nunca conceder privilegios desde localStorage si el servidor ya respondió sin fila o con revocación
+      return false;
     }
 
     async function persistirPermisoConsolidadoUsuario(userId, permitido) {
@@ -2988,7 +2989,7 @@
       ultimoErrorSyncResumen = '';
 
       if (!esSuperAdmin) {
-        const checkPermCola = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
+        const checkPermCola = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, forzar: true });
         if (!checkPermCola.ok) {
           sincronizandoCola = false;
           setEstadoSyncVisual('pendiente', opsPendientes.length);
@@ -4146,6 +4147,16 @@ function formatearFechaDMY(fechaStr) {
           verificarActualizacionWeb({ silencioso: true });
         }
       }, 3 * 60 * 1000);
+
+      // Respaldo de permisos cada 60s (solo visible y conectado, sin bloquear clics)
+      setInterval(async () => {
+        if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+        if (!usuarioActual || !usuarioActual.id || esSuperAdmin) return;
+        if (validacionPermisosEnCurso) return;
+        try {
+          await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 60000 });
+        } catch (_) {}
+      }, 60000);
 
       // Red de seguridad multi-dispositivo (cada 20s en primer plano): garantiza sincronización aunque Realtime se suspenda
       setInterval(async () => {
@@ -6616,17 +6627,8 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
     async function eliminarRegistro(id) {
       const regObj = liquidacionesGuardadas.find(x => String(x.id) === String(id));
       const zonaReg = regObj ? regObj.zona_id : zonaActiva;
-      if (!esSuperAdmin) {
-        const realtimeActivo = (estadoRealtime === 'conectado');
-        if (!realtimeActivo || ultimaValidacionPermisosMs === 0) {
-          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
-          if (!verif.ok) {
-            mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
-            return;
-          }
-        } else if ((Date.now() - ultimaValidacionPermisosMs) > 12000) {
-          refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
-        }
+      if (!esSuperAdmin && (Date.now() - ultimaValidacionPermisosMs) > 60000) {
+        refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 60000 });
       }
       if (!tienePermiso('eliminar', zonaReg)) {
         mostrarMensaje("No tienes permiso para ELIMINAR registros en esta zona.", "⛔", 3500);
@@ -6650,7 +6652,10 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           liquidacionesGuardadas = backupLiq;
           renderizarHistorial();
           alCambiarRangoSemana();
-          mostrarMensaje("No se pudo eliminar en el servidor (verifica tus permisos).", "⛔", 4000);
+          const msgRls = String(errUpd.message || '').toLowerCase().includes('row-level security') || String(errUpd.code || '') === '42501'
+            ? "Eliminación denegada por políticas de seguridad (RLS) en Supabase."
+            : "No se pudo eliminar en el servidor (verifica tus permisos).";
+          mostrarMensaje(msgRls, "⛔", 4000);
           return;
         }
 
@@ -8737,17 +8742,8 @@ function fijarEstaSemanaDeposito() {
     async function eliminarGasto(id) {
       const gastoObj = gastosGuardados.find(x => String(x.id) === String(id));
       const zonaGasto = gastoObj ? gastoObj.zona_id : zonaActiva;
-      if (!esSuperAdmin) {
-        const realtimeActivo = (estadoRealtime === 'conectado');
-        if (!realtimeActivo || ultimaValidacionPermisosMs === 0) {
-          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
-          if (!verif.ok) {
-            mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
-            return;
-          }
-        } else if ((Date.now() - ultimaValidacionPermisosMs) > 12000) {
-          refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
-        }
+      if (!esSuperAdmin && (Date.now() - ultimaValidacionPermisosMs) > 60000) {
+        refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 60000 });
       }
       if (!tienePermiso('eliminar', zonaGasto)) {
         mostrarMensaje("No tienes permiso para ELIMINAR gastos en esta zona.", "⛔", 3500);
@@ -8769,7 +8765,10 @@ function fijarEstaSemanaDeposito() {
         if (errGas) {
           gastosGuardados = backupGas;
           alCambiarRangoSemana();
-          mostrarMensaje("No se pudo eliminar el gasto en el servidor (verifica tus permisos).", "⛔", 4000);
+          const msgRlsG = String(errGas.message || '').toLowerCase().includes('row-level security') || String(errGas.code || '') === '42501'
+            ? "Eliminación de gasto denegada por políticas de seguridad (RLS) en Supabase."
+            : "No se pudo eliminar el gasto en el servidor (verifica tus permisos).";
+          mostrarMensaje(msgRlsG, "⛔", 4000);
         }
       }
     }
@@ -10433,12 +10432,9 @@ function cambiarPestana(p) {
        const id = document.getElementById('editClienteId').value;
        const cliObj = catalogoClientes.find(c => String(c.id) === String(id));
        const zonaCli = cliObj ? cliObj.zona_id : zonaActiva;
-       if (!esSuperAdmin) {
-         const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
-         if (!verif.ok || !tienePermiso('editar', zonaCli)) {
-           mostrarMensaje("No tienes permiso para EDITAR clientes en esta zona.", "⛔", 3500);
-           return;
-         }
+       if (!esSuperAdmin && !tienePermiso('editar', zonaCli)) {
+         mostrarMensaje("No tienes permiso para EDITAR clientes en esta zona.", "⛔", 3500);
+         return;
        }
        const nombre = document.getElementById('editNombre').value.trim();
        const ruta = document.getElementById('editRuta').value;
@@ -11176,12 +11172,9 @@ function cambiarPestana(p) {
       try {
         const id = document.getElementById('invProdId').value;
         const accionInv = id ? 'editar' : 'crear';
-        if (!esSuperAdmin) {
-          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
-          if (!verif.ok || !tienePermiso(accionInv, zonaActiva)) {
-            mostrarMensaje(`No tienes permiso para ${accionInv.toUpperCase()} productos en inventario.`, "⛔", 3500);
-            return;
-          }
+        if (!esSuperAdmin && !tienePermiso(accionInv, zonaActiva)) {
+          mostrarMensaje(`No tienes permiso para ${accionInv.toUpperCase()} productos en inventario.`, "⛔", 3500);
+          return;
         }
         const nombre = document.getElementById('invProdNombre').value.trim();
         const codigo = document.getElementById('invProdCodigo').value.trim();
@@ -11331,12 +11324,9 @@ function cambiarPestana(p) {
     async function ejecutarMovimientoInventario(e) {
       e.preventDefault();
       try {
-        if (!esSuperAdmin) {
-          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
-          if (!verif.ok || !tienePermiso('editar', zonaActiva)) {
-            mostrarMensaje("No tienes permiso para registrar movimientos de inventario.", "⛔", 3500);
-            return;
-          }
+        if (!esSuperAdmin && !tienePermiso('editar', zonaActiva)) {
+          mostrarMensaje("No tienes permiso para registrar movimientos de inventario.", "⛔", 3500);
+          return;
         }
         const id = Number(document.getElementById('movProdId').value);
         const tipo = document.getElementById('movTipo').value;
