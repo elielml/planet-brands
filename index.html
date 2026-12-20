@@ -10793,7 +10793,7 @@ function cambiarPestana(p) {
             return rutaObj ? String(rutaObj.zona_id || '').trim().toLowerCase() === zonaSel : false;
          });
 
-         sincizarOpcionesFiltroMaquinaClientes(clientesPorZona);
+         sincronizarOpcionesFiltroMaquinaClientes(clientesPorZona);
 
          const codigoQuery = normalizarTextoBusqueda(document.getElementById('buscarCodigoCliente')?.value || '');
          const nombreQuery = normalizarTextoBusqueda(document.getElementById('buscarNombreCliente')?.value || '');
