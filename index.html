@@ -2321,11 +2321,17 @@
     async function refrescarPermisosUsuarioActual(opciones = {}) {
       const reevaluarUI = opciones.reevaluarUI !== false;
       const notificarSiCambio = Boolean(opciones.notificarSiCambio);
+      const maxAgeMs = Number(opciones.maxAgeMs) || 0;
+      const forzar = Boolean(opciones.forzar);
       if (!usuarioActual || !usuarioActual.id) return { ok: false, motivo: 'Sin sesión activa.' };
 
       if (esSuperAdmin) {
         ultimaValidacionPermisosMs = Date.now();
         return { ok: true, esSuperAdmin: true, cambio: false };
+      }
+
+      if (!forzar && maxAgeMs > 0 && ultimaValidacionPermisosMs > 0 && (Date.now() - ultimaValidacionPermisosMs) < maxAgeMs) {
+        return { ok: true, cacheHit: true, cambio: false };
       }
 
       if (validacionPermisosEnCurso) {
@@ -6608,13 +6614,18 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       }
     }
     async function eliminarRegistro(id) {
-      const regObj = liquidacionesGuardadas.find(x => x.id === id);
+      const regObj = liquidacionesGuardadas.find(x => String(x.id) === String(id));
       const zonaReg = regObj ? regObj.zona_id : zonaActiva;
       if (!esSuperAdmin) {
-        const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
-        if (!verif.ok) {
-          mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
-          return;
+        const realtimeActivo = (estadoRealtime === 'conectado');
+        if (!realtimeActivo || ultimaValidacionPermisosMs === 0) {
+          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
+          if (!verif.ok) {
+            mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
+            return;
+          }
+        } else if ((Date.now() - ultimaValidacionPermisosMs) > 12000) {
+          refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
         }
       }
       if (!tienePermiso('eliminar', zonaReg)) {
@@ -6623,22 +6634,33 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       }
       const confirmado = await pedirConfirmacion("¿Estás seguro de que quieres eliminarlo?", "ELIMINAR REGISTRO", "🗑️");
       if (confirmado) {
-        await sbClient.from('pb_liquidaciones').update({
+        const backupLiq = [...liquidacionesGuardadas];
+        liquidacionesGuardadas = liquidacionesGuardadas.filter(x => String(x.id) !== String(id));
+        renderizarHistorial();
+        alCambiarRangoSemana();
+        mostrarMensaje("Registro eliminado correctamente.", "🗑️");
+
+        const { error: errUpd } = await sbClient.from('pb_liquidaciones').update({
           eliminado: true,
           eliminado_por: usuarioActual.id,
           eliminado_en: new Date().toISOString()
         }).eq('id', id);
 
-        await sbClient.from('pb_auditoria').insert({
+        if (errUpd) {
+          liquidacionesGuardadas = backupLiq;
+          renderizarHistorial();
+          alCambiarRangoSemana();
+          mostrarMensaje("No se pudo eliminar en el servidor (verifica tus permisos).", "⛔", 4000);
+          return;
+        }
+
+        sbClient.from('pb_auditoria').insert({
           tabla: 'pb_liquidaciones',
           registro_id: id,
           accion: 'ELIMINAR_PAPELERA',
           usuario_id: usuarioActual.id,
           usuario_email: window.nombreMostrar
-        });
-
-        await cargarDatosZonaActiva();
-        mostrarMensaje("Registro eliminado correctamente.", "🗑️");
+        }).then(() => {});
       }
     }
 
@@ -8713,13 +8735,18 @@ function fijarEstaSemanaDeposito() {
     }
 
     async function eliminarGasto(id) {
-      const gastoObj = gastosGuardados.find(x => x.id === id);
+      const gastoObj = gastosGuardados.find(x => String(x.id) === String(id));
       const zonaGasto = gastoObj ? gastoObj.zona_id : zonaActiva;
       if (!esSuperAdmin) {
-        const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true });
-        if (!verif.ok) {
-          mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
-          return;
+        const realtimeActivo = (estadoRealtime === 'conectado');
+        if (!realtimeActivo || ultimaValidacionPermisosMs === 0) {
+          const verif = await refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
+          if (!verif.ok) {
+            mostrarMensaje("No se pudo verificar tu permiso actual con el servidor. Eliminación bloqueada.", "⛔", 4000);
+            return;
+          }
+        } else if ((Date.now() - ultimaValidacionPermisosMs) > 12000) {
+          refrescarPermisosUsuarioActual({ reevaluarUI: true, notificarSiCambio: true, maxAgeMs: 12000 });
         }
       }
       if (!tienePermiso('eliminar', zonaGasto)) {
@@ -8728,9 +8755,22 @@ function fijarEstaSemanaDeposito() {
       }
       const confirmado = await pedirConfirmacion("¿Estás seguro de que quieres eliminarlo?", "ELIMINAR GASTO", "🗑️");
       if (confirmado) {
-        await sbClient.from('pb_gastos').update({ eliminado: true, eliminado_por: usuarioActual.id, eliminado_en: new Date().toISOString() }).eq('id', id);
-        await cargarDatosZonaActiva();
+        const backupGas = [...gastosGuardados];
+        gastosGuardados = gastosGuardados.filter(x => String(x.id) !== String(id));
+        alCambiarRangoSemana();
         mostrarMensaje("Gasto eliminado correctamente.", "🗑️");
+
+        const { error: errGas } = await sbClient.from('pb_gastos').update({
+          eliminado: true,
+          eliminado_por: usuarioActual.id,
+          eliminado_en: new Date().toISOString()
+        }).eq('id', id);
+
+        if (errGas) {
+          gastosGuardados = backupGas;
+          alCambiarRangoSemana();
+          mostrarMensaje("No se pudo eliminar el gasto en el servidor (verifica tus permisos).", "⛔", 4000);
+        }
       }
     }
 
