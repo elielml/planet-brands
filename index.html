@@ -2655,11 +2655,13 @@
     }
 
     let supabaseAlcanzable = true;
+    let fallosPingConsecutivos = 0;
     let ultimoErrorSyncResumen = '';
     let estadoRealtime = 'desconectado'; // 'conectado' | 'reconectando' | 'desconectado'
     let canalRealtimeActivo = null;
     let timerReconexionRealtime = null;
     let backoffRealtimeMs = 3000;
+    let ultimaReconexionRealtimeMs = 0;
 
     function esOperacionConError(op) {
       if (!op) return false;
@@ -2671,6 +2673,8 @@
       if (!navigator.onLine) return true;
       if (!err) return false;
       if (err.codigoTimeout) return true;
+      const code = String(err.code || '').toUpperCase();
+      if (code === '42501' || code === 'PGRST301') return false;
       const msg = String(err.message || err || '').toLowerCase();
       return (
         msg.includes('failed to fetch') ||
@@ -2679,13 +2683,14 @@
         msg.includes('load failed') ||
         msg.includes('err_internet_disconnected') ||
         msg.includes('tiempo de espera agotado') ||
-        msg.includes('fetch') && !err.code
+        (msg.includes('fetch') && !err.code)
       );
     }
 
-    async function verificarConexionSupabaseReal(timeoutMs = 6000) {
+    async function verificarConexionSupabaseReal(timeoutMs = 11000) {
       if (!navigator.onLine) {
         supabaseAlcanzable = false;
+        fallosPingConsecutivos = 2;
         actualizarIndicadorSync();
         return { ok: false, motivo: 'Sin conexión a Internet en el dispositivo.' };
       }
@@ -2695,15 +2700,22 @@
           timeoutMs
         );
         if (res && res.error && esErrorDeRedOConectividad(res.error)) {
-          supabaseAlcanzable = false;
+          fallosPingConsecutivos += 1;
+          if (fallosPingConsecutivos >= 2 || estadoRealtime !== 'conectado') {
+            supabaseAlcanzable = false;
+          }
           actualizarIndicadorSync();
           return { ok: false, motivo: res.error.message || 'Supabase no respondió.' };
         }
+        fallosPingConsecutivos = 0;
         supabaseAlcanzable = true;
         actualizarIndicadorSync();
         return { ok: true, motivo: '' };
       } catch (errPing) {
-        supabaseAlcanzable = false;
+        fallosPingConsecutivos += 1;
+        if (fallosPingConsecutivos >= 2 || estadoRealtime !== 'conectado') {
+          supabaseAlcanzable = false;
+        }
         actualizarIndicadorSync();
         return { ok: false, motivo: (errPing && errPing.message) ? errPing.message : 'No se pudo conectar con Supabase.' };
       }
@@ -2774,9 +2786,12 @@
         } else if (supabaseAlcanzable) {
           elSb.textContent = 'Conectado';
           elSb.className = 'text-emerald-700 font-black';
+        } else if (estadoRealtime === 'conectado') {
+          elSb.textContent = 'Red lenta (Tiempo real activo)';
+          elSb.className = 'text-amber-700 font-black';
         } else {
-          elSb.textContent = 'Sin respuesta';
-          elSb.className = 'text-rose-700 font-black';
+          elSb.textContent = 'Reintentando...';
+          elSb.className = 'text-amber-700 font-black';
         }
       }
 
@@ -3872,6 +3887,11 @@
 
     function iniciarRealtimeConReconexion() {
       if (!usuarioActual || !usuarioActual.id || typeof sbClient.channel !== 'function') return;
+      const ahoraRt = Date.now();
+      if (estadoRealtime === 'conectado' && canalRealtimeActivo && (ahoraRt - ultimaReconexionRealtimeMs) < 15000) {
+        return;
+      }
+      ultimaReconexionRealtimeMs = ahoraRt;
 
       if (timerReconexionRealtime) {
         clearTimeout(timerReconexionRealtime);
@@ -6437,21 +6457,19 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           (item.concepto || '').trim().toLowerCase() === conceptoNorm
         );
 
-        if (!esDuplicado) {
-          try {
-            const { data: dupNube } = await sbClient
-              .from('pb_liquidaciones')
-              .select('id, cliente_nombre, concepto')
-              .eq('eliminado', false)
-              .eq('fecha', fechaVal)
-              .eq('concepto', conceptoActual);
-
-            if (dupNube && dupNube.length > 0) {
-              esDuplicado = dupNube.some(r => (r.cliente_nombre || '').trim().toLowerCase() === clienteNorm);
-            }
-          } catch (errConsulta) {
-            console.error("Error verificando duplicados en nube:", errConsulta);
-          }
+        if (!esDuplicado && navigator.onLine) {
+          sbClient
+            .from('pb_liquidaciones')
+            .select('id, cliente_nombre, concepto')
+            .eq('eliminado', false)
+            .eq('fecha', fechaVal)
+            .eq('concepto', conceptoActual)
+            .then(({ data: dupNube }) => {
+              if (dupNube && dupNube.some(r => (r.cliente_nombre || '').trim().toLowerCase() === clienteNorm)) {
+                mostrarMensaje(`Aviso: ya existía un registro de ${clienteNombre} (${conceptoActual}) en ${formatearFechaDMY(fechaVal)}.`, "⚠️", 4000);
+              }
+            })
+            .catch(() => {});
         }
 
         if (esDuplicado) {
@@ -6586,9 +6604,37 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
                 );
               } catch (_) {}
 
+              const registroConfirmado = {
+                id: nuevaLiq.id,
+                fecha: nuevaLiq.fecha || fechaVal,
+                ruta: nuevaLiq.ruta_nombre || rutaActual,
+                cliente: nuevaLiq.cliente_nombre || clienteNombre,
+                concepto: nuevaLiq.concepto || conceptoActual,
+                porcentaje: nuevaLiq.porcentaje ?? porc,
+                cant25: nuevaLiq.cant25 ?? c25,
+                cant10: nuevaLiq.cant10 ?? c10,
+                cant5: nuevaLiq.cant5 ?? c5,
+                totalMonedas: nuevaLiq.total_monedas ?? (c25 + c10 + c5),
+                bruto: Number(nuevaLiq.bruto ?? bruto),
+                comision: Number(nuevaLiq.comision ?? comision),
+                gananciaEmpresa: Number(nuevaLiq.ganancia_empresa ?? ganancia),
+                zona_id: nuevaLiq.zona_id || zonaDestino,
+                comentarios: comentariosSeleccionados,
+                comentario: comentarioTexto,
+                observaciones: observacionesVal,
+                creadoPorEmail: window.nombreMostrar,
+                esMio: true
+              };
+              liquidacionesGuardadas = [
+                registroConfirmado,
+                ...liquidacionesGuardadas.filter(x => String(x.id) !== String(nuevaLiq.id))
+              ];
               limpiarFormulario();
-              await cargarDatosZonaActiva();
-              mostrarMensaje("Guardado correctamente.", "✅", 3000);
+              poblarFiltroColectores();
+              renderizarHistorial();
+              alCambiarRangoSemana();
+              guardarSnapshotOfflineLocal();
+              mostrarMensaje("Guardado correctamente.", "✅", 2500);
             }
           } catch (_) {
             guardadoDirecto = false;
