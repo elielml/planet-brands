@@ -1482,7 +1482,16 @@
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">% Comisión Acordado</label>
               <input type="number" id="nuevoClientePorcentaje" min="0" max="100" value="25" required class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
             </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Cubos grandes (opcional)</label>
+              <input type="number" id="nuevoClienteCubosGrandes" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('nuevo')" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Cubos pequeños (opcional)</label>
+              <input type="number" id="nuevoClienteCubosPequenos" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('nuevo')" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
+            </div>
           </div>
+          <p id="nuevoClienteCubosTotalPreview" class="text-[11px] font-bold text-slate-500 hidden"></p>
           <button type="submit" class="w-full py-2.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold uppercase rounded-lg shadow transition">
             + Guardar Cliente en Catálogo
           </button>
@@ -1521,6 +1530,14 @@
                 <th class="p-2">Ruta</th>
                 <th class="p-2 text-center">Tipo</th>
                 <th class="p-2 text-center">%</th>
+                <th class="p-2 text-center w-10" aria-label="Recipientes dispensadores">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-4 h-4 mx-auto text-slate-600" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="3" width="12" height="3" rx="1"/>
+                    <rect x="7" y="6" width="10" height="12" rx="1.2"/>
+                    <line x1="7" y1="14.5" x2="17" y2="14.5" stroke-dasharray="2 1.5"/>
+                    <path d="M9 18h6v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-2z"/>
+                  </svg>
+                </th>
                 <th class="p-2">Dirección</th>
                 <th class="p-2">Sector</th>
                 <th class="p-2">Provincia</th>
@@ -1550,6 +1567,9 @@
               </select>
             </div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">% Comisión</label><input type="number" id="editPorc" class="w-full p-2 border rounded-lg text-xs font-bold" required></div>
+            <div><label class="text-[10px] font-bold text-slate-500 uppercase">Cubos grandes</label><input type="number" id="editCubosGrandes" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('edit')" class="w-full p-2 border rounded-lg text-xs font-bold"></div>
+            <div><label class="text-[10px] font-bold text-slate-500 uppercase">Cubos pequeños</label><input type="number" id="editCubosPequenos" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('edit')" class="w-full p-2 border rounded-lg text-xs font-bold"></div>
+            <div id="editCubosTotalPreview" class="sm:col-span-2 text-[11px] font-bold text-slate-500 hidden"></div>
             <div class="sm:col-span-2"><label class="text-[10px] font-bold text-slate-500 uppercase">Dirección</label><input type="text" id="editDir" class="w-full p-2 border rounded-lg text-xs"></div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Sector</label><input type="text" id="editSector" class="w-full p-2 border rounded-lg text-xs"></div>
             <div><label class="text-[10px] font-bold text-slate-500 uppercase">Provincia</label><input type="text" id="editProv" class="w-full p-2 border rounded-lg text-xs"></div>
@@ -1561,6 +1581,21 @@
             <button type="submit" class="px-4 py-2 bg-blue-900 text-white font-black rounded-xl text-xs uppercase shadow">Guardar Cambios</button>
           </div>
         </form>
+      </div>
+
+      <!-- RECUADRO / MODAL DETALLE DE CUBOS -->
+      <div id="modalDetalleCubos" class="hidden fixed inset-0 bg-slate-900/70 z-[60] p-4 backdrop-blur-sm flex items-center justify-center" onclick="if(event.target === this) cerrarModalDetalleCubos()">
+        <div class="bg-white w-full max-w-xs rounded-2xl shadow-2xl p-4 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="font-black text-sm text-slate-900">Cubos</h3>
+            <button type="button" onclick="cerrarModalDetalleCubos()" class="text-slate-400 hover:text-rose-600 font-black text-sm px-1.5 py-0.5 rounded-lg cursor-pointer" aria-label="Cerrar">✕</button>
+          </div>
+          <p id="detalleCubosEstablecimiento" class="text-xs font-bold text-blue-900 leading-tight"></p>
+          <div id="detalleCubosContenido" class="space-y-2 text-xs"></div>
+          <div class="flex justify-end pt-2 border-t border-slate-100">
+            <button type="button" onclick="cerrarModalDetalleCubos()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase cursor-pointer">Cerrar</button>
+          </div>
+        </div>
       </div>
     </section>
     <!-- ========================================== -->
@@ -4646,7 +4681,9 @@ function formatearFechaDMY(fechaStr) {
               representante: c.representante || '',
               telefono: c.telefono || '',
               latitud: (c.latitud !== undefined && c.latitud !== null && c.latitud !== '') ? Number(c.latitud) : null,
-              longitud: (c.longitud !== undefined && c.longitud !== null && c.longitud !== '') ? Number(c.longitud) : null
+              longitud: (c.longitud !== undefined && c.longitud !== null && c.longitud !== '') ? Number(c.longitud) : null,
+              cubos_grandes: normalizarEnteroCuboNullable(c.cubos_grandes),
+              cubos_pequenos: normalizarEnteroCuboNullable(c.cubos_pequenos)
             });
           }
         });
@@ -4663,7 +4700,9 @@ function formatearFechaDMY(fechaStr) {
                 concepto: l.concepto,
                 porcentaje: l.porcentaje,
                 zona_id: l.zona_id || 'cibao',
-                direccion: '', sector: '', provincia: '', representante: '', telefono: ''
+                direccion: '', sector: '', provincia: '', representante: '', telefono: '',
+                cubos_grandes: null,
+                cubos_pequenos: null
               });
             }
           });
@@ -4913,6 +4952,8 @@ function formatearFechaDMY(fechaStr) {
                 porcentaje: op.payload.porcentaje,
                 zona_id: op.payload.zona_id || zonaActiva,
                 direccion: '', sector: '', provincia: '', representante: '', telefono: '',
+                cubos_grandes: normalizarEnteroCuboNullable(op.payload.cubos_grandes),
+                cubos_pequenos: normalizarEnteroCuboNullable(op.payload.cubos_pequenos),
                 pendienteSync: true
               });
             }
@@ -9219,8 +9260,18 @@ function fijarEstaSemanaDeposito() {
       const ruta = document.getElementById('selectRutaParaCliente').value;
       const nombre = document.getElementById('nuevoClienteNombre').value.trim();
       const concepto = document.getElementById('nuevoClienteConcepto').value;
-const porcVal = document.getElementById('nuevoClientePorcentaje').value;
-const porcentaje = porcVal === '' ? 25 : Number(porcVal);
+      const porcVal = document.getElementById('nuevoClientePorcentaje').value;
+      const porcentaje = porcVal === '' ? 25 : Number(porcVal);
+      const cubosGrandes = leerEnteroCuboInput('nuevoClienteCubosGrandes');
+      if (cubosGrandes === 'INVALID') {
+        mostrarMensaje("La cantidad de cubos grandes debe ser un número entero igual o mayor que 0.", "⚠️", 3500);
+        return;
+      }
+      const cubosPequenos = leerEnteroCuboInput('nuevoClienteCubosPequenos');
+      if (cubosPequenos === 'INVALID') {
+        mostrarMensaje("La cantidad de cubos pequeños debe ser un número entero igual o mayor que 0.", "⚠️", 3500);
+        return;
+      }
       const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
       const payloadCliente = {
         zona_id: zonaDestino,
@@ -9228,6 +9279,8 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
         nombre: nombre,
         concepto: concepto,
         porcentaje: porcentaje,
+        cubos_grandes: cubosGrandes,
+        cubos_pequenos: cubosPequenos,
         creado_por: usuarioActual.id,
         creado_por_email: window.nombreMostrar
       };
@@ -9265,9 +9318,14 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
           porcentaje: porcentaje,
           zona_id: zonaDestino,
           direccion: '', sector: '', provincia: '', representante: '', telefono: '',
+          cubos_grandes: cubosGrandes,
+          cubos_pequenos: cubosPequenos,
           pendienteSync: true
         });
         document.getElementById('nuevoClienteNombre').value = '';
+        if (document.getElementById('nuevoClienteCubosGrandes')) document.getElementById('nuevoClienteCubosGrandes').value = '';
+        if (document.getElementById('nuevoClienteCubosPequenos')) document.getElementById('nuevoClienteCubosPequenos').value = '';
+        actualizarTotalCubosForm('nuevo');
         actualizarClientesSegunRuta({ preservarFormulario: true });
         renderizarListaClientesConfig();
         guardarSnapshotOfflineLocal();
@@ -9276,6 +9334,9 @@ const porcentaje = porcVal === '' ? 25 : Number(porcVal);
       }
 
       document.getElementById('nuevoClienteNombre').value = '';
+      if (document.getElementById('nuevoClienteCubosGrandes')) document.getElementById('nuevoClienteCubosGrandes').value = '';
+      if (document.getElementById('nuevoClienteCubosPequenos')) document.getElementById('nuevoClienteCubosPequenos').value = '';
+      actualizarTotalCubosForm('nuevo');
       await cargarDatosZonaActiva({ preservarFormulario: true });
       mostrarMensaje("Guardado correctamente.", "✅");
     }
@@ -10377,13 +10438,129 @@ function cambiarPestana(p) {
       }
     }
 
+    function normalizarEnteroCuboNullable(valor) {
+      if (valor === undefined || valor === null || valor === '') return null;
+      const n = Number(valor);
+      if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0) return null;
+      return n;
+    }
+
+    function leerEnteroCuboInput(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return null;
+      const raw = String(el.value ?? '').trim();
+      if (raw === '') return null;
+      if (!/^\d+$/.test(raw)) return 'INVALID';
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 0) return 'INVALID';
+      return n;
+    }
+
+    function actualizarTotalCubosForm(prefijo) {
+      const idG = prefijo === 'edit' ? 'editCubosGrandes' : 'nuevoClienteCubosGrandes';
+      const idP = prefijo === 'edit' ? 'editCubosPequenos' : 'nuevoClienteCubosPequenos';
+      const idOut = prefijo === 'edit' ? 'editCubosTotalPreview' : 'nuevoClienteCubosTotalPreview';
+      const out = document.getElementById(idOut);
+      if (!out) return;
+      const g = leerEnteroCuboInput(idG);
+      const p = leerEnteroCuboInput(idP);
+      if (g === 'INVALID' || p === 'INVALID') {
+        out.textContent = 'Ingresa solo enteros iguales o mayores que 0.';
+        out.className = prefijo === 'edit'
+          ? 'sm:col-span-2 text-[11px] font-bold text-rose-600'
+          : 'text-[11px] font-bold text-rose-600';
+        return;
+      }
+      if (g === null && p === null) {
+        out.textContent = '';
+        out.classList.add('hidden');
+        return;
+      }
+      const total = (g ?? 0) + (p ?? 0);
+      out.textContent = `Total de cubos: ${total}`;
+      out.className = prefijo === 'edit'
+        ? 'sm:col-span-2 text-[11px] font-bold text-blue-900'
+        : 'text-[11px] font-bold text-blue-900';
+    }
+
+    function calcularResumenCubosMaquina(m) {
+      const g = normalizarEnteroCuboNullable(m && m.cubos_grandes);
+      const p = normalizarEnteroCuboNullable(m && m.cubos_pequenos);
+      const tieneRegistro = (g !== null || p !== null);
+      return {
+        grandes: g,
+        pequenos: p,
+        tieneRegistro,
+        total: tieneRegistro ? ((g ?? 0) + (p ?? 0)) : null
+      };
+    }
+
+    function abrirModalDetalleCubos(rutaEncoded, nombreEncoded) {
+      const modal = document.getElementById('modalDetalleCubos');
+      const lblEst = document.getElementById('detalleCubosEstablecimiento');
+      const cont = document.getElementById('detalleCubosContenido');
+      if (!modal || !lblEst || !cont) return;
+
+      const rutaNorm = decodeURIComponent(rutaEncoded || '');
+      const nombreNorm = decodeURIComponent(nombreEncoded || '');
+      const ordenConcepto = { 'Dulces': 1, 'Peluches': 2, 'Kiddie Rides': 3, 'Boxing Machine': 4 };
+
+      const maquinas = (catalogoClientes || [])
+        .filter(c => c && normalizarTextoBusqueda(c.ruta) === rutaNorm && normalizarTextoBusqueda(c.nombre) === nombreNorm)
+        .slice()
+        .sort((a, b) => (ordenConcepto[a.concepto] || 99) - (ordenConcepto[b.concepto] || 99));
+
+      if (maquinas.length === 0) return;
+
+      lblEst.textContent = `${maquinas[0].nombre || ''} · ${maquinas[0].ruta || ''}`;
+
+      const bloques = maquinas.map(m => {
+        const res = calcularResumenCubosMaquina(m);
+        const grandesTxt = res.grandes !== null ? res.grandes : '—';
+        const pequenosTxt = res.pequenos !== null ? res.pequenos : '—';
+        const totalTxt = res.tieneRegistro ? res.total : 'Sin registrar';
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+            ${maquinas.length > 1 ? `<div class="font-black text-slate-800 uppercase text-[11px] border-b border-slate-200 pb-1">${escaparHtmlCliente(m.concepto || 'Máquina')}</div>` : ''}
+            <div class="flex justify-between items-center"><span class="text-slate-600 font-semibold">Grandes:</span><span class="font-black text-slate-900">${grandesTxt}</span></div>
+            <div class="flex justify-between items-center"><span class="text-slate-600 font-semibold">Pequeños:</span><span class="font-black text-slate-900">${pequenosTxt}</span></div>
+            <div class="flex justify-between items-center border-t border-slate-200 pt-1"><span class="text-blue-900 font-bold">Total:</span><span class="font-black text-blue-950">${totalTxt}</span></div>
+          </div>`;
+      });
+
+      if (maquinas.length > 1) {
+        let sumG = 0, sumP = 0, algunoReg = false;
+        maquinas.forEach(m => {
+          const res = calcularResumenCubosMaquina(m);
+          if (res.grandes !== null) sumG += res.grandes;
+          if (res.pequenos !== null) sumP += res.pequenos;
+          if (res.tieneRegistro) algunoReg = true;
+        });
+        if (algunoReg) {
+          bloques.push(`
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 flex justify-between items-center font-black text-blue-950">
+              <span>Total establecimiento:</span>
+              <span>${sumG + sumP}</span>
+            </div>`);
+        }
+      }
+
+      cont.innerHTML = bloques.join('');
+      modal.classList.remove('hidden');
+    }
+
+    function cerrarModalDetalleCubos() {
+      const modal = document.getElementById('modalDetalleCubos');
+      if (modal) modal.classList.add('hidden');
+    }
+
     function renderizarListaGlobalClientes() {
        const cuerpo = document.getElementById('cuerpoListaClientes');
        if (!cuerpo) return;
 
        try {
          if (!Array.isArray(catalogoClientes) || catalogoClientes.length === 0) {
-            cuerpo.innerHTML = '<tr><td colspan="11" class="p-3 text-center text-slate-400">No hay clientes registrados.</td></tr>';
+            cuerpo.innerHTML = '<tr><td colspan="12" class="p-3 text-center text-slate-400">No hay clientes registrados.</td></tr>';
             return;
          }
 
@@ -10412,6 +10589,21 @@ function cambiarPestana(p) {
               const porcHtml = maquinas.length === 1
                  ? `${escaparHtmlCliente(c.porcentaje ?? 0)}%`
                  : maquinas.map(m => `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.porcentaje ?? 0)}%</div>`).join('');
+
+              let totalCubosEst = 0;
+              let tieneAlgunCubo = false;
+              maquinas.forEach(m => {
+                const rc = calcularResumenCubosMaquina(m);
+                if (rc.tieneRegistro) {
+                  tieneAlgunCubo = true;
+                  totalCubosEst += rc.total;
+                }
+              });
+              const rutaEnc = encodeURIComponent(normalizarTextoBusqueda(c.ruta));
+              const nombreEnc = encodeURIComponent(normalizarTextoBusqueda(c.nombre));
+              const cubosHtml = tieneAlgunCubo
+                 ? `<button type="button" onclick="abrirModalDetalleCubos('${rutaEnc}', '${nombreEnc}')" class="px-1.5 py-0.5 rounded font-black text-blue-900 hover:bg-blue-50 cursor-pointer">${totalCubosEst}</button>`
+                 : '';
 
               let ubicacionBadgeHtml = `<span class="inline-block text-[10px] font-medium text-slate-400 mt-0.5">Sin ubicación</span>`;
               try {
@@ -10445,6 +10637,7 @@ function cambiarPestana(p) {
                 <td class="p-2 font-semibold text-blue-900">${escaparHtmlCliente(c.ruta || '')}</td>
                 <td class="p-2 text-center text-[10px] uppercase font-bold text-slate-500">${tipoHtml}</td>
                 <td class="p-2 text-center font-black text-rose-600">${porcHtml}</td>
+                <td class="p-2 text-center">${cubosHtml}</td>
                 <td class="p-2 text-[10px] text-slate-600 truncate max-w-[120px]" title="${escaparHtmlCliente(c.direccion || '')}">${escaparHtmlCliente(c.direccion || '-')}</td>
                 <td class="p-2 text-[10px] text-slate-600">${escaparHtmlCliente(c.sector || '-')}</td>
                 <td class="p-2 text-[10px] text-slate-600">${escaparHtmlCliente(c.provincia || '-')}</td>
@@ -10453,13 +10646,13 @@ function cambiarPestana(p) {
                 <td class="p-2 text-center">${accionesHtml}</td>
               </tr>`;
             } catch (errFila) {
-              return `<tr class="bg-rose-50/50 border-b border-rose-100"><td colspan="11" class="p-2 text-[11px] text-rose-700">Error al mostrar cliente: ${escaparHtmlCliente(errFila && errFila.message ? errFila.message : 'dato inválido')}</td></tr>`;
+              return `<tr class="bg-rose-50/50 border-b border-rose-100"><td colspan="12" class="p-2 text-[11px] text-rose-700">Error al mostrar cliente: ${escaparHtmlCliente(errFila && errFila.message ? errFila.message : 'dato inválido')}</td></tr>`;
             }
          });
 
          cuerpo.innerHTML = filasHtml.join('');
        } catch (errLista) {
-         cuerpo.innerHTML = `<tr><td colspan="11" class="p-3 text-center text-rose-600 font-bold text-xs">No se pudo cargar la lista de clientes: ${escaparHtmlCliente(errLista && errLista.message ? errLista.message : 'error inesperado')}</td></tr>`;
+         cuerpo.innerHTML = `<tr><td colspan="12" class="p-3 text-center text-rose-600 font-bold text-xs">No se pudo cargar la lista de clientes: ${escaparHtmlCliente(errLista && errLista.message ? errLista.message : 'error inesperado')}</td></tr>`;
        }
     }
 
@@ -10471,6 +10664,11 @@ function cambiarPestana(p) {
        document.getElementById('editNombre').value = c.nombre;
        document.getElementById('editConcepto').value = c.concepto;
        document.getElementById('editPorc').value = c.porcentaje;
+       const cg = normalizarEnteroCuboNullable(c.cubos_grandes);
+       const cp = normalizarEnteroCuboNullable(c.cubos_pequenos);
+       document.getElementById('editCubosGrandes').value = cg !== null ? cg : '';
+       document.getElementById('editCubosPequenos').value = cp !== null ? cp : '';
+       actualizarTotalCubosForm('edit');
        document.getElementById('editDir').value = c.direccion;
        document.getElementById('editSector').value = c.sector;
        document.getElementById('editProv').value = c.provincia;
@@ -10498,11 +10696,24 @@ function cambiarPestana(p) {
        const concepto = document.getElementById('editConcepto').value;
        const porc = document.getElementById('editPorc').value;
 
+       const cubosGrandesEdit = leerEnteroCuboInput('editCubosGrandes');
+       if (cubosGrandesEdit === 'INVALID') {
+          mostrarMensaje("La cantidad de cubos grandes debe ser un entero igual o mayor que 0.", "⚠️", 3500);
+          return;
+       }
+       const cubosPequenosEdit = leerEnteroCuboInput('editCubosPequenos');
+       if (cubosPequenosEdit === 'INVALID') {
+          mostrarMensaje("La cantidad de cubos pequeños debe ser un entero igual o mayor que 0.", "⚠️", 3500);
+          return;
+       }
+
        const payload = {
           nombre: nombre,
           ruta_nombre: ruta,
           concepto: concepto,
           porcentaje: Number(porc),
+          cubos_grandes: cubosGrandesEdit,
+          cubos_pequenos: cubosPequenosEdit,
           direccion: document.getElementById('editDir').value.trim(),
           sector: document.getElementById('editSector').value.trim(),
           provincia: document.getElementById('editProv').value.trim(),
@@ -10517,6 +10728,8 @@ function cambiarPestana(p) {
          ruta: payload.ruta_nombre,
          concepto: payload.concepto,
          porcentaje: payload.porcentaje,
+         cubos_grandes: payload.cubos_grandes,
+         cubos_pequenos: payload.cubos_pequenos,
          direccion: payload.direccion,
          sector: payload.sector,
          provincia: payload.provincia,
