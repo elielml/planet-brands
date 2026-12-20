@@ -1064,7 +1064,7 @@
               <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
                 <tr>
                   <th class="p-3">Ruta / Usuario</th>
-                  <th class="p-3 text-center">Liquidaciones</th>
+                  <th class="p-3 text-center">Recolecciones</th>
                   <th class="p-3 text-right">Subtotal Recolectado</th>
                 </tr>
               </thead>
@@ -7107,11 +7107,23 @@ function fijarEstaSemanaDeposito() {
             colector: nombreUsuarioFila,
             esMio: i.esMio,
             total: 0,
-            cant: 0
+            cant: 0,
+            trabajosSet: new Set()
           };
         }
         resumenPorColectorYRuta[clave].total += i.gananciaEmpresa;
         resumenPorColectorYRuta[clave].cant += 1;
+
+        const comentariosItem = Array.isArray(i.comentarios)
+          ? i.comentarios
+          : (i.comentario ? String(i.comentario).split('·') : []);
+        comentariosItem.forEach(c => {
+          const limpio = String(c || '').trim();
+          if (limpio) resumenPorColectorYRuta[clave].trabajosSet.add(limpio);
+        });
+        if (i.observaciones && String(i.observaciones).trim()) {
+          resumenPorColectorYRuta[clave].trabajosSet.add(String(i.observaciones).trim());
+        }
       });
 
       const cuerpoRutas = document.getElementById('cuerpoRutasSemana');
@@ -7126,12 +7138,18 @@ function fijarEstaSemanaDeposito() {
         claves.forEach(k => {
           const item = resumenPorColectorYRuta[k];
           const badgeColector = `<span class="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-bold">${item.colector}</span>`;
+          const esCero = Math.abs(Number(item.total) || 0) < 0.005;
+          const trabajosUnicos = esCero ? Array.from(item.trabajosSet || []) : [];
+          const detalleTrabajoHtml = trabajosUnicos.length > 0
+            ? `<span class="block text-[11px] text-slate-600 font-medium mt-1 whitespace-normal break-words">${escaparHtmlCliente(trabajosUnicos.join(' · '))}</span>`
+            : '';
 
           cuerpoRutas.innerHTML += `
             <tr class="border-b border-slate-100 hover:bg-slate-50">
               <td class="p-3">
                 <span class="font-bold text-slate-800 uppercase block text-xs">${item.ruta}</span>
-                ${badgeColector}
+                <div class="mt-0.5">${badgeColector}</div>
+                ${detalleTrabajoHtml}
               </td>
               <td class="p-3 text-center font-medium">${item.cant} ${item.cant === 1 ? 'registro' : 'registros'}</td>
               <td class="p-3 text-right font-black text-blue-950">${formatearMontoLimpio(item.total)}</td>
@@ -10864,8 +10882,8 @@ function cambiarPestana(p) {
                    <span class="text-[9px] font-bold uppercase">Sin foto</span>
                  </div>`);
 
-        const iconoHistorialSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`;
-        const iconoConfigSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+        const iconoHistorialSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px] sm:w-5 sm:h-5" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`;
+        const iconoConfigSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px] sm:w-5 sm:h-5" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
 
         const card = document.createElement('div');
         card.className = "bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2.5 min-w-0";
@@ -10874,8 +10892,8 @@ function cambiarPestana(p) {
             <div class="flex items-start justify-between gap-1.5 min-w-0">
               <h4 class="flex-1 min-w-0 font-black text-blue-950 text-sm uppercase leading-tight break-words">${escaparHtmlCliente(p.nombre)}</h4>
               <div class="flex items-center gap-1 shrink-0">
-                <button type="button" onclick="abrirHistorialInventario(${p.id})" title="Historial" aria-label="Historial" class="text-slate-600 hover:text-blue-950 bg-slate-100 hover:bg-blue-50 border border-slate-200 w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer">${iconoHistorialSvg}</button>
-                ${puedeEditarInv ? `<button type="button" onclick="abrirModalFormProducto(${p.id})" title="Editar" aria-label="Editar" class="text-blue-900 hover:bg-blue-50 bg-white border border-blue-200/80 w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer">${iconoConfigSvg}</button>` : ''}
+                <button type="button" onclick="abrirHistorialInventario(${p.id})" title="Historial" aria-label="Historial" class="text-slate-600 hover:text-blue-950 bg-slate-100 hover:bg-blue-50 border border-slate-200 w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center transition cursor-pointer">${iconoHistorialSvg}</button>
+                ${puedeEditarInv ? `<button type="button" onclick="abrirModalFormProducto(${p.id})" title="Editar" aria-label="Editar" class="text-blue-900 hover:bg-blue-50 bg-white border border-blue-200/80 w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center transition cursor-pointer">${iconoConfigSvg}</button>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-2.5 min-w-0">
