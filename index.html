@@ -10842,57 +10842,63 @@ function cambiarPestana(p) {
       visibles.forEach(p => {
         const stockNum = Number(p.stock) || 0;
         const minNum = Number(p.stock_minimo) || 0;
-        const alerta = (stockNum <= minNum && minNum > 0)
-          ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded text-[11px] font-black uppercase shadow-sm border border-rose-200 ml-2">⚠️ Stock Bajo</span>`
+        const esStockBajo = stockNum <= minNum && minNum > 0;
+        const alerta = esStockBajo
+          ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-md text-[10px] font-black uppercase border border-rose-200 shrink-0">⚠️ Stock Bajo</span>`
           : '';
 
+        const categoriaTexto = obtenerCategoriaProducto(p);
         const fotoPath = obtenerFotoPathProducto(p);
         const fotoHtml = fotoPath
-          ? `<div class="relative w-full aspect-square mb-3 rounded-lg overflow-hidden border border-slate-200 bg-white flex items-center justify-center p-1.5">
+          ? `<div class="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center p-1">
                <img data-inv-path="${escaparHtmlCliente(fotoPath)}" alt="${escaparHtmlCliente(p.nombre)}" loading="lazy" decoding="async" class="max-w-full max-h-full w-auto h-auto object-contain object-center opacity-0 transition-opacity duration-200">
-               <span data-inv-fallback class="hidden text-xs text-slate-400 font-semibold">Sin vista previa</span>
+               <span data-inv-fallback class="hidden text-[10px] text-slate-400 font-semibold text-center px-1">Sin foto</span>
              </div>`
           : (puedeEditarInv
-              ? `<button type="button" onclick="solicitarFotoRapidaInventario(${p.id})" class="w-full mb-3 py-2 px-3 rounded-lg border border-dashed border-slate-300 bg-white hover:bg-blue-50/70 hover:border-blue-300 text-slate-500 hover:text-blue-900 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
-                   <span>📷</span><span>Agregar fotografía</span>
+              ? `<button type="button" onclick="solicitarFotoRapidaInventario(${p.id})" title="Agregar fotografía" class="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl border border-dashed border-blue-200 bg-blue-50/50 hover:bg-blue-50 hover:border-blue-400 text-blue-900/70 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer">
+                   <span class="text-lg leading-none">📷</span>
+                   <span class="text-[9px] font-extrabold uppercase tracking-tight">Foto</span>
                  </button>`
-              : '');
+              : `<div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 flex flex-col items-center justify-center gap-0.5">
+                   <span class="text-lg leading-none">📦</span>
+                   <span class="text-[9px] font-bold uppercase">Sin foto</span>
+                 </div>`);
 
         const card = document.createElement('div');
-        card.className = "bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between";
+        card.className = "bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-3 min-w-0";
         card.innerHTML = `
-          <div>
+          <div class="flex items-start gap-3 min-w-0">
             ${fotoHtml}
-            <div class="flex justify-between items-start mb-2">
-              <h4 class="font-black text-slate-900 text-base sm:text-lg uppercase leading-tight">${escaparHtmlCliente(p.nombre)}</h4>
-              <div class="flex items-center gap-1.5 ml-2">
-                <button onclick="abrirHistorialInventario(${p.id})" title="Historial" class="text-slate-500 hover:text-slate-800 bg-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">📜</button>
-                ${puedeEditarInv ? `<button onclick="abrirModalFormProducto(${p.id})" title="Editar" class="text-blue-500 hover:text-blue-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded shadow-sm text-sm transition">⚙️</button>` : ''}
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <h4 class="font-black text-blue-950 text-sm sm:text-base uppercase leading-snug break-words min-w-0">${escaparHtmlCliente(p.nombre)}</h4>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="abrirHistorialInventario(${p.id})" title="Historial" aria-label="Historial" class="text-slate-600 hover:text-blue-950 bg-slate-100 hover:bg-blue-50 border border-slate-200 w-7 h-7 rounded-lg text-xs flex items-center justify-center transition cursor-pointer">📜</button>
+                  ${puedeEditarInv ? `<button type="button" onclick="abrirModalFormProducto(${p.id})" title="Editar" aria-label="Editar" class="text-blue-900 hover:bg-blue-50 bg-white border border-blue-200/80 w-7 h-7 rounded-lg text-xs flex items-center justify-center transition cursor-pointer">⚙️</button>` : ''}
+                </div>
               </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 mb-3">
-              ${p.codigo ? `<span class="text-[11px] sm:text-xs text-slate-500 font-mono">Ref: ${escaparHtmlCliente(p.codigo)}</span>` : ''}
-              ${obtenerCategoriaProducto(p) ? `<span class="text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded">${escaparHtmlCliente(obtenerCategoriaProducto(p))}</span>` : ''}
-            </div>
-            
-            <div class="flex items-center gap-2 mb-4">
-              <div class="bg-white px-4 py-3 rounded-lg border border-slate-200 flex-1 shadow-inner">
-                 <span class="block text-xs uppercase text-slate-500 font-bold mb-1">Disponible</span>
-                 <div class="flex items-baseline gap-1.5 text-blue-900">
-                   <span class="text-3xl font-black">${stockNum}</span>
-                   <span class="text-sm font-bold lowercase text-slate-600">${escaparHtmlCliente(p.unidad_medida)}</span>
-                   ${alerta}
-                 </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${p.codigo ? `<span class="text-[10px] text-slate-600 font-mono bg-slate-100 border border-slate-200/80 px-1.5 py-0.5 rounded">Ref: ${escaparHtmlCliente(p.codigo)}</span>` : ''}
+                ${categoriaTexto ? `<span class="text-[10px] font-bold bg-blue-50 text-blue-900 border border-blue-200/80 px-2 py-0.5 rounded">${escaparHtmlCliente(categoriaTexto)}</span>` : ''}
+              </div>
+              <div class="bg-blue-50/60 border ${esStockBajo ? 'border-rose-200 bg-rose-50/60' : 'border-blue-100'} px-3 py-2 rounded-xl flex items-center justify-between gap-2 flex-wrap">
+                <div class="min-w-0">
+                  <span class="block text-[10px] uppercase tracking-wider text-slate-500 font-extrabold leading-none mb-1">Disponible</span>
+                  <div class="flex items-baseline gap-1.5 text-blue-950">
+                    <span class="text-2xl sm:text-[26px] font-black leading-none">${stockNum}</span>
+                    <span class="text-xs font-bold lowercase text-slate-600">${escaparHtmlCliente(p.unidad_medida)}</span>
+                  </div>
+                </div>
+                ${alerta}
               </div>
             </div>
           </div>
-          
           ${puedeEditarInv || puedeCrearInv ? `
-          <div class="grid grid-cols-2 gap-3 mt-1 pt-4 border-t border-slate-200">
-            <button onclick="abrirModalMovimiento(${p.id}, 'SALIDA')" class="bg-rose-600 hover:bg-rose-700 text-white font-black text-sm py-3 rounded-lg uppercase shadow-sm flex items-center justify-center gap-1.5 transition">
+          <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-slate-100">
+            <button type="button" onclick="abrirModalMovimiento(${p.id}, 'SALIDA')" class="bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm py-2.5 rounded-xl uppercase shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
               <span>➖</span> Salida
             </button>
-            <button onclick="abrirModalMovimiento(${p.id}, 'ENTRADA')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm py-3 rounded-lg uppercase shadow-sm flex items-center justify-center gap-1.5 transition">
+            <button type="button" onclick="abrirModalMovimiento(${p.id}, 'ENTRADA')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm py-2.5 rounded-xl uppercase shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer">
               <span>➕</span> Entrada
             </button>
           </div>` : ''}
