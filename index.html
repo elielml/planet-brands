@@ -6759,7 +6759,6 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
                 <div class="flex items-center justify-center gap-2 md:gap-1">
                   ${(tienePermiso('crear', item.zona_id) || tienePermiso('editar', item.zona_id)) ? `<button onclick="abrirFirmaDesdeRegistro('${item.id}')" title="${firmasRecibosPorLiquidacion[item.id] ? 'Actualizar Firma del Recibo' : 'Agregar Firma del Recibo'}" class="${firmasRecibosPorLiquidacion[item.id] ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-slate-700 bg-slate-100 border border-slate-200'} hover:bg-slate-200 font-bold text-sm px-2.5 md:px-2 py-1.5 md:py-1 rounded">✍️</button>` : ''}
                   ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarRutaRegistro('${item.id}', '${item.ruta}')" title="Cambiar Ruta" class="text-indigo-600 hover:text-indigo-800 font-bold text-sm bg-indigo-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📍</button>` : ''}
-                  ${tienePermiso('editar', item.zona_id) ? `<button onclick="editarFechaRegistro('${item.id}', '${item.fecha}')" title="Editar Fecha" class="text-blue-500 hover:text-blue-700 font-bold text-sm bg-blue-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">📅</button>` : ''}
                   ${tienePermiso('eliminar', item.zona_id) ? `<button onclick="eliminarRegistro('${item.id}')" title="Eliminar" class="text-rose-500 hover:text-rose-700 font-bold text-sm bg-rose-50 px-2.5 md:px-2 py-1.5 md:py-1 rounded">✕</button>` : ''}
                 </div>
               </td>
@@ -11940,7 +11939,7 @@ function cambiarPestana(p) {
           return;
         }
         const zonaTxt = pbEtiquetaZona(zonaActiva);
-        const nombreBase = `Liquidaciones_Rutas_${pbSanitizarArchivo(zonaActiva)}_${pbSanitizarArchivo(rango.slug)}`;
+        const nombreBase = `Recolecciones_Rutas_${pbSanitizarArchivo(zonaActiva)}_${pbSanitizarArchivo(rango.slug)}`;
 
         const grupos = agruparPorRuta(liqs);
         let granTotal = 0;
@@ -11972,10 +11971,10 @@ function cambiarPestana(p) {
             {
               nombre: 'Resumen por Ruta',
               encabezadoEmpresa: true,
-              titulo: 'LIQUIDACIONES DE RUTAS - RESUMEN SEMANAL',
+              titulo: 'RECOLECCIONES DE RUTAS - RESUMEN SEMANAL',
               zonaTexto: zonaTxt,
               periodoTexto: rango.texto,
-              columnas: ['Ruta', 'Cantidad Liquidaciones', 'Subtotal Recolectado (RD$)'],
+              columnas: ['Ruta', 'Recolecciones', 'Subtotal Recolectado (RD$)'],
               filas: [...filasResumen, ['TOTAL RECOLECCIÓN', liqs.length, granTotal]],
               colsMoneda: [2]
             },
@@ -11996,18 +11995,18 @@ function cambiarPestana(p) {
 
         if (formato === 'pdf') {
           const ok = pbDescargarPDF(nombreBase, {
-            titulo: 'Liquidaciones de Rutas',
+            titulo: 'Recolecciones de Rutas',
             zonaTexto: zonaTxt,
             periodoTexto: rango.texto,
             kpis: [
               { label: 'Rutas Trabajadas', valor: String(filasResumen.length) },
-              { label: 'Liquidaciones', valor: String(liqs.length) },
+              { label: 'Recolecciones', valor: String(liqs.length) },
               { label: 'Total Recolectado', valor: formatearMontoLimpio(granTotal), color: [4, 120, 87] }
             ],
             bloques: [
               {
                 subtitulo: '1. Resumen por Ruta',
-                columnas: ['Ruta', 'Liquidaciones', 'Subtotal Recolectado'],
+                columnas: ['Ruta', 'Recolecciones', 'Subtotal Recolectado'],
                 filas: filasResumen.map(r => [r[0], r[1], formatearMontoLimpio(r[2])]),
                 pie: ['TOTAL', String(liqs.length), formatearMontoLimpio(granTotal)],
                 columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } }
