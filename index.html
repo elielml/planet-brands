@@ -2669,6 +2669,13 @@
       return estadosError.includes(op.estado) || (Boolean(op.ultimoError) && op.estado !== 'sincronizando');
     }
 
+    function esErrorRlsPermiso(err) {
+      if (!err) return false;
+      const code = String(err.code || '').toUpperCase();
+      const msg = String(err.message || err || '').toLowerCase();
+      return code === '42501' || msg.includes('row-level security') || msg.includes('permission denied');
+    }
+
     function esErrorDeRedOConectividad(err) {
       if (!navigator.onLine) return true;
       if (!err) return false;
@@ -5606,18 +5613,22 @@ function formatearFechaDMY(fechaStr) {
     async function restaurarRegistro(id) {
       const confirmado = await pedirConfirmacion("¿Estás seguro de que quieres restaurarlo?", "Restaurar Registro", "♻️");
       if (confirmado) {
-        await sbClient.from('pb_liquidaciones').update({ eliminado: false, eliminado_en: null, eliminado_por: null }).eq('id', id);
-        await sbClient.from('pb_auditoria').insert({
+        const { error: errRest } = await sbClient.from('pb_liquidaciones').update({ eliminado: false, eliminado_en: null, eliminado_por: null }).eq('id', id);
+        if (errRest) {
+          mostrarMensaje(esErrorRlsPermiso(errRest) ? "Restauración denegada por RLS." : "Error al restaurar registro.", "⛔", 4000);
+          return;
+        }
+        sbClient.from('pb_auditoria').insert({
           tabla: 'pb_liquidaciones',
           registro_id: id,
           accion: 'RESTAURAR',
           usuario_id: usuarioActual.id,
           usuario_email: window.nombreMostrar
-        });
+        }).then(() => {});
         cargarPapelera();
-        cargarDatosZonaActiva();
         cargarAuditoria();
         mostrarMensaje("Registro restaurado con éxito.", "✅");
+        programarRefrescoRemotoSeguro('pb_liquidaciones');
       }
     }
 
@@ -6590,19 +6601,14 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
                   12000
                 );
               }
-              try {
-                await ejecutarConTimeout(
-                  () => sbClient.from('pb_auditoria').insert({
-                    tabla: 'pb_liquidaciones',
-                    registro_id: nuevaLiq.id,
-                    accion: 'CREAR',
-                    datos_nuevos: nuevaLiq,
-                    usuario_id: usuarioActual.id,
-                    usuario_email: window.nombreMostrar
-                  }),
-                  6000
-                );
-              } catch (_) {}
+              sbClient.from('pb_auditoria').insert({
+                tabla: 'pb_liquidaciones',
+                registro_id: nuevaLiq.id,
+                accion: 'CREAR',
+                datos_nuevos: nuevaLiq,
+                usuario_id: usuarioActual.id,
+                usuario_email: window.nombreMostrar
+              }).then(() => {});
 
               const registroConfirmado = {
                 id: nuevaLiq.id,
@@ -6748,16 +6754,21 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       const nuevaFecha = document.getElementById('nuevaFechaModalInput').value;
       if (!nuevaFecha) return;
 
-      const { error } = await sbClient.from('pb_liquidaciones').update({ fecha: nuevaFecha }).eq('id', id);
-
-      // Cerrar y eliminar el modal
+      const backupLiq = [...liquidacionesGuardadas];
+      liquidacionesGuardadas = liquidacionesGuardadas.map(x => String(x.id) === String(id) ? { ...x, fecha: nuevaFecha } : x);
+      renderizarHistorial();
+      alCambiarRangoSemana();
       document.getElementById('modalEditarFecha').parentElement.remove();
+      mostrarMensaje("Fecha actualizada con éxito.", "✅");
 
+      const { error } = await sbClient.from('pb_liquidaciones').update({ fecha: nuevaFecha }).eq('id', id);
       if (error) {
-        mostrarMensaje("Error al actualizar la fecha: " + error.message, "❌");
+        liquidacionesGuardadas = backupLiq;
+        renderizarHistorial();
+        alCambiarRangoSemana();
+        mostrarMensaje(esErrorRlsPermiso(error) ? "Edición denegada por RLS." : "Error al actualizar la fecha: " + error.message, "❌", 4000);
       } else {
-        await cargarDatosZonaActiva();
-        mostrarMensaje("Fecha actualizada con éxito.", "✅");
+        guardarSnapshotOfflineLocal();
       }
     }
     
@@ -10499,16 +10510,38 @@ function cambiarPestana(p) {
           telefono: document.getElementById('editTel').value.trim()
        };
 
+       const backupCat = [...catalogoClientes];
+       catalogoClientes = catalogoClientes.map(c => String(c.id) === String(id) ? {
+         ...c,
+         nombre: payload.nombre,
+         ruta: payload.ruta_nombre,
+         concepto: payload.concepto,
+         porcentaje: payload.porcentaje,
+         direccion: payload.direccion,
+         sector: payload.sector,
+         provincia: payload.provincia,
+         representante: payload.representante,
+         telefono: payload.telefono
+       } : c);
+       document.getElementById('modalEditarCliente').classList.add('hidden');
+       renderizarListaClientesConfig();
+       actualizarClientesSegunRuta({ preservarFormulario: true });
+       if(!document.getElementById('vistaClientesGeneral').classList.contains('seccion-oculta')){
+          renderizarListaGlobalClientes();
+       }
+       mostrarMensaje("Cliente actualizado.", "✅");
+
        const { error } = await sbClient.from('pb_clientes').update(payload).eq('id', id);
        if(error) {
-          mostrarMensaje("Error al actualizar.", "❌");
-       } else {
-          document.getElementById('modalEditarCliente').classList.add('hidden');
-          await cargarDatosZonaActiva();
+          catalogoClientes = backupCat;
+          renderizarListaClientesConfig();
+          actualizarClientesSegunRuta({ preservarFormulario: true });
           if(!document.getElementById('vistaClientesGeneral').classList.contains('seccion-oculta')){
              renderizarListaGlobalClientes();
           }
-          mostrarMensaje("Cliente actualizado.", "✅");
+          mostrarMensaje(esErrorRlsPermiso(error) ? "Edición de cliente denegada por RLS." : "Error al actualizar.", "❌", 4000);
+       } else {
+          guardarSnapshotOfflineLocal();
        }
     }
 
@@ -10572,15 +10605,21 @@ function cambiarPestana(p) {
       const nuevaRuta = document.getElementById('nuevoSelectRutaModal').value;
       if (!nuevaRuta) return;
 
-      const { error } = await sbClient.from('pb_liquidaciones').update({ ruta_nombre: nuevaRuta }).eq('id', id);
-
+      const backupLiq = [...liquidacionesGuardadas];
+      liquidacionesGuardadas = liquidacionesGuardadas.map(x => String(x.id) === String(id) ? { ...x, ruta: nuevaRuta } : x);
+      renderizarHistorial();
+      alCambiarRangoSemana();
       document.getElementById('modalCambiarRuta').parentElement.remove();
+      mostrarMensaje("¡Ruta actualizada con éxito!", "✅");
 
+      const { error } = await sbClient.from('pb_liquidaciones').update({ ruta_nombre: nuevaRuta }).eq('id', id);
       if (error) {
-        mostrarMensaje("Error al actualizar la ruta: " + error.message, "❌");
+        liquidacionesGuardadas = backupLiq;
+        renderizarHistorial();
+        alCambiarRangoSemana();
+        mostrarMensaje(esErrorRlsPermiso(error) ? "Cambio de ruta denegado por RLS." : "Error al actualizar la ruta: " + error.message, "❌", 4000);
       } else {
-        await cargarDatosZonaActiva();
-        mostrarMensaje("¡Ruta actualizada con éxito!", "✅");
+        guardarSnapshotOfflineLocal();
       }
     }
 
