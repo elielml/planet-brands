@@ -6001,13 +6001,17 @@ function formatearFechaDMY(fechaStr) {
     }
 
     function resolverAnchoPapelTicket(anchoSugerido = null) {
+      const bridge = obtenerPuenteImpresoraNativo();
       const estado = consultarEstadoImpresoraNativa();
       const nativoAncho = estado && (Number(estado.paperWidthMm) === 58 || Number(estado.paperWidthMm) === 80)
         ? Number(estado.paperWidthMm)
         : null;
       if (nativoAncho) return nativoAncho;
-      if (Number(anchoSugerido) === 58 || Number(anchoSugerido) === 80) return Number(anchoSugerido);
-      return 58;
+      if (!bridge) {
+        if (Number(anchoSugerido) === 58 || Number(anchoSugerido) === 80) return Number(anchoSugerido);
+        return 58;
+      }
+      return null;
     }
 
     function actualizarIndicadorEstadoImpresoraVistaPrevia() {
@@ -6050,14 +6054,18 @@ function formatearFechaDMY(fechaStr) {
         btnCfg.classList.toggle('hidden', !(bridge && typeof bridge.openPrinterSettings === 'function'));
       }
       actualizarIndicadorEstadoImpresoraVistaPrevia();
-      const mm = (Number(anchoMm) === 80) ? 80 : 58;
+      const anchoValido = (Number(anchoMm) === 80 || Number(anchoMm) === 58) ? Number(anchoMm) : null;
+      if (!anchoValido) {
+        if (ticket) ticket.removeAttribute('data-paper-width');
+        return;
+      }
       if (ticket) {
-        ticket.setAttribute('data-paper-width', String(mm));
+        ticket.setAttribute('data-paper-width', String(anchoValido));
       }
       if (!lienzo) return;
-      lienzo.style.width = `${mm}mm`;
-      lienzo.style.minWidth = `${mm}mm`;
-      lienzo.style.maxWidth = `${mm}mm`;
+      lienzo.style.width = `${anchoValido}mm`;
+      lienzo.style.minWidth = `${anchoValido}mm`;
+      lienzo.style.maxWidth = `${anchoValido}mm`;
     }
 
     function abrirConfigImpresoraApk() {
@@ -6224,6 +6232,51 @@ function formatearFechaDMY(fechaStr) {
       };
     }
 
+    function interpretarResultadoImpresionNativa(res) {
+      const deliveryStatus = String(res.deliveryStatus || '').toLowerCase();
+      const errorCode = String(res.errorCode || '').toUpperCase();
+      if (deliveryStatus === 'sent_to_buffer_unconfirmed') {
+        return {
+          texto: res.message || "Trabajo aceptado y enviado al búfer de la impresora (sin confirmación física del papel).",
+          icono: "⏳",
+          duracion: 4500
+        };
+      }
+      if (deliveryStatus === 'failed_before_transmission') {
+        if (errorCode.includes('DISCONNECT') || errorCode.includes('NO_PRINTER') || errorCode.includes('NOT_CONFIGURED')) {
+          return { texto: res.message || "Impresora desconectada o no configurada.", icono: "❌", duracion: 5000 };
+        }
+        if (errorCode.includes('BUSY') || errorCode.includes('IN_PROGRESS')) {
+          return { texto: res.message || "Impresión ocupada. Espera a que termine el trabajo actual.", icono: "⏳", duracion: 4500 };
+        }
+        if (errorCode.includes('VALID') || errorCode.includes('PAYLOAD') || errorCode.includes('SCHEMA')) {
+          return { texto: res.message || "Error de validación del recibo.", icono: "❌", duracion: 5000 };
+        }
+        return { texto: res.message || errorCode || "Error de conexión antes de transmitir.", icono: "❌", duracion: 5000 };
+      }
+      if (deliveryStatus === 'connection_lost_during_print') {
+        return {
+          texto: res.message || "Se perdió la conexión durante el envío. No se reintentó automáticamente para evitar duplicados.",
+          icono: "⚠️",
+          duracion: 5500
+        };
+      }
+      if (errorCode.includes('BUSY')) {
+        return { texto: res.message || "Impresión ocupada.", icono: "⏳", duracion: 4500 };
+      }
+      if (errorCode.includes('VALID') || errorCode.includes('PAYLOAD') || errorCode.includes('SCHEMA')) {
+        return { texto: res.message || "Error de validación del recibo.", icono: "❌", duracion: 5000 };
+      }
+      if (errorCode.includes('DISCONNECT') || errorCode.includes('CONNECT')) {
+        return { texto: res.message || "Error de conexión con la impresora.", icono: "❌", duracion: 5000 };
+      }
+      return {
+        texto: res.message || errorCode || "Trabajo aceptado por Android.",
+        icono: "ℹ️",
+        duracion: 3500
+      };
+    }
+
     if (typeof window !== 'undefined') {
       window.__pbOnPrintJobResult = function(jsonString) {
         _pbImpresionEnCurso = false;
@@ -6234,33 +6287,8 @@ function formatearFechaDMY(fechaStr) {
           if (!res || typeof res !== 'object') return;
           if (res.jobId && _pbUltimoJobIdPendiente && res.jobId !== _pbUltimoJobIdPendiente) return;
           _pbUltimoJobIdPendiente = null;
-
-          const deliveryStatus = String(res.deliveryStatus || '').toLowerCase();
-          if (deliveryStatus === 'sent_to_buffer_unconfirmed') {
-            mostrarMensaje(
-              res.message || "Enviado al búfer de la impresora (sin confirmación física del dispositivo).",
-              "⏳",
-              4200
-            );
-          } else if (deliveryStatus === 'failed_before_transmission') {
-            mostrarMensaje(
-              res.message || res.errorCode || "Falló antes de transmitir a la impresora.",
-              "❌",
-              5000
-            );
-          } else if (deliveryStatus === 'connection_lost_during_print') {
-            mostrarMensaje(
-              res.message || res.errorCode || "Se perdió la conexión Bluetooth durante la impresión.",
-              "⚠️",
-              5000
-            );
-          } else {
-            mostrarMensaje(
-              res.message || res.errorCode || "Estado de impresión recibido.",
-              "ℹ️",
-              3500
-            );
-          }
+          const info = interpretarResultadoImpresionNativa(res);
+          mostrarMensaje(info.texto, info.icono, info.duracion);
         } catch (_) {
           mostrarMensaje("Respuesta de impresión recibida.", "ℹ️", 3000);
         }
@@ -6271,41 +6299,13 @@ function formatearFechaDMY(fechaStr) {
       if (_pbImpresionEnCurso) return;
       const meta = window._pbTicketActualMeta || {};
       const bridge = obtenerPuenteImpresoraNativo();
-      const estado = consultarEstadoImpresoraNativa();
+      const btn = document.getElementById('btnEjecutarImpresionTicket');
 
-      const mode = estado && typeof estado.mode === 'string' ? estado.mode.toLowerCase() : '';
-      const effectiveEngine = estado && typeof estado.effectivePrintEngine === 'string'
-        ? estado.effectivePrintEngine.toLowerCase()
-        : '';
-
-      const esAndroidPrintFramework = (mode === 'android_print_framework' || effectiveEngine === 'android_print_framework');
-      const esBluetoothDirecto = Boolean(
-        bridge &&
-        estado &&
-        !esAndroidPrintFramework &&
-        (mode === 'bluetooth_direct' || effectiveEngine === 'bluetooth_direct')
-      );
-
-      const aplicarAnchoParaImpresionWeb = (anchoSugerido = null) => {
-        if (!bridge) {
-          aplicarAnchoPapelVistaPrevia(58);
-          return;
-        }
-        const estadoActual = consultarEstadoImpresoraNativa();
-        const anchoResuelto = resolverAnchoPapelTicket(
-          estadoActual && (Number(estadoActual.paperWidthMm) === 58 || Number(estadoActual.paperWidthMm) === 80)
-            ? Number(estadoActual.paperWidthMm)
-            : anchoSugerido
-        );
-        aplicarAnchoPapelVistaPrevia(anchoResuelto);
-      };
-
-      if (!esBluetoothDirecto) {
+      if (!bridge) {
         _pbImpresionEnCurso = true;
-        const btn = document.getElementById('btnEjecutarImpresionTicket');
         if (btn) btn.disabled = true;
         try {
-          aplicarAnchoParaImpresionWeb(meta.paperWidthMm);
+          aplicarAnchoPapelVistaPrevia(meta.paperWidthMm || 58);
           window.print();
         } finally {
           setTimeout(() => {
@@ -6316,54 +6316,94 @@ function formatearFechaDMY(fechaStr) {
         return;
       }
 
-      const paperWidthMm = (Number(estado.paperWidthMm) === 58 || Number(estado.paperWidthMm) === 80)
-        ? Number(estado.paperWidthMm)
-        : 58;
+      const estado = consultarEstadoImpresoraNativa();
+      const mode = estado && typeof estado.mode === 'string' ? estado.mode.toLowerCase() : '';
+      const effectiveEngine = estado && typeof estado.effectivePrintEngine === 'string'
+        ? estado.effectivePrintEngine.toLowerCase()
+        : '';
 
-      _pbImpresionEnCurso = true;
-      const btn = document.getElementById('btnEjecutarImpresionTicket');
-      if (btn) btn.disabled = true;
-      try {
-        const jobId = generarJobIdContrato();
-        const payload = await construirJsonReciboEscPos(meta, paperWidthMm, jobId);
-        _pbUltimoJobIdPendiente = jobId;
-        const respRaw = bridge.printReceiptJson(JSON.stringify(payload));
-        let resp = null;
-        if (respRaw) {
-          resp = typeof respRaw === 'string' ? JSON.parse(respRaw) : respRaw;
-        }
-        const statusSync = resp && typeof resp.status === 'string' ? resp.status.toLowerCase() : '';
-        const errorCodeSync = resp && resp.errorCode ? String(resp.errorCode) : '';
-
-        if (statusSync === 'fallback_android_print' || errorCodeSync === 'MODE_IS_ANDROID_PRINT_FRAMEWORK') {
-          _pbUltimoJobIdPendiente = null;
-          mostrarMensaje(resp.message || "Usando impresión del sistema Android.", "ℹ️", 2500);
-          aplicarAnchoParaImpresionWeb(
-            resp && (Number(resp.paperWidthMm) === 58 || Number(resp.paperWidthMm) === 80)
-              ? Number(resp.paperWidthMm)
-              : paperWidthMm
-          );
+      if (mode === 'android_print_framework' || effectiveEngine === 'android_print_framework') {
+        _pbImpresionEnCurso = true;
+        if (btn) btn.disabled = true;
+        try {
+          const anchoNat = resolverAnchoPapelTicket(meta.paperWidthMm);
+          aplicarAnchoPapelVistaPrevia(anchoNat);
           window.print();
-          _pbImpresionEnCurso = false;
-          if (btn) btn.disabled = false;
+        } finally {
+          setTimeout(() => {
+            _pbImpresionEnCurso = false;
+            if (btn) btn.disabled = false;
+          }, 800);
+        }
+        return;
+      }
+
+      if (mode === 'bluetooth_direct' || effectiveEngine === 'bluetooth_direct') {
+        const anchoNat = resolverAnchoPapelTicket(null);
+        if (anchoNat !== 58 && anchoNat !== 80) {
+          mostrarMensaje(
+            "Ancho de papel nativo no válido o no configurado (58/80 mm). Revisa los ajustes de impresora.",
+            "⚠️",
+            5000
+          );
           return;
         }
+        aplicarAnchoPapelVistaPrevia(anchoNat);
 
-        if (!resp || resp.accepted !== true || statusSync === 'rejected') {
+        _pbImpresionEnCurso = true;
+        if (btn) btn.disabled = true;
+        try {
+          const jobId = generarJobIdContrato();
+          const payload = await construirJsonReciboEscPos(meta, anchoNat, jobId);
+          _pbUltimoJobIdPendiente = jobId;
+          const respRaw = bridge.printReceiptJson(JSON.stringify(payload));
+          let resp = null;
+          if (respRaw) {
+            resp = typeof respRaw === 'string' ? JSON.parse(respRaw) : respRaw;
+          }
+          const statusSync = resp && typeof resp.status === 'string' ? resp.status.toLowerCase() : '';
+          const errorCodeSync = resp && resp.errorCode ? String(resp.errorCode) : '';
+
+          if (statusSync === 'fallback_android_print' || errorCodeSync === 'MODE_IS_ANDROID_PRINT_FRAMEWORK') {
+            _pbUltimoJobIdPendiente = null;
+            mostrarMensaje(resp.message || "Usando impresión del sistema Android.", "ℹ️", 2500);
+            aplicarAnchoPapelVistaPrevia(resolverAnchoPapelTicket(resp && resp.paperWidthMm));
+            window.print();
+            _pbImpresionEnCurso = false;
+            if (btn) btn.disabled = false;
+            return;
+          }
+
+          if (!resp || resp.accepted !== true || statusSync === 'rejected') {
+            _pbImpresionEnCurso = false;
+            _pbUltimoJobIdPendiente = null;
+            if (btn) btn.disabled = false;
+            const esFaltaImpresora =
+              errorCodeSync.toUpperCase().includes('NO_PRINTER') ||
+              errorCodeSync.toUpperCase().includes('NOT_CONFIGURED') ||
+              errorCodeSync.toUpperCase().includes('DISCONNECT');
+            const msgUsuario = esFaltaImpresora
+              ? "Configura o conecta la impresora Bluetooth desde los ajustes nativos (⚙️ Impresora)."
+              : (resp?.message || errorCodeSync || "Impresión rechazada por Android.");
+            mostrarMensaje(msgUsuario, "❌", 5000);
+            return;
+          }
+
+          mostrarMensaje(resp.message || "Trabajo aceptado por Android para impresión Bluetooth.", "⏳", 3500);
+        } catch (err) {
           _pbImpresionEnCurso = false;
           _pbUltimoJobIdPendiente = null;
           if (btn) btn.disabled = false;
-          mostrarMensaje(resp?.message || errorCodeSync || "Impresión rechazada por Android.", "❌", 4500);
-          return;
+          mostrarMensaje("Error al enviar recibo a la impresora: " + (err && err.message ? err.message : err), "❌", 5000);
         }
-
-        mostrarMensaje(resp.message || "Trabajo en cola para impresión Bluetooth.", "⏳", 3000);
-      } catch (err) {
-        _pbImpresionEnCurso = false;
-        _pbUltimoJobIdPendiente = null;
-        if (btn) btn.disabled = false;
-        mostrarMensaje("Error al enviar recibo a la impresora: " + (err && err.message ? err.message : err), "❌", 4500);
+        return;
       }
+
+      mostrarMensaje(
+        "Configura o conecta la impresora desde los ajustes nativos (⚙️ Impresora).",
+        "⚠️",
+        5000
+      );
     }
 
     function imprimirTicketActual() {
