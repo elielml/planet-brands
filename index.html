@@ -414,11 +414,14 @@
         </div>
       </div>
 
-      <div class="p-3 bg-white border-t border-slate-200 flex gap-2">
+      <div class="p-3 bg-white border-t border-slate-200 flex flex-wrap gap-2">
+        <button type="button" id="btnConfigImpresoraApk" onclick="abrirConfigImpresoraApk()" class="hidden py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-300 text-xs uppercase transition">
+          ⚙️ Impresora
+        </button>
         <button type="button" onclick="cerrarVistaPreviaTicket()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
           Cerrar
         </button>
-        <button type="button" onclick="ejecutarImpresionDesdeVistaPrevia()" class="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
+        <button type="button" id="btnEjecutarImpresionTicket" onclick="ejecutarImpresionDesdeVistaPrevia()" class="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
           <span>🖨️ Imprimir</span>
         </button>
       </div>
@@ -5860,6 +5863,13 @@ function formatearFechaDMY(fechaStr) {
         contNeg.classList.add('hidden');
       }
 
+      const anchoResuelto = resolverAnchoPapelTicket(data.paperWidthMm);
+      window._pbTicketActualMeta = {
+        ...data,
+        esHistorico: Boolean(data.esHistorico),
+        paperWidthMm: anchoResuelto
+      };
+      aplicarAnchoPapelVistaPrevia(anchoResuelto);
       sincronizarVistaPreviaTicket();
       resetZoomVistaPrevia();
       const modalVp = document.getElementById('modalVistaPreviaTicket');
@@ -5941,8 +5951,338 @@ function formatearFechaDMY(fechaStr) {
       if (modalVp) modalVp.classList.add('hidden');
     }
 
-    function ejecutarImpresionDesdeVistaPrevia() {
-      window.print();
+    let _pbImpresionEnCurso = false;
+    let _pbUltimoJobIdPendiente = null;
+
+    function obtenerPuenteImpresoraNativo() {
+      if (typeof window === 'undefined') return null;
+      const bridge = window.PlanetBrandsNative;
+      if (!bridge || typeof bridge.getPrinterStatus !== 'function' || typeof bridge.printReceiptJson !== 'function') {
+        return null;
+      }
+      return bridge;
+    }
+
+    function consultarEstadoImpresoraNativa() {
+      const bridge = obtenerPuenteImpresoraNativo();
+      if (!bridge) return null;
+      try {
+        const raw = bridge.getPrinterStatus();
+        if (!raw) return null;
+        return typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function resolverAnchoPapelTicket(anchoSugerido = null) {
+      const estado = consultarEstadoImpresoraNativa();
+      const nativoAncho = estado && (Number(estado.paperWidthMm) === 58 || Number(estado.paperWidthMm) === 80)
+        ? Number(estado.paperWidthMm)
+        : null;
+      if (nativoAncho) return nativoAncho;
+      if (Number(anchoSugerido) === 58 || Number(anchoSugerido) === 80) return Number(anchoSugerido);
+      return 58;
+    }
+
+    function aplicarAnchoPapelVistaPrevia(anchoMm) {
+      const lienzo = document.getElementById('lienzoVistaPrevia58mm');
+      const btnCfg = document.getElementById('btnConfigImpresoraApk');
+      const bridge = obtenerPuenteImpresoraNativo();
+      if (btnCfg) {
+        btnCfg.classList.toggle('hidden', !(bridge && typeof bridge.openPrinterSettings === 'function'));
+      }
+      if (!lienzo) return;
+      const mm = (Number(anchoMm) === 80) ? 80 : 58;
+      lienzo.style.width = `${mm}mm`;
+      lienzo.style.minWidth = `${mm}mm`;
+      lienzo.style.maxWidth = `${mm}mm`;
+    }
+
+    function abrirConfigImpresoraApk() {
+      const bridge = obtenerPuenteImpresoraNativo();
+      if (bridge && typeof bridge.openPrinterSettings === 'function') {
+        bridge.openPrinterSettings();
+      }
+    }
+
+    function generarJobIdContrato() {
+      const raw = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID().replace(/[^A-Za-z0-9_-]/g, '')
+        : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      const limpio = `pb_${raw}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
+      return limpio || 'pb_job_1';
+    }
+
+    function medirTamanoBytesBase64Png(base64Str) {
+      if (!base64Str || typeof base64Str !== 'string') return 0;
+      const clean = base64Str.replace(/\s+/g, '');
+      const pad = clean.endsWith('==') ? 2 : (clean.endsWith('=') ? 1 : 0);
+      return Math.max(0, Math.floor((clean.length * 3) / 4) - pad);
+    }
+
+    function svgToPngBase64(svgText, paperWidthMm = 58, maxHeightPx = 120) {
+      return new Promise((resolve) => {
+        if (!svgText || typeof document === 'undefined') {
+          resolve(null);
+          return;
+        }
+        try {
+          const maxWidthPx = (Number(paperWidthMm) === 80) ? 576 : 384;
+          const targetW = Math.min(maxWidthPx, Math.round(44 * 3.7795 * 2));
+          const targetH = Math.min(maxHeightPx, Math.round(12 * 3.7795 * 2));
+          const maxBytes = 65536;
+          const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              const nw = img.naturalWidth || targetW;
+              const nh = img.naturalHeight || targetH;
+              const scale = Math.min(targetW / nw, targetH / nh);
+              const w = Math.max(1, Math.min(maxWidthPx, Math.round(nw * scale)));
+              const h = Math.max(1, Math.min(maxHeightPx, Math.round(nh * scale)));
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/png');
+              URL.revokeObjectURL(url);
+              const b64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+              if (!b64 || medirTamanoBytesBase64Png(b64) > maxBytes) {
+                resolve(null);
+                return;
+              }
+              resolve({
+                label: null,
+                format: 'png_base64',
+                widthPx: Math.round(w),
+                heightPx: Math.round(h),
+                dataBase64: b64
+              });
+            } catch (_) {
+              URL.revokeObjectURL(url);
+              resolve(null);
+            }
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(null);
+          };
+          img.src = url;
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function construirJsonReciboEscPos(meta, paperWidthMm, jobId) {
+      const mm = (Number(paperWidthMm) === 80) ? 80 : 58;
+      const c5 = Math.max(0, Math.round(Number(meta.cant5) || 0));
+      const c10 = Math.max(0, Math.round(Number(meta.cant10) || 0));
+      const c25 = Math.max(0, Math.round(Number(meta.cant25) || 0));
+      const sub5 = c5 * 5;
+      const sub10 = c10 * 10;
+      const sub25 = c25 * 25;
+
+      const brutoRaw = Number(meta.bruto);
+      const grossTotal = Number.isFinite(brutoRaw) && brutoRaw > 0 ? brutoRaw : (sub5 + sub10 + sub25);
+      const porcRaw = Number(meta.porcentaje ?? 25);
+      const commissionPercent = Number.isFinite(porcRaw) ? Math.min(100, Math.max(0, porcRaw)) : 25;
+      const comRaw = Number(meta.comision);
+      const commissionAmount = Number.isFinite(comRaw) && comRaw >= 0 ? comRaw : ((grossTotal * commissionPercent) / 100);
+      const difRaw = Number(meta.gananciaEmpresa);
+      const differenceAmount = Number.isFinite(difRaw) ? difRaw : (grossTotal - commissionAmount);
+
+      const concepto = String(meta.concepto || '');
+      const cLow = concepto.toLowerCase();
+
+      const esHistorico = Boolean(meta.esHistorico);
+      const tieneNegocio = Boolean(meta.incluirFirmas && meta.firmaNegocioSvg);
+      let businessFirma = null;
+      let employeeFirma = null;
+      let included = false;
+
+      if (tieneNegocio) {
+        businessFirma = await svgToPngBase64(meta.firmaNegocioSvg, mm, 240);
+        if (businessFirma) {
+          businessFirma.label = 'REPRESENTANTE DEL NEGOCIO';
+          included = true;
+          if (meta.firmaEmpleadoSvg) {
+            employeeFirma = await svgToPngBase64(meta.firmaEmpleadoSvg, mm, 240);
+            if (employeeFirma) {
+              employeeFirma.label = 'REPRESENTANTE PLANET BRANDS';
+            }
+          } else if (esHistorico) {
+            employeeFirma = null;
+          }
+        }
+      }
+
+      return {
+        schemaVersion: 1,
+        jobId: jobId,
+        paperWidthMm: mm,
+        receipt: {
+          company: {
+            name: 'PLANET BRANDS SRL',
+            address: 'Autopista Duarte Km 10 1/2, Santo Domingo, R.D.',
+            phone: '829-340-6171/829-645-6171',
+            email: 'info@pbrands.net'
+          },
+          routeHeader: document.getElementById('ticketZonaRuta')?.textContent || 'RUTA CIBAO',
+          receiptNumber: document.getElementById('ticketNoComprobante')?.textContent || '',
+          dateText: formatearFechaDMY(meta.fecha),
+          businessName: String(meta.cliente || ''),
+          coins: {
+            rd5: { quantity: c5, subtotal: sub5 },
+            rd10: { quantity: c10, subtotal: sub10 },
+            rd25: { quantity: c25, subtotal: sub25 }
+          },
+          totals: {
+            grossTotal: grossTotal,
+            commissionPercent: commissionPercent,
+            commissionAmount: commissionAmount,
+            differenceAmount: differenceAmount
+          },
+          concepts: {
+            dulces: cLow.includes('dulce'),
+            kiddieRides: cLow.includes('kiddie'),
+            peluches: cLow.includes('peluche'),
+            boxingMachine: cLow.includes('boxing')
+          }
+        },
+        signatures: {
+          included: included,
+          employee: included ? employeeFirma : null,
+          business: included ? businessFirma : null
+        }
+      };
+    }
+
+    if (typeof window !== 'undefined') {
+      window.__pbOnPrintJobResult = function(jsonString) {
+        _pbImpresionEnCurso = false;
+        const btn = document.getElementById('btnEjecutarImpresionTicket');
+        if (btn) btn.disabled = false;
+        try {
+          const res = typeof jsonString === 'string' ? JSON.parse(jsonString) : (jsonString || {});
+          if (!res || typeof res !== 'object') return;
+          if (res.jobId && _pbUltimoJobIdPendiente && res.jobId !== _pbUltimoJobIdPendiente) return;
+          _pbUltimoJobIdPendiente = null;
+
+          const deliveryStatus = String(res.deliveryStatus || '').toLowerCase();
+          if (deliveryStatus === 'sent_to_buffer_unconfirmed') {
+            mostrarMensaje(
+              res.message || "Enviado al búfer de la impresora (sin confirmación física del dispositivo).",
+              "⏳",
+              4200
+            );
+          } else if (deliveryStatus === 'failed_before_transmission') {
+            mostrarMensaje(
+              res.message || res.errorCode || "Falló antes de transmitir a la impresora.",
+              "❌",
+              5000
+            );
+          } else if (deliveryStatus === 'connection_lost_during_print') {
+            mostrarMensaje(
+              res.message || res.errorCode || "Se perdió la conexión Bluetooth durante la impresión.",
+              "⚠️",
+              5000
+            );
+          } else {
+            mostrarMensaje(
+              res.message || res.errorCode || "Estado de impresión recibido.",
+              "ℹ️",
+              3500
+            );
+          }
+        } catch (_) {
+          mostrarMensaje("Respuesta de impresión recibida.", "ℹ️", 3000);
+        }
+      };
+    }
+
+    async function ejecutarImpresionDesdeVistaPrevia() {
+      if (_pbImpresionEnCurso) return;
+      const meta = window._pbTicketActualMeta || {};
+      const bridge = obtenerPuenteImpresoraNativo();
+      const estado = consultarEstadoImpresoraNativa();
+
+      const mode = estado && typeof estado.mode === 'string' ? estado.mode.toLowerCase() : '';
+      const effectiveEngine = estado && typeof estado.effectivePrintEngine === 'string'
+        ? estado.effectivePrintEngine.toLowerCase()
+        : '';
+
+      const esAndroidPrintFramework = (mode === 'android_print_framework' || effectiveEngine === 'android_print_framework');
+      const esBluetoothDirecto = Boolean(
+        bridge &&
+        estado &&
+        !esAndroidPrintFramework &&
+        (mode === 'bluetooth_direct' || effectiveEngine === 'bluetooth_direct')
+      );
+
+      if (!esBluetoothDirecto) {
+        _pbImpresionEnCurso = true;
+        const btn = document.getElementById('btnEjecutarImpresionTicket');
+        if (btn) btn.disabled = true;
+        try {
+          window.print();
+        } finally {
+          setTimeout(() => {
+            _pbImpresionEnCurso = false;
+            if (btn) btn.disabled = false;
+          }, 800);
+        }
+        return;
+      }
+
+      const paperWidthMm = (Number(estado.paperWidthMm) === 58 || Number(estado.paperWidthMm) === 80)
+        ? Number(estado.paperWidthMm)
+        : 58;
+
+      _pbImpresionEnCurso = true;
+      const btn = document.getElementById('btnEjecutarImpresionTicket');
+      if (btn) btn.disabled = true;
+      try {
+        const jobId = generarJobIdContrato();
+        const payload = await construirJsonReciboEscPos(meta, paperWidthMm, jobId);
+        _pbUltimoJobIdPendiente = jobId;
+        const respRaw = bridge.printReceiptJson(JSON.stringify(payload));
+        let resp = null;
+        if (respRaw) {
+          resp = typeof respRaw === 'string' ? JSON.parse(respRaw) : respRaw;
+        }
+        const statusSync = resp && typeof resp.status === 'string' ? resp.status.toLowerCase() : '';
+        const errorCodeSync = resp && resp.errorCode ? String(resp.errorCode) : '';
+
+        if (statusSync === 'fallback_android_print' || errorCodeSync === 'MODE_IS_ANDROID_PRINT_FRAMEWORK') {
+          _pbUltimoJobIdPendiente = null;
+          mostrarMensaje(resp.message || "Usando impresión del sistema Android.", "ℹ️", 2500);
+          window.print();
+          _pbImpresionEnCurso = false;
+          if (btn) btn.disabled = false;
+          return;
+        }
+
+        if (!resp || resp.accepted !== true || statusSync === 'rejected') {
+          _pbImpresionEnCurso = false;
+          _pbUltimoJobIdPendiente = null;
+          if (btn) btn.disabled = false;
+          mostrarMensaje(resp?.message || errorCodeSync || "Impresión rechazada por Android.", "❌", 4500);
+          return;
+        }
+
+        mostrarMensaje(resp.message || "Trabajo en cola para impresión Bluetooth.", "⏳", 3000);
+      } catch (err) {
+        _pbImpresionEnCurso = false;
+        _pbUltimoJobIdPendiente = null;
+        if (btn) btn.disabled = false;
+        mostrarMensaje("Error al enviar recibo a la impresora: " + (err && err.message ? err.message : err), "❌", 4500);
+      }
     }
 
     function imprimirTicketActual() {
@@ -6020,22 +6360,22 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
       if (recFirma && recFirma.incluir_firmas && rutaNegocioGuardada) {
         const svgNegocio = await descargarSvgFirmaDesdeStorage(rutaNegocioGuardada);
         let svgEmpleado = null;
-        if (recFirma.firma_usuario_id) {
+        if (recFirma.firma_empleado_path) {
+          svgEmpleado = await descargarSvgFirmaDesdeStorage(recFirma.firma_empleado_path);
+        } else if (recFirma.firma_usuario_id) {
           svgEmpleado = await obtenerSvgFirmaUsuarioPorId(recFirma.firma_usuario_id);
-        }
-        if (!svgEmpleado) {
-          const uidAutor = recFirma.creado_por || (usuarioActual && usuarioActual.id) || null;
-          svgEmpleado = await obtenerSvgFirmaUsuarioPorUid(uidAutor);
         }
         poblarYDispararTicket({
           ...liq,
+          esHistorico: true,
           incluirFirmas: Boolean(svgNegocio),
-          firmaEmpleadoSvg: svgEmpleado,
+          firmaEmpleadoSvg: svgEmpleado || null,
           firmaNegocioSvg: svgNegocio
         });
       } else {
         poblarYDispararTicket({
           ...liq,
+          esHistorico: true,
           incluirFirmas: false,
           firmaEmpleadoSvg: null,
           firmaNegocioSvg: null
