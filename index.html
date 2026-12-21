@@ -6366,11 +6366,17 @@ function formatearFechaDMY(fechaStr) {
 
           if (statusSync === 'fallback_android_print' || errorCodeSync === 'MODE_IS_ANDROID_PRINT_FRAMEWORK') {
             _pbUltimoJobIdPendiente = null;
-            mostrarMensaje(resp.message || "Usando impresión del sistema Android.", "ℹ️", 2500);
-            aplicarAnchoPapelVistaPrevia(resolverAnchoPapelTicket(resp && resp.paperWidthMm));
-            window.print();
             _pbImpresionEnCurso = false;
             if (btn) btn.disabled = false;
+            const btnCfg = document.getElementById('btnConfigImpresoraApk');
+            if (btnCfg && typeof bridge.openPrinterSettings === 'function') {
+              btnCfg.classList.remove('hidden');
+            }
+            mostrarMensaje(
+              "Inconsistencia de configuración: el estado indica Bluetooth directo pero Android respondió con Print Framework. Revisa ⚙️ Impresora.",
+              "⚠️",
+              5500
+            );
             return;
           }
 
