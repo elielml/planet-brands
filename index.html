@@ -338,6 +338,9 @@
           <button type="button" onclick="ajustarZoomVistaPrevia(0.15)" title="Aumentar zoom" aria-label="Aumentar zoom" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-black rounded-lg border border-slate-300 transition">+</button>
         </div>
       </div>
+      <div id="vpEstadoImpresora" class="hidden px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-700 flex items-center justify-between gap-2">
+        <span id="vpEstadoImpresoraTexto" class="font-semibold truncate"></span>
+      </div>
 
       <div id="vpAreaScroll" class="flex-1 overflow-auto bg-slate-200/80 p-3 sm:p-4 flex justify-center items-start">
         <div id="vpEscaladorZoom" style="transform: scale(1); transform-origin: top center; transition: transform 0.15s ease;">
@@ -6007,6 +6010,37 @@ function formatearFechaDMY(fechaStr) {
       return 58;
     }
 
+    function actualizarIndicadorEstadoImpresoraVistaPrevia() {
+      const cont = document.getElementById('vpEstadoImpresora');
+      const txt = document.getElementById('vpEstadoImpresoraTexto');
+      if (!cont || !txt) return;
+      const bridge = obtenerPuenteImpresoraNativo();
+      if (!bridge) {
+        cont.classList.add('hidden');
+        txt.textContent = '';
+        return;
+      }
+      const estado = consultarEstadoImpresoraNativa();
+      if (!estado || typeof estado !== 'object') {
+        cont.classList.add('hidden');
+        txt.textContent = '';
+        return;
+      }
+      const mode = typeof estado.mode === 'string' ? estado.mode.toLowerCase() : '';
+      const effectiveEngine = typeof estado.effectivePrintEngine === 'string' ? estado.effectivePrintEngine.toLowerCase() : '';
+      let modoLabel = 'No especificado';
+      if (mode === 'bluetooth_direct' || effectiveEngine === 'bluetooth_direct') {
+        modoLabel = 'Bluetooth directo';
+      } else if (mode === 'android_print_framework' || effectiveEngine === 'android_print_framework') {
+        modoLabel = 'Android Print Framework';
+      }
+      const anchoLabel = (Number(estado.paperWidthMm) === 58 || Number(estado.paperWidthMm) === 80)
+        ? `${Number(estado.paperWidthMm)} mm`
+        : 'Ancho no definido';
+      txt.textContent = `Impresora: ${modoLabel} · ${anchoLabel}`;
+      cont.classList.remove('hidden');
+    }
+
     function aplicarAnchoPapelVistaPrevia(anchoMm) {
       const lienzo = document.getElementById('lienzoVistaPrevia58mm');
       const ticket = document.getElementById('ticketImpresion');
@@ -6015,6 +6049,7 @@ function formatearFechaDMY(fechaStr) {
       if (btnCfg) {
         btnCfg.classList.toggle('hidden', !(bridge && typeof bridge.openPrinterSettings === 'function'));
       }
+      actualizarIndicadorEstadoImpresoraVistaPrevia();
       const mm = (Number(anchoMm) === 80) ? 80 : 58;
       if (ticket) {
         ticket.setAttribute('data-paper-width', String(mm));
