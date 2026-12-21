@@ -20,21 +20,41 @@
 
     /* ESTILOS DE IMPRESIÓN TÉRMICA */
     @media print {
-      body * { visibility: hidden !important; }
-      #ticketImpresion, #ticketImpresion * { visibility: visible !important; }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: 0 !important;
+        height: auto !important;
+        background: #fff !important;
+        overflow: visible !important;
+      }
+      body > *:not(#ticketImpresion) {
+        display: none !important;
+      }
+      #ticketImpresion, #ticketImpresion * {
+        visibility: visible !important;
+      }
       #ticketImpresion {
         display: block !important;
-        position: absolute;
-        left: 0;
-        top: 0;
+        position: static !important;
         width: 100% !important;
         max-width: 58mm !important;
+        margin: 0 auto !important;
         padding: 2mm !important;
+        box-sizing: border-box !important;
         font-family: 'Courier New', Courier, monospace !important;
         color: #000 !important;
         background: #fff !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
-      @page { margin: 0; size: auto; }
+      #ticketImpresion[data-paper-width="80"] {
+        max-width: 80mm !important;
+      }
+      #ticketImpresion[data-paper-width="58"] {
+        max-width: 58mm !important;
+      }
+      @page { margin: 0; }
     }
     
   html { font-size: 17px !important; } /* Aumenta el tamaño base de la letra */
@@ -57,8 +77,10 @@
     }
     @media print {
       #ticketSeccionFirmas {
-        padding-top: 8px !important;
+        padding-top: 6px !important;
         padding-bottom: 2px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
       #ticketSeccionFirmas .pb-firma-slot {
         width: 44mm !important;
@@ -5987,13 +6009,17 @@ function formatearFechaDMY(fechaStr) {
 
     function aplicarAnchoPapelVistaPrevia(anchoMm) {
       const lienzo = document.getElementById('lienzoVistaPrevia58mm');
+      const ticket = document.getElementById('ticketImpresion');
       const btnCfg = document.getElementById('btnConfigImpresoraApk');
       const bridge = obtenerPuenteImpresoraNativo();
       if (btnCfg) {
         btnCfg.classList.toggle('hidden', !(bridge && typeof bridge.openPrinterSettings === 'function'));
       }
-      if (!lienzo) return;
       const mm = (Number(anchoMm) === 80) ? 80 : 58;
+      if (ticket) {
+        ticket.setAttribute('data-paper-width', String(mm));
+      }
+      if (!lienzo) return;
       lienzo.style.width = `${mm}mm`;
       lienzo.style.minWidth = `${mm}mm`;
       lienzo.style.maxWidth = `${mm}mm`;
@@ -6225,11 +6251,26 @@ function formatearFechaDMY(fechaStr) {
         (mode === 'bluetooth_direct' || effectiveEngine === 'bluetooth_direct')
       );
 
+      const aplicarAnchoParaImpresionWeb = (anchoSugerido = null) => {
+        if (!bridge) {
+          aplicarAnchoPapelVistaPrevia(58);
+          return;
+        }
+        const estadoActual = consultarEstadoImpresoraNativa();
+        const anchoResuelto = resolverAnchoPapelTicket(
+          estadoActual && (Number(estadoActual.paperWidthMm) === 58 || Number(estadoActual.paperWidthMm) === 80)
+            ? Number(estadoActual.paperWidthMm)
+            : anchoSugerido
+        );
+        aplicarAnchoPapelVistaPrevia(anchoResuelto);
+      };
+
       if (!esBluetoothDirecto) {
         _pbImpresionEnCurso = true;
         const btn = document.getElementById('btnEjecutarImpresionTicket');
         if (btn) btn.disabled = true;
         try {
+          aplicarAnchoParaImpresionWeb(meta.paperWidthMm);
           window.print();
         } finally {
           setTimeout(() => {
@@ -6262,6 +6303,11 @@ function formatearFechaDMY(fechaStr) {
         if (statusSync === 'fallback_android_print' || errorCodeSync === 'MODE_IS_ANDROID_PRINT_FRAMEWORK') {
           _pbUltimoJobIdPendiente = null;
           mostrarMensaje(resp.message || "Usando impresión del sistema Android.", "ℹ️", 2500);
+          aplicarAnchoParaImpresionWeb(
+            resp && (Number(resp.paperWidthMm) === 58 || Number(resp.paperWidthMm) === 80)
+              ? Number(resp.paperWidthMm)
+              : paperWidthMm
+          );
           window.print();
           _pbImpresionEnCurso = false;
           if (btn) btn.disabled = false;
