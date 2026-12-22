@@ -439,12 +439,18 @@
         </div>
       </div>
 
-      <div class="p-3 bg-white border-t border-slate-200 flex flex-wrap gap-2">
-        <button type="button" onclick="cerrarVistaPreviaTicket()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
-          Cerrar
-        </button>
-        <button type="button" id="btnEjecutarImpresionTicket" onclick="ejecutarImpresionDesdeVistaPrevia()" class="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
-          <span>🖨️ Imprimir</span>
+      <div class="p-3 bg-white border-t border-slate-200 space-y-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="cerrarVistaPreviaTicket()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
+            Cerrar
+          </button>
+          <button type="button" id="btnEjecutarImpresionTicket" onclick="ejecutarImpresionDesdeVistaPrevia()" class="flex-1 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase shadow transition flex items-center justify-center gap-1.5">
+            <span>🖨️ Imprimir</span>
+          </button>
+        </div>
+        <button type="button" id="btnConfigImpresoraApk" onclick="abrirConfigImpresoraApk()" class="hidden w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-300 text-xs uppercase transition flex items-center justify-center gap-1.5">
+          <span>⚙️</span>
+          <span>Configurar impresora</span>
         </button>
       </div>
     </div>
@@ -5969,6 +5975,8 @@ function formatearFechaDMY(fechaStr) {
     }
 
     function cerrarVistaPreviaTicket() {
+      const btnCfg = document.getElementById('btnConfigImpresoraApk');
+      if (btnCfg) btnCfg.classList.add('hidden');
       const modalVp = document.getElementById('modalVistaPreviaTicket');
       if (modalVp) modalVp.classList.add('hidden');
     }
@@ -6045,6 +6053,11 @@ function formatearFechaDMY(fechaStr) {
     function aplicarAnchoPapelVistaPrevia(anchoMm) {
       const lienzo = document.getElementById('lienzoVistaPrevia58mm');
       const ticket = document.getElementById('ticketImpresion');
+      const btnCfg = document.getElementById('btnConfigImpresoraApk');
+      const bridge = obtenerPuenteImpresoraNativo();
+      if (btnCfg) {
+        btnCfg.classList.toggle('hidden', !(bridge && typeof bridge.openPrinterSettings === 'function'));
+      }
       actualizarIndicadorEstadoImpresoraVistaPrevia();
       const anchoValido = (Number(anchoMm) === 80 || Number(anchoMm) === 58) ? Number(anchoMm) : null;
       if (!anchoValido) {
