@@ -440,9 +440,6 @@
       </div>
 
       <div class="p-3 bg-white border-t border-slate-200 flex flex-wrap gap-2">
-        <button type="button" id="btnConfigImpresoraApk" onclick="abrirConfigImpresoraApk()" class="hidden py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-300 text-xs uppercase transition">
-          ⚙️ Impresora
-        </button>
         <button type="button" onclick="cerrarVistaPreviaTicket()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase transition">
           Cerrar
         </button>
@@ -6048,11 +6045,6 @@ function formatearFechaDMY(fechaStr) {
     function aplicarAnchoPapelVistaPrevia(anchoMm) {
       const lienzo = document.getElementById('lienzoVistaPrevia58mm');
       const ticket = document.getElementById('ticketImpresion');
-      const btnCfg = document.getElementById('btnConfigImpresoraApk');
-      const bridge = obtenerPuenteImpresoraNativo();
-      if (btnCfg) {
-        btnCfg.classList.toggle('hidden', !(bridge && typeof bridge.openPrinterSettings === 'function'));
-      }
       actualizarIndicadorEstadoImpresoraVistaPrevia();
       const anchoValido = (Number(anchoMm) === 80 || Number(anchoMm) === 58) ? Number(anchoMm) : null;
       if (!anchoValido) {
@@ -6368,10 +6360,6 @@ function formatearFechaDMY(fechaStr) {
             _pbUltimoJobIdPendiente = null;
             _pbImpresionEnCurso = false;
             if (btn) btn.disabled = false;
-            const btnCfg = document.getElementById('btnConfigImpresoraApk');
-            if (btnCfg && typeof bridge.openPrinterSettings === 'function') {
-              btnCfg.classList.remove('hidden');
-            }
             mostrarMensaje(
               "Inconsistencia de configuración: el estado indica Bluetooth directo pero Android respondió con Print Framework. Revisa ⚙️ Impresora.",
               "⚠️",
