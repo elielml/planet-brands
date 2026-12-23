@@ -344,9 +344,9 @@
 
       <div id="vpAreaScroll" class="flex-1 overflow-auto bg-slate-200/80 p-3 sm:p-4 flex justify-center items-start">
         <div id="vpEscaladorZoom" style="transform: scale(1); transform-origin: top center; transition: transform 0.15s ease;">
-          <div id="lienzoVistaPrevia58mm" class="bg-white text-black font-mono text-[11px] leading-tight shadow-md border border-slate-300">
+          <div id="lienzoVistaPrevia58mm" class="bg-white text-black font-mono text-[11px] leading-snug shadow-md border border-slate-300">
             <div class="text-center pb-2 border-b border-dashed border-black">
-              <p class="font-bold text-xs uppercase">PLANET BRANDS SRL</p>
+              <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
               <p class="font-bold text-[11px] uppercase tracking-wider" id="vpTicketZonaRuta">RUTA CIBAO</p>
               <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
               <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
@@ -423,7 +423,7 @@
               </div>
             </div>
 
-            <div id="vpTicketSeccionFirmas" class="hidden pt-2 pb-1 text-center text-[9px] space-y-2">
+            <div id="vpTicketSeccionFirmas" class="hidden pt-2 pb-1 text-center text-[10px] space-y-2">
               <div>
                 <div id="vpTicketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
                 <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
@@ -457,9 +457,9 @@
   </div>
 
   <!-- PLANTILLA DE TICKET TÉRMICO -->
-  <div id="ticketImpresion" class="hidden text-black font-mono text-[11px] leading-tight">
+  <div id="ticketImpresion" class="hidden text-black font-mono text-[11px] leading-snug">
     <div class="text-center pb-2 border-b border-dashed border-black">
-      <p class="font-bold text-xs uppercase">PLANET BRANDS SRL</p>
+      <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
       <p class="font-bold text-[11px] uppercase tracking-wider" id="ticketZonaRuta">RUTA CIBAO</p>
       <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
       <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
@@ -536,7 +536,7 @@
       </div>
     </div>
 
-    <div id="ticketSeccionFirmas" class="hidden pt-2 pb-1 text-center text-[9px] space-y-2">
+    <div id="ticketSeccionFirmas" class="hidden pt-2 pb-1 text-center text-[10px] space-y-2">
       <div>
         <div id="ticketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
@@ -1502,7 +1502,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Concepto / Máquina</label>
-              <select id="nuevoClienteConcepto" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
+              <select id="nuevoClienteConcepto" onchange="alternarCamposCubosNuevoCliente()" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
                 <option value="Dulces">Dulces</option>
                 <option value="Peluches">Peluches</option>
                 <option value="Kiddie Rides">Kiddie Rides</option>
@@ -1513,11 +1513,11 @@
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">% Comisión Acordado</label>
               <input type="number" id="nuevoClientePorcentaje" min="0" max="100" value="25" required class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
             </div>
-            <div>
+            <div id="grupoNuevoClienteCubosGrandes">
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Cubos grandes (opcional)</label>
               <input type="number" id="nuevoClienteCubosGrandes" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('nuevo')" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
             </div>
-            <div>
+            <div id="grupoNuevoClienteCubosPequenos">
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Cubos pequeños (opcional)</label>
               <input type="number" id="nuevoClienteCubosPequenos" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('nuevo')" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
             </div>
@@ -9885,6 +9885,23 @@ function fijarEstaSemanaDeposito() {
       }
     }
 
+    function alternarCamposCubosNuevoCliente() {
+      const sel = document.getElementById('nuevoClienteConcepto');
+      const esDulces = !sel || sel.value === 'Dulces';
+      const gGrandes = document.getElementById('grupoNuevoClienteCubosGrandes');
+      const gPequenos = document.getElementById('grupoNuevoClienteCubosPequenos');
+      const preview = document.getElementById('nuevoClienteCubosTotalPreview');
+      if (gGrandes) gGrandes.classList.toggle('hidden', !esDulces);
+      if (gPequenos) gPequenos.classList.toggle('hidden', !esDulces);
+      if (!esDulces) {
+        const iG = document.getElementById('nuevoClienteCubosGrandes');
+        const iP = document.getElementById('nuevoClienteCubosPequenos');
+        if (iG) iG.value = '';
+        if (iP) iP.value = '';
+        if (preview) preview.classList.add('hidden');
+      }
+    }
+
     async function agregarClienteCatalogo(e) {
       e.preventDefault();
       const zonaDestinoCheck = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
@@ -9897,12 +9914,13 @@ function fijarEstaSemanaDeposito() {
       const concepto = document.getElementById('nuevoClienteConcepto').value;
       const porcVal = document.getElementById('nuevoClientePorcentaje').value;
       const porcentaje = porcVal === '' ? 25 : Number(porcVal);
-      const cubosGrandes = leerEnteroCuboInput('nuevoClienteCubosGrandes');
-      if (cubosGrandes === 'INVALID') {
+      const esDulces = concepto === 'Dulces';
+      const cubosGrandes = esDulces ? leerEnteroCuboInput('nuevoClienteCubosGrandes') : null;
+      if (esDulces && cubosGrandes === 'INVALID') {
         mostrarMensaje("La cantidad de cubos grandes debe ser un número entero igual o mayor que 0.", "⚠️", 3500);
         return;
       }
-      const cubosPequenos = leerEnteroCuboInput('nuevoClienteCubosPequenos');
+      const cubosPequenos = esDulces ? leerEnteroCuboInput('nuevoClienteCubosPequenos') : null;
       if (cubosPequenos === 'INVALID') {
         mostrarMensaje("La cantidad de cubos pequeños debe ser un número entero igual o mayor que 0.", "⚠️", 3500);
         return;
