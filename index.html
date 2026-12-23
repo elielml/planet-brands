@@ -369,9 +369,9 @@
             </div>
 
             <div class="py-1.5 border-b border-dashed border-black">
-              <p class="font-black text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
+              <p class="font-bold text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
               <table class="w-full text-[10px]">
-                <thead>
+                <thead class="font-semibold">
                   <tr class="border-b border-black">
                     <th class="text-left">DENOM.</th>
                     <th class="text-center">CANTIDAD</th>
@@ -399,15 +399,15 @@
             </div>
 
             <div class="py-1.5 border-b border-dashed border-black text-[11px] space-y-0.5">
-              <div class="flex justify-between font-bold">
+              <div class="flex justify-between font-semibold">
                 <span>Total:</span>
                 <span id="vpTicketTotalBruto">$ 0</span>
               </div>
-              <div class="flex justify-between">
+              <div class="flex justify-between font-semibold">
                 <span id="vpTicketLabelComision">Comisión (25%):</span>
                 <span id="vpTicketComision">$ 0</span>
               </div>
-              <div class="flex justify-between font-black text-xs pt-1 border-t border-black">
+              <div class="flex justify-between font-bold text-xs pt-1 border-t border-black">
                 <span>Diferencia:</span>
                 <span id="vpTicketDiferencia">$ 0</span>
               </div>
@@ -482,9 +482,9 @@
     </div>
 
     <div class="py-1.5 border-b border-dashed border-black">
-      <p class="font-black text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
+      <p class="font-bold text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
       <table class="w-full text-[10px]">
-        <thead>
+        <thead class="font-semibold">
           <tr class="border-b border-black">
             <th class="text-left">DENOM.</th>
             <th class="text-center">CANTIDAD</th>
@@ -512,15 +512,15 @@
     </div>
 
     <div class="py-1.5 border-b border-dashed border-black text-[11px] space-y-0.5">
-      <div class="flex justify-between font-bold">
+      <div class="flex justify-between font-semibold">
         <span>Total:</span>
         <span id="ticketTotalBruto">$ 0</span>
       </div>
-      <div class="flex justify-between">
+      <div class="flex justify-between font-semibold">
         <span id="ticketLabelComision">Comisión (25%):</span>
         <span id="ticketComision">$ 0</span>
       </div>
-      <div class="flex justify-between font-black text-xs pt-1 border-t border-black">
+      <div class="flex justify-between font-bold text-xs pt-1 border-t border-black">
         <span>Diferencia:</span>
         <span id="ticketDiferencia">$ 0</span>
       </div>
@@ -5849,13 +5849,13 @@ function formatearFechaDMY(fechaStr) {
       document.getElementById('ticketCliente').textContent = data.cliente;
 
       document.getElementById('ticketCant5').textContent = data.cant5 || 0;
-      document.getElementById('ticketSub5').textContent = formatearMontoLimpio((data.cant5 || 0) * 5);
+      document.getElementById('ticketSub5').textContent = formatearMontoLimpio((data.cant5 || 0) * 5).replace('$ ', '');
 
       document.getElementById('ticketCant10').textContent = data.cant10 || 0;
-      document.getElementById('ticketSub10').textContent = formatearMontoLimpio((data.cant10 || 0) * 10);
+      document.getElementById('ticketSub10').textContent = formatearMontoLimpio((data.cant10 || 0) * 10).replace('$ ', '');
 
       document.getElementById('ticketCant25').textContent = data.cant25 || 0;
-      document.getElementById('ticketSub25').textContent = formatearMontoLimpio((data.cant25 || 0) * 25);
+      document.getElementById('ticketSub25').textContent = formatearMontoLimpio((data.cant25 || 0) * 25).replace('$ ', '');
 
       document.getElementById('ticketTotalBruto').textContent = formatearMontoLimpio(data.bruto);
       document.getElementById('ticketLabelComision').textContent = `Comisión (${data.porcentaje}%):`;
@@ -14192,7 +14192,7 @@ function cambiarPestana(p) {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 1.8;
       redibujarCanvasCaptura();
 
       if (canvasCapturaReady) return;
@@ -14328,7 +14328,7 @@ function cambiarPestana(p) {
         y: Number((offsetY + (pt.y - originY) * scale).toFixed(1))
       });
 
-      const strokeW = Number(Math.max(1.8, Math.min(3.4, 2.5)).toFixed(1));
+      const strokeW = Number(Math.max(1.5, Math.min(3.0, 1.8)).toFixed(1));
 
       const paths = trazosCaptura.map(trazo => {
         if (!trazo || trazo.length === 0) return '';
