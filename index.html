@@ -6102,10 +6102,10 @@ function formatearFechaDMY(fechaStr) {
           return;
         }
         try {
-          const maxWidthPx = (Number(paperWidthMm) === 80) ? 576 : 384;
+          const maxWidthPx = (Number(paperWidthMm) === 80) ? 480 : 320;
           const targetW = Math.min(maxWidthPx, Math.round(44 * 3.7795 * 2));
           const targetH = Math.min(maxHeightPx, Math.round(12 * 3.7795 * 2));
-          const maxBytes = 65536;
+          const maxBytes = 131072;
           const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const img = new Image();
@@ -6391,8 +6391,8 @@ function formatearFechaDMY(fechaStr) {
               errorCodeSync.toUpperCase().includes('DISCONNECT');
             const msgUsuario = esFaltaImpresora
               ? "Configura o conecta la impresora Bluetooth desde los ajustes nativos (⚙️ Impresora)."
-              : (resp?.message || errorCodeSync || "Impresión rechazada por Android.");
-            mostrarMensaje(msgUsuario, "❌", 5000);
+              : ([errorCodeSync, resp?.message].filter(Boolean).join(' · ') || "Impresión rechazada por Android.");
+            mostrarMensaje(msgUsuario, "❌", 5500);
             return;
           }
 
@@ -6401,7 +6401,7 @@ function formatearFechaDMY(fechaStr) {
           _pbImpresionEnCurso = false;
           _pbUltimoJobIdPendiente = null;
           if (btn) btn.disabled = false;
-          mostrarMensaje("Error al enviar recibo a la impresora: " + (err && err.message ? err.message : err), "❌", 5000);
+          mostrarMensaje("Error al enviar recibo a la impresora: " + (err && err.message ? err.message : err), "❌", 5500);
         }
         return;
       }
