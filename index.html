@@ -64,7 +64,7 @@
       height: 10mm;
       margin: 0 auto 0 auto;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
       overflow: hidden;
     }
@@ -115,7 +115,7 @@
       height: 10mm;
       margin: 0 auto 0 auto;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
       overflow: hidden;
     }
@@ -344,16 +344,16 @@
 
       <div id="vpAreaScroll" class="flex-1 overflow-auto bg-slate-200/80 p-3 sm:p-4 flex justify-center items-start">
         <div id="vpEscaladorZoom" style="transform: scale(1); transform-origin: top center; transition: transform 0.15s ease;">
-          <div id="lienzoVistaPrevia58mm" class="bg-white text-black font-mono text-[11px] leading-snug shadow-md border border-slate-300">
-            <div class="text-center pb-2 border-b border-dashed border-black">
-              <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
+          <div id="lienzoVistaPrevia58mm" class="bg-white text-black font-mono text-[11px] leading-[1.25] shadow-md border border-slate-300">
+            <div class="text-center pb-1 border-b border-dashed border-black">
+              <p class="font-bold text-[13px] uppercase">PLANET BRANDS SRL</p>
               <p class="font-bold text-[11px] uppercase tracking-wider" id="vpTicketZonaRuta">RUTA CIBAO</p>
               <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
               <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
               <p class="text-[9px] text-gray-700">info@pbrands.net</p>
             </div>
 
-            <div class="py-1.5 border-b border-dashed border-black text-[10px]">
+            <div class="py-1 border-b border-dashed border-black text-[10px]">
               <div class="flex justify-between">
                 <span>COMPROBANTE:</span>
                 <span class="font-black" id="vpTicketNoComprobante">No. 7000</span>
@@ -368,8 +368,8 @@
               </div>
             </div>
 
-            <div class="py-1.5 border-b border-dashed border-black">
-              <p class="font-bold text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
+            <div class="py-1 border-b border-dashed border-black">
+              <p class="font-bold text-[11px] tracking-wider text-center mb-0.5 uppercase">DETALLE DE MONEDAS</p>
               <table class="w-full text-[10px]">
                 <thead class="font-semibold">
                   <tr class="border-b border-black">
@@ -398,7 +398,7 @@
               </table>
             </div>
 
-            <div class="py-1.5 border-b border-dashed border-black text-[11px] space-y-0.5">
+            <div class="py-1 border-b border-dashed border-black text-[11px] space-y-0.5">
               <div class="flex justify-between font-semibold">
                 <span>Total:</span>
                 <span id="vpTicketTotalBruto">$ 0</span>
@@ -413,7 +413,7 @@
               </div>
             </div>
 
-            <div class="py-1.5 border-b border-dashed border-black text-[9px]">
+            <div class="py-1 border-b border-dashed border-black text-[9px]">
               <p class="font-bold uppercase mb-1">POR CONCEPTO DE:</p>
               <div class="grid grid-cols-2 gap-1">
                 <span id="vpCheckDulces">☐ Dulces</span>
@@ -427,12 +427,12 @@
               <div>
                 <div id="vpTicketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
                 <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
-                <p class="uppercase font-bold">REPRESENTANTE PLANET BRANDS</p>
+                <p class="uppercase font-normal">REPRESENTANTE PLANET BRANDS</p>
               </div>
               <div>
                 <div id="vpTicketFirmaNegocioContenedor" class="hidden pb-firma-slot"></div>
                 <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
-                <p class="uppercase font-bold">REPRESENTANTE DEL NEGOCIO</p>
+                <p class="uppercase font-normal">REPRESENTANTE DEL NEGOCIO</p>
               </div>
             </div>
           </div>
@@ -457,16 +457,16 @@
   </div>
 
   <!-- PLANTILLA DE TICKET TÉRMICO -->
-  <div id="ticketImpresion" class="hidden text-black font-mono text-[11px] leading-snug">
-    <div class="text-center pb-2 border-b border-dashed border-black">
-      <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
+  <div id="ticketImpresion" class="hidden text-black font-mono text-[11px] leading-[1.25]">
+    <div class="text-center pb-1 border-b border-dashed border-black">
+      <p class="font-bold text-[13px] uppercase">PLANET BRANDS SRL</p>
       <p class="font-bold text-[11px] uppercase tracking-wider" id="ticketZonaRuta">RUTA CIBAO</p>
       <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
       <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
       <p class="text-[9px] text-gray-700">info@pbrands.net</p>
     </div>
 
-    <div class="py-1.5 border-b border-dashed border-black text-[10px]">
+    <div class="py-1 border-b border-dashed border-black text-[10px]">
       <div class="flex justify-between">
         <span>COMPROBANTE:</span>
         <span class="font-black" id="ticketNoComprobante">No. 7000</span>
@@ -481,8 +481,8 @@
       </div>
     </div>
 
-    <div class="py-1.5 border-b border-dashed border-black">
-      <p class="font-bold text-[10px] text-center mb-1 uppercase">DETALLE DE MONEDAS</p>
+    <div class="py-1 border-b border-dashed border-black">
+      <p class="font-bold text-[11px] tracking-wider text-center mb-0.5 uppercase">DETALLE DE MONEDAS</p>
       <table class="w-full text-[10px]">
         <thead class="font-semibold">
           <tr class="border-b border-black">
@@ -511,7 +511,7 @@
       </table>
     </div>
 
-    <div class="py-1.5 border-b border-dashed border-black text-[11px] space-y-0.5">
+    <div class="py-1 border-b border-dashed border-black text-[11px] space-y-0.5">
       <div class="flex justify-between font-semibold">
         <span>Total:</span>
         <span id="ticketTotalBruto">$ 0</span>
@@ -526,7 +526,7 @@
       </div>
     </div>
 
-    <div class="py-1.5 border-b border-dashed border-black text-[9px]">
+    <div class="py-1 border-b border-dashed border-black text-[9px]">
       <p class="font-bold uppercase mb-1">POR CONCEPTO DE:</p>
       <div class="grid grid-cols-2 gap-1" id="ticketConceptosChecks">
         <span id="checkDulces">☐ Dulces</span>
@@ -540,12 +540,12 @@
       <div>
         <div id="ticketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
-        <p class="uppercase font-bold">REPRESENTANTE PLANET BRANDS</p>
+        <p class="uppercase font-normal">REPRESENTANTE PLANET BRANDS</p>
       </div>
       <div>
         <div id="ticketFirmaNegocioContenedor" class="hidden pb-firma-slot"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
-        <p class="uppercase font-bold">REPRESENTANTE DEL NEGOCIO</p>
+        <p class="uppercase font-normal">REPRESENTANTE DEL NEGOCIO</p>
       </div>
     </div>
   </div>
