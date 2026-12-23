@@ -61,8 +61,8 @@
 
     #ticketSeccionFirmas .pb-firma-slot {
       width: 44mm;
-      height: 12mm;
-      margin: 0 auto 2px auto;
+      height: 10mm;
+      margin: 0 auto 0 auto;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -112,8 +112,8 @@
     }
     #lienzoVistaPrevia58mm .pb-firma-slot {
       width: 44mm;
-      height: 12mm;
-      margin: 0 auto 2px auto;
+      height: 10mm;
+      margin: 0 auto 0 auto;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -346,7 +346,7 @@
         <div id="vpEscaladorZoom" style="transform: scale(1); transform-origin: top center; transition: transform 0.15s ease;">
           <div id="lienzoVistaPrevia58mm" class="bg-white text-black font-mono text-[11px] leading-tight shadow-md border border-slate-300">
             <div class="text-center pb-2 border-b border-dashed border-black">
-              <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
+              <p class="font-bold text-xs uppercase">PLANET BRANDS SRL</p>
               <p class="font-bold text-[11px] uppercase tracking-wider" id="vpTicketZonaRuta">RUTA CIBAO</p>
               <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
               <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
@@ -364,7 +364,7 @@
               </div>
               <div class="mt-1">
                 <span class="block">Nombre del negocio:</span>
-                <p class="font-black text-[11px] uppercase" id="vpTicketCliente">NOMBRE CLIENTE</p>
+                <p class="font-normal text-[11px] uppercase" id="vpTicketCliente">NOMBRE CLIENTE</p>
               </div>
             </div>
 
@@ -423,7 +423,7 @@
               </div>
             </div>
 
-            <div id="vpTicketSeccionFirmas" class="hidden pt-5 pb-2 text-center text-[9px] space-y-3">
+            <div id="vpTicketSeccionFirmas" class="hidden pt-2 pb-1 text-center text-[9px] space-y-2">
               <div>
                 <div id="vpTicketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
                 <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
@@ -459,7 +459,7 @@
   <!-- PLANTILLA DE TICKET TÉRMICO -->
   <div id="ticketImpresion" class="hidden text-black font-mono text-[11px] leading-tight">
     <div class="text-center pb-2 border-b border-dashed border-black">
-      <p class="font-black text-sm uppercase">PLANET BRANDS SRL</p>
+      <p class="font-bold text-xs uppercase">PLANET BRANDS SRL</p>
       <p class="font-bold text-[11px] uppercase tracking-wider" id="ticketZonaRuta">RUTA CIBAO</p>
       <p class="text-[9px] text-gray-700">Autopista Duarte Km 10 1/2, Santo Domingo, R.D.</p>
       <p class="text-[9px] text-gray-700">Tel: 829-340-6171/829-645-6171</p>
@@ -477,7 +477,7 @@
       </div>
       <div class="mt-1">
         <span class="block">Nombre del negocio:</span>
-        <p class="font-black text-[11px] uppercase" id="ticketCliente">NOMBRE CLIENTE</p>
+        <p class="font-normal text-[11px] uppercase" id="ticketCliente">NOMBRE CLIENTE</p>
       </div>
     </div>
 
@@ -536,7 +536,7 @@
       </div>
     </div>
 
-    <div id="ticketSeccionFirmas" class="hidden pt-5 pb-2 text-center text-[9px] space-y-3">
+    <div id="ticketSeccionFirmas" class="hidden pt-2 pb-1 text-center text-[9px] space-y-2">
       <div>
         <div id="ticketFirmaEmpleadoContenedor" class="hidden pb-firma-slot"></div>
         <div class="w-3/4 mx-auto border-t border-black mb-0.5"></div>
@@ -1546,8 +1546,7 @@
             <span>📋</span> Base de Datos de Clientes
           </h2>
           <div class="flex flex-wrap items-center gap-1.5">
-            <input type="text" id="buscarCodigoCliente" oninput="renderizarListaGlobalClientes()" placeholder="Código oficial..." aria-label="Buscar por código oficial" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 w-28">
-            <input type="text" id="buscarNombreCliente" oninput="renderizarListaGlobalClientes()" placeholder="Buscar establecimiento..." aria-label="Buscar por nombre del establecimiento" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 w-40">
+            <input type="text" id="buscarClienteUnificado" oninput="renderizarListaGlobalClientes()" placeholder="Buscar por nombre o código..." aria-label="Buscar por nombre o código" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 w-52">
             <select id="filtroEstadoMaquinaClientes" aria-label="Filtrar por estado de máquina" onchange="renderizarListaGlobalClientes()" class="text-xs bg-slate-50 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-lg font-bold outline-none focus:border-blue-600 cursor-pointer">
               <option value="TODAS">Todas</option>
               <option value="ACTIVAS">Activas</option>
@@ -1746,6 +1745,10 @@
         <!-- Formulario para agregar gastos (reutiliza adjuntos y flujo existente) -->
         <form id="formAdminGasto" onsubmit="agregarGastoDesdeAdmin(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
           <h3 class="text-xs font-black uppercase tracking-wider text-slate-700">Registrar Nuevo Gasto</h3>
+          <div>
+            <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Descripción / Concepto</label>
+            <input type="text" id="adminGastoConcepto" placeholder="Detalle o comentario..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Ruta</label>
@@ -1774,10 +1777,6 @@
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Monto ($)</label>
               <input type="number" id="adminGastoMonto" min="1" step="any" placeholder="0.00" required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
             </div>
-          </div>
-          <div>
-            <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Descripción / Concepto</label>
-            <input type="text" id="adminGastoConcepto" placeholder="Detalle o comentario..." required class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
           </div>
           <div class="bg-white p-2.5 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -1995,9 +1994,14 @@
             </h2>
             <p class="text-xs text-slate-500">Restaura liquidaciones que los usuarios hayan borrado</p>
           </div>
-          <button type="button" onclick="cargarPapelera()" class="text-xs font-bold text-blue-700 hover:underline">
-            🔄 Refrescar
-          </button>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="destruirTodaLaPapelera()" class="text-xs font-bold text-rose-600 hover:underline">
+              🗑️ Destruir todo
+            </button>
+            <button type="button" onclick="cargarPapelera()" class="text-xs font-bold text-blue-700 hover:underline">
+              🔄 Refrescar
+            </button>
+          </div>
         </div>
 
      <div class="border border-slate-100 rounded-xl overflow-x-auto w-full">
@@ -2026,9 +2030,14 @@
           <h2 class="text-sm font-black text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
             <span>📜</span> Bitácora de Operaciones (Auditoría)
           </h2>
-          <button type="button" onclick="cargarAuditoria()" class="text-xs font-bold text-blue-700 hover:underline">
-            🔄 Refrescar
-          </button>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="limpiarTodaLaBitacora()" class="text-xs font-bold text-rose-600 hover:underline">
+              🧹 Limpiar bitácora
+            </button>
+            <button type="button" onclick="cargarAuditoria()" class="text-xs font-bold text-blue-700 hover:underline">
+              🔄 Refrescar
+            </button>
+          </div>
         </div>
 
         <div id="listaAuditoria" class="space-y-2 max-h-80 overflow-y-auto text-xs font-medium">
@@ -4820,6 +4829,7 @@ function formatearFechaDMY(fechaStr) {
           const obs = l.observaciones || localExtra.observaciones || '';
           liquidacionesGuardadas.push({
             id: l.id,
+            numeroRecibo: l.numero_recibo || null,
             fecha: l.fecha,
             ruta: l.ruta_nombre,
             cliente: l.cliente_nombre,
@@ -5367,6 +5377,7 @@ function formatearFechaDMY(fechaStr) {
       }
 
       msgVacio.classList.add('hidden');
+      window._pbUsuariosRegistradosCache = usuarios;
       usuarios.forEach(u => {
         let zonasEtiqueta = [];
         if (u.tiene_cibao) zonasEtiqueta.push('<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-[10px] font-bold">Cibao</span>');
@@ -5489,11 +5500,13 @@ function formatearFechaDMY(fechaStr) {
       }
 
       // 2. Llenar panel de Gestión de Usuarios (Editar contraseña)
+      const uObj = (window._pbUsuariosRegistradosCache || []).find(u => String(u.id) === String(userId));
+      const partesNom = (uObj && uObj.nombre_completo ? String(uObj.nombre_completo).trim().split(/\s+/) : []);
       document.getElementById('gestionUserId').value = userId;
       document.getElementById('gestionEmail').value = email;
       document.getElementById('gestionEmail').disabled = true;
-      document.getElementById('gestionNombre').value = '';
-      document.getElementById('gestionApellido').value = '';
+      document.getElementById('gestionNombre').value = partesNom[0] || '';
+      document.getElementById('gestionApellido').value = partesNom.slice(1).join(' ') || '';
       document.getElementById('gestionPassword').value = '';
       document.getElementById('gestionPassword').required = false;
 
@@ -5780,6 +5793,40 @@ function formatearFechaDMY(fechaStr) {
       }
     }
 
+    async function destruirTodaLaPapelera() {
+      if (!esSuperAdmin) return;
+      const confirmado = await pedirConfirmacion(
+        "¿Estás seguro de que deseas destruir PERMANENTEMENTE todos los registros de la papelera? Esta acción no se puede deshacer.",
+        "VACIAR PAPELERA",
+        "🗑️"
+      );
+      if (!confirmado) return;
+      const { error } = await sbClient.from('pb_liquidaciones').delete().eq('eliminado', true);
+      if (error) {
+        mostrarMensaje("Error al vaciar papelera: " + error.message, "❌", 4500);
+        return;
+      }
+      cargarPapelera();
+      mostrarMensaje("Papelera vaciada por completo.", "✅");
+    }
+
+    async function limpiarTodaLaBitacora() {
+      if (!esSuperAdmin) return;
+      const confirmado = await pedirConfirmacion(
+        "¿Estás seguro de que deseas limpiar toda la bitácora de auditoría? Esta acción no se puede deshacer.",
+        "LIMPIAR BITÁCORA",
+        "🧹"
+      );
+      if (!confirmado) return;
+      const { error } = await sbClient.from('pb_auditoria').delete().gte('id', 0);
+      if (error) {
+        mostrarMensaje("Error al limpiar bitácora: " + error.message, "❌", 4500);
+        return;
+      }
+      cargarAuditoria();
+      mostrarMensaje("Bitácora limpiada por completo.", "✅");
+    }
+
     function poblarFiltroColectores() {
       const filtro = document.getElementById('filtroColector');
       if (!filtro) return;
@@ -5834,17 +5881,50 @@ function formatearFechaDMY(fechaStr) {
     // ==========================================
     // IMPRESIÓN DE TICKETS TÉRMICOS (BLUETOOTH)
     // ==========================================
+ function obtenerSiguienteNumeroRecibo() {
+      let maxNum = 5999;
+      (liquidacionesGuardadas || []).forEach(l => {
+        const n = Number(l.numeroRecibo || l.numero_recibo || 0);
+        if (Number.isFinite(n) && n > maxNum) maxNum = n;
+      });
+      try {
+        const mapaLocal = JSON.parse(localStorage.getItem('pb_numeros_recibos_v1') || '{}');
+        Object.values(mapaLocal).forEach(v => {
+          const n = Number(v || 0);
+          if (Number.isFinite(n) && n > maxNum) maxNum = n;
+        });
+      } catch (_) {}
+      return maxNum + 1;
+    }
+
+    function resolverZonaTextoRecibo(data) {
+      let z = String(data.zona_id || '').trim().toLowerCase();
+      if ((!z || z === 'todas') && data.ruta) {
+        const rutaObj = (rutasGuardadas || []).find(r => normalizarTextoBusqueda(r.nombre) === normalizarTextoBusqueda(data.ruta));
+        if (rutaObj && rutaObj.zona_id) z = String(rutaObj.zona_id).trim().toLowerCase();
+      }
+      if (!z || z === 'todas') z = String(zonaActiva || 'cibao').trim().toLowerCase();
+      if (z.includes('sur') || (data.ruta && data.ruta.toLowerCase().includes('sur'))) {
+        return 'RUTA SUR';
+      }
+      return 'RUTA CIBAO';
+    }
+
  function poblarYDispararTicket(data) {
-      let textoRutaEncabezado = "RUTA CIBAO";
-      const zona = (data.zona_id || zonaActiva || "").toLowerCase();
-      if (zona.includes("sur") || (data.ruta && data.ruta.toLowerCase().includes("sur"))) {
-        textoRutaEncabezado = "RUTA SUR";
-      } else {
-        textoRutaEncabezado = "RUTA CIBAO";
+      const textoRutaEncabezado = resolverZonaTextoRecibo(data);
+      let numRecibo = Number(data.numeroRecibo || data.numero_recibo || 0);
+      if (!numRecibo || numRecibo < 6000) {
+        try {
+          const mapaLocal = JSON.parse(localStorage.getItem('pb_numeros_recibos_v1') || '{}');
+          if (data.id && mapaLocal[String(data.id)]) numRecibo = Number(mapaLocal[String(data.id)]);
+        } catch (_) {}
+      }
+      if (!numRecibo || numRecibo < 6000) {
+        numRecibo = obtenerSiguienteNumeroRecibo();
       }
 
       document.getElementById('ticketZonaRuta').textContent = textoRutaEncabezado;
-      document.getElementById('ticketNoComprobante').textContent = `No. ${data.id ? String(data.id).slice(-4) : Math.floor(1000 + Math.random() * 9000)}`;
+      document.getElementById('ticketNoComprobante').textContent = `No. ${numRecibo}`;
       document.getElementById('ticketFecha').textContent = formatearFechaDMY(data.fecha);
       document.getElementById('ticketCliente').textContent = data.cliente;
 
@@ -5857,10 +5937,10 @@ function formatearFechaDMY(fechaStr) {
       document.getElementById('ticketCant25').textContent = data.cant25 || 0;
       document.getElementById('ticketSub25').textContent = formatearMontoLimpio((data.cant25 || 0) * 25).replace('$ ', '');
 
-      document.getElementById('ticketTotalBruto').textContent = formatearMontoLimpio(data.bruto);
+      document.getElementById('ticketTotalBruto').textContent = formatearMontoLimpio(data.bruto).replace('$ ', '');
       document.getElementById('ticketLabelComision').textContent = `Comisión (${data.porcentaje}%):`;
-      document.getElementById('ticketComision').textContent = formatearMontoLimpio(data.comision);
-      document.getElementById('ticketDiferencia').textContent = formatearMontoLimpio(data.gananciaEmpresa);
+      document.getElementById('ticketComision').textContent = formatearMontoLimpio(data.comision).replace('$ ', '');
+      document.getElementById('ticketDiferencia').textContent = formatearMontoLimpio(data.gananciaEmpresa).replace('$ ', '');
 
       const c = (data.concepto || "").toLowerCase();
       document.getElementById('checkDulces').textContent = c.includes('dulce') ? '☑ Dulces' : '☐ Dulces';
@@ -6441,7 +6521,9 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
         : null;
 
       poblarYDispararTicket({
-        id: Math.floor(1000 + Math.random() * 9000),
+        id: null,
+        numeroRecibo: obtenerSiguienteNumeroRecibo(),
+        zona_id: zonaActiva,
         fecha: document.getElementById('fechaCuadre').value,
         ruta: document.getElementById('selectRutaForm').value,
         cliente: clienteNombre,
@@ -7085,8 +7167,10 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
           creado_por: usuarioActual.id,
           creado_por_email: window.nombreMostrar
         };
+        const numReciboNuevo = obtenerSiguienteNumeroRecibo();
         const payloadLiq = {
           ...payloadLiqBase,
+          numero_recibo: numReciboNuevo,
           id_operacion: idOpLiq,
           comentarios: comentariosSeleccionados,
           observaciones: observacionesVal
@@ -7141,7 +7225,7 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
               () => sbClient.from('pb_liquidaciones').insert(payloadLiq).select().single(),
               10000
             );
-            if (resIns.error && /id_operacion|comentarios|observaciones/i.test(String(resIns.error.message || ''))) {
+            if (resIns.error && /numero_recibo|id_operacion|comentarios|observaciones/i.test(String(resIns.error.message || ''))) {
               resIns = await ejecutarConTimeout(
                 () => sbClient.from('pb_liquidaciones').insert(payloadLiqSinOp).select().single(),
                 10000
@@ -7178,8 +7262,14 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
                 usuario_email: window.nombreMostrar
               }).then(() => {});
 
+              try {
+                const mNum = JSON.parse(localStorage.getItem('pb_numeros_recibos_v1') || '{}');
+                mNum[String(nuevaLiq.id)] = nuevaLiq.numero_recibo || numReciboNuevo;
+                localStorage.setItem('pb_numeros_recibos_v1', JSON.stringify(mNum));
+              } catch (_) {}
               const registroConfirmado = {
                 id: nuevaLiq.id,
+                numeroRecibo: nuevaLiq.numero_recibo || numReciboNuevo,
                 fecha: nuevaLiq.fecha || fechaVal,
                 ruta: nuevaLiq.ruta_nombre || rutaActual,
                 cliente: nuevaLiq.cliente_nombre || clienteNombre,
@@ -11263,8 +11353,7 @@ function cambiarPestana(p) {
 
          sincronizarOpcionesFiltroMaquinaClientes(clientesPorZona);
 
-         const codigoQuery = normalizarTextoBusqueda(document.getElementById('buscarCodigoCliente')?.value || '');
-         const nombreQuery = normalizarTextoBusqueda(document.getElementById('buscarNombreCliente')?.value || '');
+         const busquedaUnificada = normalizarTextoBusqueda(document.getElementById('buscarClienteUnificado')?.value || '');
          const estadoFiltro = String(document.getElementById('filtroEstadoMaquinaClientes')?.value || 'TODAS').toUpperCase();
          const selTipo = document.getElementById('filtroTipoMaquinaClientes');
          const filtroTipoNorm = selTipo && selTipo.value && selTipo.value !== 'TODOS'
@@ -11299,8 +11388,12 @@ function cambiarPestana(p) {
               if (g.maquinasFiltradas.length === 0) return false;
               const base = g.base || {};
               const codigoComp = (g.todasMaquinas.find(m => m.codigo_cliente)?.codigo_cliente) || base.codigo_cliente || '';
-              if (codigoQuery && !normalizarTextoBusqueda(codigoComp).includes(codigoQuery)) return false;
-              if (nombreQuery && !normalizarTextoBusqueda(base.nombre).includes(nombreQuery)) return false;
+              if (busquedaUnificada) {
+                const matchNombre = normalizarTextoBusqueda(base.nombre).includes(busquedaUnificada);
+                const matchCodigo = normalizarTextoBusqueda(codigoComp).includes(busquedaUnificada);
+                const matchId = normalizarTextoBusqueda(String(base.id || '')).includes(busquedaUnificada);
+                if (!matchNombre && !matchCodigo && !matchId) return false;
+              }
               return true;
            })
            .sort((ga, gb) => {
