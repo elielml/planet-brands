@@ -4188,11 +4188,12 @@
           return;
         }
         try {
-          const soloInventario = tablas.length === 1 && tablas[0] === 'pb_inventario';
-          if (!soloInventario && typeof cargarDatosZonaActiva === 'function') {
-            await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
+          const tablasZona = tablas.filter(t => t && t !== 'pb_inventario');
+          const incluyeInventario = tablas.includes('pb_inventario');
+          if (tablasZona.length > 0 && typeof cargarDatosZonaActiva === 'function') {
+            await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true, tablas: tablasZona });
           }
-          if ((tablas.includes('pb_inventario') || soloInventario) && typeof cargarInventario === 'function') {
+          if (incluyeInventario && typeof cargarInventario === 'function') {
             await cargarInventario({ silencioso: true });
           }
           ultimaSincronizacionExitosaMs = Date.now();
@@ -4499,14 +4500,19 @@ function formatearFechaDMY(fechaStr) {
         } catch (_) {}
       }, 60000);
 
-      // Red de seguridad multi-dispositivo (cada 20s en primer plano): garantiza sincronización aunque Realtime se suspenda
+      // Red de seguridad multi-dispositivo (cada 20s en primer plano): solo consulta si Realtime NO está conectado
       setInterval(async () => {
         if (document.visibilityState !== 'visible' || !navigator.onLine) return;
         if (!usuarioActual || !usuarioActual.id || actualizacionDatosEnCurso || sincronizandoCola) return;
-        if (Date.now() - ultimaSincronizacionExitosaMs < 18000) return;
         try {
           if (colaOffline.length > 0) {
             await sincronizarColaOffline({ silencioso: true });
+          }
+          // Si Realtime está conectado y estable, no realizar polling operativo redundante
+          if (estadoRealtime === 'conectado' && canalRealtimeActivo) return;
+          if (Date.now() - ultimaSincronizacionExitosaMs < 18000) return;
+          if (typeof iniciarRealtimeConReconexion === 'function') {
+            iniciarRealtimeConReconexion();
           }
           await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
           const vistaInv = document.getElementById('vistaInventario');
@@ -4735,8 +4741,44 @@ function formatearFechaDMY(fechaStr) {
       await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
     }
 
+    const DIAS_HISTORIAL_INICIAL = 90;
+    const historialCompletoCargadoPorZona = {};
+
+    function obtenerFechaCorteHistorialInicial() {
+      const d = new Date();
+      d.setDate(d.getDate() - DIAS_HISTORIAL_INICIAL);
+      return d.toISOString().split('T')[0];
+    }
+
+    async function asegurarHistorialCompletoSiNecesario(fechaReferencia = null, forzarTodo = false) {
+      const claveZona = zonaActiva || 'cibao';
+      if (historialCompletoCargadoPorZona[claveZona]) return false;
+      const corte = obtenerFechaCorteHistorialInicial();
+      const necesitaTodo = Boolean(forzarTodo) || (Boolean(fechaReferencia) && String(fechaReferencia) < corte);
+      if (!necesitaTodo) return false;
+      if (!navigator.onLine || !usuarioActual || !usuarioActual.id) return false;
+      await cargarDatosZonaActiva({
+        preservarFormulario: true,
+        silencioso: true,
+        tablas: ['pb_liquidaciones', 'pb_gastos'],
+        cargarHistorialCompleto: true
+      });
+      return true;
+    }
+
     async function cargarDatosZonaActiva(opciones = {}) {
       const preservarFormulario = Boolean(opciones && opciones.preservarFormulario);
+      const tablasSolicitadas = (opciones && Array.isArray(opciones.tablas) && opciones.tablas.length > 0)
+        ? new Set(opciones.tablas)
+        : null;
+      const cargarTodasTablas = !tablasSolicitadas;
+      const debeCargarTabla = (t) => cargarTodasTablas || tablasSolicitadas.has(t);
+      const claveZonaHist = zonaActiva || 'cibao';
+      if (opciones && opciones.cargarHistorialCompleto) {
+        historialCompletoCargadoPorZona[claveZonaHist] = true;
+      }
+      const usarVentanaReciente = !historialCompletoCargadoPorZona[claveZonaHist];
+      const fechaCorteReciente = usarVentanaReciente ? obtenerFechaCorteHistorialInicial() : null;
       const autorizadoConsolidado = (zonaActiva === 'todas' && puedeVerResumenConsolidado());
       if (!esSuperAdmin && !autorizadoConsolidado && !tienePermiso('leer', zonaActiva)) {
         const primeraZonaValida = permisosUsuario.find(p => Boolean(p.puede_leer ?? p.leer));
@@ -4842,8 +4884,12 @@ function formatearFechaDMY(fechaStr) {
 
       let qRutas = sbClient.from('pb_rutas').select('*').eq('eliminado', false);
       let qClientes = sbClient.from('pb_clientes').select('*').eq('eliminado', false);
-    let qLiq = sbClient.from('pb_liquidaciones').select('*').eq('eliminado', false).order('fecha', { ascending: false }).order('id', { ascending: true });
+      let qLiq = sbClient.from('pb_liquidaciones').select('*').eq('eliminado', false).order('fecha', { ascending: false }).order('id', { ascending: true });
       let qGastos = sbClient.from('pb_gastos').select('*').eq('eliminado', false).order('fecha', { ascending: false });
+      if (fechaCorteReciente) {
+        qLiq = qLiq.gte('fecha', fechaCorteReciente);
+        qGastos = qGastos.gte('fecha', fechaCorteReciente);
+      }
 
       if (!esSuperAdmin) {
         const zonasPermitidas = permisosUsuario
@@ -4912,14 +4958,19 @@ function formatearFechaDMY(fechaStr) {
       if (navigator.onLine) {
         try {
           const resultados = await ejecutarConTimeout(
-            () => Promise.all([qRutas, qClientes, qLiq, qGastos, qFirmasRec, qDepositos]),
+            () => Promise.all([
+              debeCargarTabla('pb_rutas') ? qRutas : Promise.resolve({ skipped: true, data: null }),
+              debeCargarTabla('pb_clientes') ? qClientes : Promise.resolve({ skipped: true, data: null }),
+              debeCargarTabla('pb_liquidaciones') ? qLiq : Promise.resolve({ skipped: true, data: null }),
+              debeCargarTabla('pb_gastos') ? qGastos : Promise.resolve({ skipped: true, data: null }),
+              debeCargarTabla('pb_firmas_recibos') ? qFirmasRec : Promise.resolve({ skipped: true, data: null }),
+              debeCargarTabla('pb_depositos_semanales') ? qDepositos : Promise.resolve({ skipped: true, data: null })
+            ]),
             14000
           );
           [resRutas, resClientes, resLiq, resGastos, resFirmasRec, resDepositos] = resultados;
-          const huboErrorTotal =
-            Boolean(resRutas && resRutas.error) &&
-            Boolean(resClientes && resClientes.error) &&
-            Boolean(resLiq && resLiq.error);
+          const ejecutadas = resultados.filter(r => r && !r.skipped);
+          const huboErrorTotal = ejecutadas.length > 0 && ejecutadas.every(r => Boolean(r.error));
           cargadoDesdeRed = !huboErrorTotal;
         } catch (_) {
           cargadoDesdeRed = false;
@@ -4927,26 +4978,33 @@ function formatearFechaDMY(fechaStr) {
       }
 
       if (cargadoDesdeRed) {
-        firmasRecibosPorLiquidacion = {};
-        if (resFirmasRec && Array.isArray(resFirmasRec.data)) {
-          resFirmasRec.data.forEach(fr => {
-            firmasRecibosPorLiquidacion[fr.liquidacion_id] = fr;
-          });
+        if (debeCargarTabla('pb_firmas_recibos') && resFirmasRec && !resFirmasRec.skipped) {
+          firmasRecibosPorLiquidacion = {};
+          if (Array.isArray(resFirmasRec.data)) {
+            resFirmasRec.data.forEach(fr => {
+              firmasRecibosPorLiquidacion[fr.liquidacion_id] = fr;
+            });
+          }
         }
 
-        if (usuarioActual && usuarioActual.id) {
+        if (debeCargarTabla('pb_firmas_usuario') && usuarioActual && usuarioActual.id) {
           try {
             await cargarFirmaPersonalVigenteUsuario(usuarioActual.id);
           } catch (_) {}
         }
 
-        rutasGuardadas = (resRutas.data || []).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }));
-        const rutasDesdeTabla = rutasGuardadas.map(r => r.nombre);
-        const rutasDesdeLiquidaciones = [...new Set((resLiq.data || []).map(l => l.ruta_nombre))];
-        rutasApp = [...new Set([...rutasDesdeTabla, ...rutasDesdeLiquidaciones])]
-          .filter(r => r && r.toString().trim() !== '')
-          .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+        if ((debeCargarTabla('pb_rutas') || debeCargarTabla('pb_liquidaciones'))) {
+          if (debeCargarTabla('pb_rutas') && resRutas && !resRutas.skipped) {
+            rutasGuardadas = (resRutas.data || []).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }));
+          }
+          const rutasDesdeTabla = rutasGuardadas.map(r => r.nombre);
+          const rutasDesdeLiquidaciones = [...new Set(((debeCargarTabla('pb_liquidaciones') && resLiq && !resLiq.skipped ? resLiq.data : liquidacionesGuardadas) || []).map(l => l.ruta_nombre || l.ruta))];
+          rutasApp = [...new Set([...rutasDesdeTabla, ...rutasDesdeLiquidaciones])]
+            .filter(r => r && r.toString().trim() !== '')
+            .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+        }
 
+        if (debeCargarTabla('pb_clientes') && resClientes && !resClientes.skipped) {
         const mapaClientesUnicos = new Map();
         (resClientes.data || []).forEach(c => {
           const idClave = c.id !== undefined && c.id !== null ? String(c.id) : `${c.ruta_nombre}_${c.nombre}_${c.concepto}`;
@@ -4996,6 +5054,8 @@ function formatearFechaDMY(fechaStr) {
           });
         }
 
+        }
+
         function formatearNombreUsuario(valor) {
           if (!valor) return window.nombreMostrar || 'ADMIN';
           const limpio = String(valor).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -5021,6 +5081,7 @@ function formatearFechaDMY(fechaStr) {
           return limpio.includes('ELIEL') ? 'ELIEL MARTINEZ' : 'ADMIN';
         }
 
+        if (debeCargarTabla('pb_liquidaciones') && resLiq && !resLiq.skipped) {
         const mapaComLocal = leerMapaComentariosLocal();
         const idsLiqVistos = new Set();
         liquidacionesGuardadas = [];
@@ -5057,6 +5118,8 @@ function formatearFechaDMY(fechaStr) {
           });
         });
 
+        }
+
         function inferirCategoriaGastoHistorico(g, metaLocal) {
           if (g && g.categoria && String(g.categoria).trim()) {
             return String(g.categoria).trim();
@@ -5083,6 +5146,7 @@ function formatearFechaDMY(fechaStr) {
           return 'Materiales';
         }
 
+        if (debeCargarTabla('pb_gastos') && resGastos && !resGastos.skipped) {
         const idsGasVistos = new Set();
         const mapaMetaGastos = leerMapaMetaGastos();
         gastosGuardados = [];
@@ -5133,6 +5197,8 @@ function formatearFechaDMY(fechaStr) {
             esMio: g.creado_por === usuarioActual.id
           });
         });
+
+        }
 
         // Integrar arqueos remotos desde pb_depositos_semanales sin sobrescribir arqueos o campos pendientes locales
         if (resDepositos && Array.isArray(resDepositos.data) && resDepositos.data.length > 0) {
@@ -5306,17 +5372,36 @@ function formatearFechaDMY(fechaStr) {
         });
       } catch (_) {}
       
-      poblarFiltroColectores();
-      poblarSelectoresRuta();
-      renderizarAdminRutas();
-      actualizarClientesSegunRuta({ preservarFormulario });
-      renderizarHistorial();
-      renderizarListaClientesConfig();
-      alCambiarRangoSemana();
-
-      const vistaCli = document.getElementById('vistaClientesGeneral');
-      if(vistaCli && !vistaCli.classList.contains('seccion-oculta')) {
-         renderizarListaGlobalClientes();
+      if (cargarTodasTablas || debeCargarTabla('pb_liquidaciones')) {
+        poblarFiltroColectores();
+      }
+      if (cargarTodasTablas || debeCargarTabla('pb_rutas')) {
+        poblarSelectoresRuta();
+        renderizarAdminRutas();
+      }
+      if (cargarTodasTablas || debeCargarTabla('pb_rutas') || debeCargarTabla('pb_clientes')) {
+        actualizarClientesSegunRuta({ preservarFormulario });
+        renderizarListaClientesConfig();
+      } else if (debeCargarTabla('pb_liquidaciones')) {
+        renderizarListaClientesConfig();
+      }
+      if (cargarTodasTablas || debeCargarTabla('pb_liquidaciones') || debeCargarTabla('pb_firmas_recibos')) {
+        renderizarHistorial();
+      }
+      if (cargarTodasTablas || debeCargarTabla('pb_liquidaciones') || debeCargarTabla('pb_gastos') || debeCargarTabla('pb_depositos_semanales')) {
+        alCambiarRangoSemana();
+      }
+      if (cargarTodasTablas || debeCargarTabla('pb_gastos')) {
+        const vistaAdmGas = document.getElementById('vistaAdminGastos');
+        if (vistaAdmGas && !vistaAdmGas.classList.contains('seccion-oculta') && typeof renderizarAdminGastos === 'function') {
+          renderizarAdminGastos();
+        }
+      }
+      if (cargarTodasTablas || debeCargarTabla('pb_clientes') || debeCargarTabla('pb_rutas')) {
+        const vistaCli = document.getElementById('vistaClientesGeneral');
+        if (vistaCli && !vistaCli.classList.contains('seccion-oculta')) {
+          renderizarListaGlobalClientes();
+        }
       }
       aplicarEstadoPermisosUI();
     }
@@ -7674,6 +7759,9 @@ const porc = porcVal === '' ? 25 : Number(porcVal);
     // ==========================================
     function alternarFiltroFecha() {
       const tipo = document.getElementById('filtroTipoPeriodo').value;
+      if (tipo === 'todos' && typeof asegurarHistorialCompletoSiNecesario === 'function') {
+        asegurarHistorialCompletoSiNecesario(null, true);
+      }
       const cDia = document.getElementById('contenedorFiltroDia');
       const cSemana = document.getElementById('contenedorFiltroSemana');
 
@@ -8054,6 +8142,10 @@ function fijarEstaSemanaDeposito() {
       alCambiarRangoSemana();
     }
     function alCambiarRangoSemana() {
+      const dDesde = document.getElementById('depositoFechaDesde')?.value || '';
+      if (dDesde && typeof asegurarHistorialCompletoSiNecesario === 'function') {
+        asegurarHistorialCompletoSiNecesario(dDesde, false);
+      }
       calcularDepositoSemanal();
       cargarArqueoSemanaActual();
     }
