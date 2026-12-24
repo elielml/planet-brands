@@ -2592,7 +2592,7 @@
 
 // ================= MOTOR OFFLINE-FIRST (INDEXEDDB + IDEMPOTENCIA + SYNC) =================
     const PB_IDB_NAME = 'PlanetBrandsOfflineDB';
-    const PB_IDB_VERSION = 1;
+    const PB_IDB_VERSION = 2;
     let pbIdbInstance = null;
     let estadoSyncVisual = 'sincronizado'; // 'guardado_local' | 'pendiente' | 'sincronizando' | 'sincronizado'
     let timerReintentoSync = null;
@@ -2633,6 +2633,14 @@
           if (!db.objectStoreNames.contains('meta_local')) {
             db.createObjectStore('meta_local', { keyPath: 'clave' });
           }
+          if (!db.objectStoreNames.contains('facturas_blobs')) {
+            const storeFac = db.createObjectStore('facturas_blobs', { keyPath: 'clave' });
+            storeFac.createIndex('creadoEn', 'creadoEn', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('inventario_fotos_cache')) {
+            const storeInv = db.createObjectStore('inventario_fotos_cache', { keyPath: 'path' });
+            storeInv.createIndex('ultimoAcceso', 'ultimoAcceso', { unique: false });
+          }
         };
         req.onsuccess = (event) => {
           pbIdbInstance = event.target.result;
@@ -2641,6 +2649,17 @@
         req.onerror = () => {
           reject(req.error || new Error('No se pudo abrir IndexedDB.'));
         };
+      });
+    }
+
+    async function idbGet(storeName, key) {
+      const db = await abrirPBIndexedDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const req = store.get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
       });
     }
 
@@ -3280,8 +3299,20 @@
 
             const mapaSyncGas = leerMapaMetaGastos();
             const metaPend = mapaSyncGas[String(op.idOperacion)] || (op.registroLocal && op.registroLocal.datos) || null;
-            const facPend = metaPend && metaPend.factura ? metaPend.factura : null;
-            const requiereFactura = Boolean(facPend && (facPend.dataUrl || facPend.file || facPend.storagePath));
+            const facPendBase = metaPend && metaPend.factura ? { ...metaPend.factura } : null;
+            const blobLocalReg = await obtenerFacturaBlobLocal(op.idOperacion);
+            const facPend = facPendBase
+              ? {
+                  ...facPendBase,
+                  file: facPendBase.file || (blobLocalReg ? blobLocalReg.blob : null)
+                }
+              : (blobLocalReg ? {
+                  nombre: blobLocalReg.nombre,
+                  tipo: blobLocalReg.tipo,
+                  tamano: blobLocalReg.tamano,
+                  file: blobLocalReg.blob
+                } : null);
+            const requiereFactura = Boolean(facPend && (facPend.file || facPend.dataUrl || facPend.storagePath));
 
             let idSrvGas = gastoRemoto && gastoRemoto.id ? gastoRemoto.id : null;
             let rutaSrvConfirmada = gastoRemoto && gastoRemoto.factura_path ? gastoRemoto.factura_path : null;
@@ -3347,6 +3378,7 @@
               if (!vinculada) {
                 throw new Error("Factura subida, pero no se confirmó el enlace de factura en pb_gastos. Se conserva localmente para reintentar.");
               }
+              await eliminarFacturaBlobLocal(op.idOperacion);
             }
 
             await idbDelete('operaciones_pendientes', op.idOperacion);
@@ -8109,6 +8141,69 @@ function fijarEstaSemanaDeposito() {
       }
     }
 
+    async function guardarFacturaBlobLocal(claveId, facturaObj) {
+      if (!claveId || !facturaObj) return false;
+      try {
+        const blob = (facturaObj.file instanceof Blob)
+          ? facturaObj.file
+          : (facturaObj.dataUrl ? dataUrlToBlob(facturaObj.dataUrl, facturaObj.tipo || 'image/jpeg') : null);
+        if (!blob) return false;
+        await idbPut('facturas_blobs', {
+          clave: String(claveId),
+          blob,
+          nombre: facturaObj.nombre || 'factura.jpg',
+          tipo: facturaObj.tipo || blob.type || 'image/jpeg',
+          tamano: facturaObj.tamano || blob.size || 0,
+          creadoEn: new Date().toISOString()
+        });
+        return true;
+      } catch (err) {
+        console.warn('No se pudo guardar Blob de factura en IndexedDB:', err);
+        return false;
+      }
+    }
+
+    async function obtenerFacturaBlobLocal(claveId) {
+      if (!claveId) return null;
+      const keyStr = String(claveId);
+      try {
+        const reg = await idbGet('facturas_blobs', keyStr);
+        if (reg && reg.blob instanceof Blob) {
+          return reg;
+        }
+      } catch (_) {}
+
+      // Compatibilidad y migración segura desde Base64 legacy en localStorage
+      try {
+        const mapa = leerMapaMetaGastos();
+        const meta = mapa[keyStr];
+        const fac = meta && meta.factura ? meta.factura : null;
+        if (fac && fac.dataUrl) {
+          const blobMig = dataUrlToBlob(fac.dataUrl, fac.tipo || 'image/jpeg');
+          if (blobMig) {
+            const regMig = {
+              clave: keyStr,
+              blob: blobMig,
+              nombre: fac.nombre || 'factura.jpg',
+              tipo: fac.tipo || blobMig.type || 'image/jpeg',
+              tamano: fac.tamano || blobMig.size || 0,
+              creadoEn: new Date().toISOString()
+            };
+            try { await idbPut('facturas_blobs', regMig); } catch (_) {}
+            return regMig;
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function eliminarFacturaBlobLocal(claveId) {
+      if (!claveId) return;
+      try {
+        await idbDelete('facturas_blobs', String(claveId));
+      } catch (_) {}
+    }
+
     function guardarMetaGastoLocal(claveId, metaObj) {
       if (!claveId) return;
       const mapa = leerMapaMetaGastos();
@@ -8117,10 +8212,12 @@ function fijarEstaSemanaDeposito() {
       const facturaNueva = metaObj && metaObj.factura ? metaObj.factura : null;
       const facturaCombinada = facturaNueva
         ? {
-            ...(facturaPrev || {}),
-            ...facturaNueva,
-            dataUrl: facturaNueva.dataUrl || (facturaPrev && facturaPrev.dataUrl) || null,
-            storagePath: facturaNueva.storagePath || (facturaPrev && facturaPrev.storagePath) || null
+            nombre: facturaNueva.nombre || (facturaPrev && facturaPrev.nombre) || 'comprobante',
+            tipo: facturaNueva.tipo || (facturaPrev && facturaPrev.tipo) || 'image/jpeg',
+            tamano: facturaNueva.tamano || (facturaPrev && facturaPrev.tamano) || 0,
+            storagePath: facturaNueva.storagePath || facturaNueva.factura_path || (facturaPrev && facturaPrev.storagePath) || null,
+            factura_path: facturaNueva.storagePath || facturaNueva.factura_path || (facturaPrev && facturaPrev.factura_path) || null,
+            tieneBlobLocal: Boolean(facturaNueva.tieneBlobLocal || facturaNueva.file || facturaNueva.dataUrl || (facturaPrev && facturaPrev.tieneBlobLocal))
           }
         : facturaPrev;
 
@@ -8132,19 +8229,7 @@ function fijarEstaSemanaDeposito() {
 
       try {
         localStorage.setItem(CLAVE_META_GASTOS, JSON.stringify(mapa));
-      } catch (_) {
-        const copiaLiviana = {
-          ...mapa[String(claveId)],
-          factura: facturaCombinada ? {
-            nombre: facturaCombinada.nombre,
-            tipo: facturaCombinada.tipo,
-            tamano: facturaCombinada.tamano,
-            storagePath: facturaCombinada.storagePath || null
-          } : null
-        };
-        mapa[String(claveId)] = copiaLiviana;
-        try { localStorage.setItem(CLAVE_META_GASTOS, JSON.stringify(mapa)); } catch (_) {}
-      }
+      } catch (_) {}
     }
 
 
@@ -9232,6 +9317,13 @@ function fijarEstaSemanaDeposito() {
 
       const rutaStorage = factura.storagePath || factura.factura_path || null;
       let fuenteUrl = factura.dataUrl || null;
+      if (!fuenteUrl) {
+        const claveBlob = (g && (g.id_operacion || g.id)) || id;
+        const blobReg = await obtenerFacturaBlobLocal(claveBlob);
+        if (blobReg && blobReg.blob) {
+          fuenteUrl = URL.createObjectURL(blobReg.blob);
+        }
+      }
       if (!fuenteUrl && rutaStorage) {
         mostrarMensaje("Cargando factura desde la nube...", "☁️", 2000);
         fuenteUrl = await obtenerUrlFacturaDesdeStorage(rutaStorage);
@@ -9302,6 +9394,10 @@ function fijarEstaSemanaDeposito() {
           : (window.nombreMostrar || 'Usuario');
         const facturaCopia = facturaGastoAdjuntaTemporal ? { ...facturaGastoAdjuntaTemporal } : null;
 
+        if (facturaCopia && (facturaCopia.file || facturaCopia.dataUrl)) {
+          await guardarFacturaBlobLocal(idOpGasto, facturaCopia);
+          facturaCopia.tieneBlobLocal = true;
+        }
         guardarMetaGastoLocal(idOpGasto, {
           categoria,
           tipoPago,
@@ -9366,6 +9462,9 @@ function fijarEstaSemanaDeposito() {
                     idOpGasto: idOpGasto,
                     facturaObj: facturaGuardada
                   });
+                  if (vinculadaEnBd) {
+                    await eliminarFacturaBlobLocal(idOpGasto);
+                  }
                 }
                 if (!pathSubido || !vinculadaEnBd) {
                   facturaPendienteSync = true;
@@ -10889,6 +10988,16 @@ function cambiarPestana(p) {
         mostrarMensaje("Este gasto no tiene factura adjunta.", "ℹ️", 2500);
         return;
       }
+      const blobRegDesc = await obtenerFacturaBlobLocal((g && (g.id_operacion || g.id)) || idGasto);
+      if (blobRegDesc && blobRegDesc.blob) {
+        const urlLocal = URL.createObjectURL(blobRegDesc.blob);
+        const a = document.createElement('a');
+        a.href = urlLocal;
+        a.download = fac.nombre || blobRegDesc.nombre || `factura_${idGasto}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(urlLocal), 15000);
+        return;
+      }
       if (fac.dataUrl) {
         const a = document.createElement('a');
         a.href = fac.dataUrl;
@@ -11888,7 +11997,7 @@ function cambiarPestana(p) {
       return `inventario/prod_${String(prodId)}_${Date.now()}.${safeExt}`;
     }
 
-    async function generarMiniaturaOptimizada(file, maxDim = 640, quality = 0.76) {
+    async function generarMiniaturaOptimizada(file, maxDim = 640, quality = 0.90) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
@@ -11908,18 +12017,35 @@ function cambiarPestana(p) {
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, cw, ch);
             ctx.drawImage(img, 0, 0, cw, ch);
-            canvas.toBlob((blob) => {
-              if (!blob) {
-                reject(new Error('No se pudo optimizar la imagen.'));
-                return;
+
+            const finalizarConJpeg = () => {
+              canvas.toBlob((jpegBlob) => {
+                if (!jpegBlob) {
+                  reject(new Error('No se pudo optimizar la imagen.'));
+                  return;
+                }
+                resolve({
+                  blob: jpegBlob,
+                  ext: 'jpg',
+                  mime: 'image/jpeg',
+                  previewUrl: URL.createObjectURL(jpegBlob)
+                });
+              }, 'image/jpeg', 0.76);
+            };
+
+            // WebP calidad 90 (mayor fidelidad PSNR y menor peso) con respaldo automático a JPEG 0.76
+            canvas.toBlob((webpBlob) => {
+              if (webpBlob && webpBlob.type === 'image/webp' && webpBlob.size > 0) {
+                resolve({
+                  blob: webpBlob,
+                  ext: 'webp',
+                  mime: 'image/webp',
+                  previewUrl: URL.createObjectURL(webpBlob)
+                });
+              } else {
+                finalizarConJpeg();
               }
-              resolve({
-                blob,
-                ext: 'jpg',
-                mime: 'image/jpeg',
-                previewUrl: URL.createObjectURL(blob)
-              });
-            }, 'image/jpeg', quality);
+            }, 'image/webp', quality);
           };
           img.src = reader.result;
         };
@@ -11928,7 +12054,7 @@ function cambiarPestana(p) {
     }
 
     async function subirFotoProductoStorage(prodId, file) {
-      const opt = await generarMiniaturaOptimizada(file, 640, 0.76);
+      const opt = await generarMiniaturaOptimizada(file, 640, 0.90);
       const path = construirRutaStorageInventario(prodId, opt.ext);
       const { error } = await sbClient.storage
         .from(INV_BUCKET)
@@ -11936,6 +12062,7 @@ function cambiarPestana(p) {
       if (error) {
         throw new Error(error.message || 'Error al subir fotografía a Supabase Storage.');
       }
+      await guardarFotoInventarioCacheLocal(path, opt.blob);
       return path;
     }
 
@@ -11962,23 +12089,158 @@ function cambiarPestana(p) {
       return Boolean(pathOrNull);
     }
 
+    const INV_CACHE_MAX_ITEMS = 200;
+    const invObjectUrlsCache = new Map();
+    let invBatchQueue = new Map();
+    let invBatchTimer = null;
+
+    async function obtenerFotoInventarioCacheLocal(path) {
+      if (!path) return '';
+      if (invObjectUrlsCache.has(path)) return invObjectUrlsCache.get(path);
+      try {
+        const reg = await idbGet('inventario_fotos_cache', path);
+        if (reg && reg.blob instanceof Blob) {
+          const objUrl = URL.createObjectURL(reg.blob);
+          invObjectUrlsCache.set(path, objUrl);
+          reg.ultimoAcceso = Date.now();
+          idbPut('inventario_fotos_cache', reg).catch(() => {});
+          return objUrl;
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    async function guardarFotoInventarioCacheLocal(path, blob) {
+      if (!path || !(blob instanceof Blob)) return '';
+      try {
+        if (invObjectUrlsCache.has(path)) {
+          URL.revokeObjectURL(invObjectUrlsCache.get(path));
+        }
+        const objUrl = URL.createObjectURL(blob);
+        invObjectUrlsCache.set(path, objUrl);
+        await idbPut('inventario_fotos_cache', {
+          path,
+          blob,
+          tamano: blob.size || 0,
+          ultimoAcceso: Date.now()
+        });
+        // Limpieza LRU ligera si supera el límite de 200 miniaturas
+        const todos = await idbGetAll('inventario_fotos_cache');
+        if (todos.length > INV_CACHE_MAX_ITEMS) {
+          todos.sort((a, b) => (a.ultimoAcceso || 0) - (b.ultimoAcceso || 0));
+          const sobrantes = todos.slice(0, todos.length - INV_CACHE_MAX_ITEMS);
+          for (const item of sobrantes) {
+            await idbDelete('inventario_fotos_cache', item.path);
+            if (invObjectUrlsCache.has(item.path)) {
+              URL.revokeObjectURL(invObjectUrlsCache.get(item.path));
+              invObjectUrlsCache.delete(item.path);
+            }
+          }
+        }
+        return objUrl;
+      } catch (_) {
+        return '';
+      }
+    }
+
+    async function eliminarFotoInventarioCacheLocal(path) {
+      if (!path) return;
+      invUrlCache.delete(path);
+      if (invObjectUrlsCache.has(path)) {
+        try { URL.revokeObjectURL(invObjectUrlsCache.get(path)); } catch (_) {}
+        invObjectUrlsCache.delete(path);
+      }
+      try { await idbDelete('inventario_fotos_cache', path); } catch (_) {}
+    }
+
+    async function descargarYCachearFotoInventario(path, signedUrl) {
+      if (!signedUrl) return '';
+      try {
+        const resp = await fetch(signedUrl);
+        if (!resp.ok) return signedUrl;
+        const blob = await resp.blob();
+        if (blob && blob.size > 0) {
+          const objUrl = await guardarFotoInventarioCacheLocal(path, blob);
+          if (objUrl) return objUrl;
+        }
+      } catch (_) {}
+      return signedUrl;
+    }
+
+    async function resolverUrlsFotoInventarioEnLote(paths) {
+      const resultado = new Map();
+      const pendientesFirma = [];
+
+      for (const path of paths) {
+        if (!path) continue;
+        if (/^https?:\/\//i.test(path)) {
+          resultado.set(path, path);
+          continue;
+        }
+        const localUrl = await obtenerFotoInventarioCacheLocal(path);
+        if (localUrl) {
+          resultado.set(path, localUrl);
+          continue;
+        }
+        const cachedSigned = invUrlCache.get(path);
+        if (cachedSigned && cachedSigned.exp > Date.now()) {
+          const finalUrl = await descargarYCachearFotoInventario(path, cachedSigned.url);
+          resultado.set(path, finalUrl);
+          continue;
+        }
+        pendientesFirma.push(path);
+      }
+
+      if (pendientesFirma.length > 0 && navigator.onLine) {
+        try {
+          if (typeof sbClient.storage.from(INV_BUCKET).createSignedUrls === 'function') {
+            const { data: signedList, error: errBatch } = await sbClient.storage
+              .from(INV_BUCKET)
+              .createSignedUrls(pendientesFirma, 3600);
+            if (!errBatch && Array.isArray(signedList)) {
+              const expMs = Date.now() + 50 * 60 * 1000;
+              await Promise.all(signedList.map(async (item) => {
+                if (item && item.path && item.signedUrl) {
+                  invUrlCache.set(item.path, { url: item.signedUrl, exp: expMs });
+                  const finalUrl = await descargarYCachearFotoInventario(item.path, item.signedUrl);
+                  resultado.set(item.path, finalUrl);
+                }
+              }));
+            }
+          }
+        } catch (_) {}
+
+        // Respaldo individual solo para las rutas que no devolvió el lote
+        const faltantes = pendientesFirma.filter(p => !resultado.has(p));
+        await Promise.all(faltantes.map(async (p) => {
+          const u = await resolverUrlFotoInventario(p);
+          if (u) resultado.set(p, u);
+        }));
+      }
+
+      return resultado;
+    }
+
     async function resolverUrlFotoInventario(path) {
       if (!path) return '';
       if (/^https?:\/\//i.test(path)) return path;
+      const localUrl = await obtenerFotoInventarioCacheLocal(path);
+      if (localUrl) return localUrl;
       const cached = invUrlCache.get(path);
-      if (cached && cached.exp > Date.now()) return cached.url;
+      if (cached && cached.exp > Date.now()) {
+        return await descargarYCachearFotoInventario(path, cached.url);
+      }
       if (invUrlInflight.has(path)) return invUrlInflight.get(path);
 
       const promesa = (async () => {
         try {
-          const { data: pub } = sbClient.storage.from(INV_BUCKET).getPublicUrl(path);
-          if (pub && pub.publicUrl) {
-            const { data: signed, error: errSigned } = await sbClient.storage
-              .from(INV_BUCKET)
-              .createSignedUrl(path, 3600);
-            const urlFinal = (!errSigned && signed && signed.signedUrl) ? signed.signedUrl : pub.publicUrl;
-            invUrlCache.set(path, { url: urlFinal, exp: Date.now() + 50 * 60 * 1000 });
-            return urlFinal;
+          const { data: signed, error: errSigned } = await sbClient.storage
+            .from(INV_BUCKET)
+            .createSignedUrl(path, 3600);
+          const urlFirmada = (!errSigned && signed && signed.signedUrl) ? signed.signedUrl : '';
+          if (urlFirmada) {
+            invUrlCache.set(path, { url: urlFirmada, exp: Date.now() + 50 * 60 * 1000 });
+            return await descargarYCachearFotoInventario(path, urlFirmada);
           }
         } catch (_) {}
         return '';
@@ -11992,28 +12254,50 @@ function cambiarPestana(p) {
       }
     }
 
+    function aplicarUrlAImagenInventario(imgEl, url) {
+      if (!imgEl) return;
+      if (url) {
+        imgEl.src = url;
+        imgEl.classList.remove('opacity-0');
+      } else {
+        imgEl.classList.add('hidden');
+        const fallback = imgEl.parentElement && imgEl.parentElement.querySelector('[data-inv-fallback]');
+        if (fallback) fallback.classList.remove('hidden');
+      }
+    }
+
+    function procesarLoteImagenesInventario() {
+      invBatchTimer = null;
+      if (invBatchQueue.size === 0) return;
+      const loteActual = new Map(invBatchQueue);
+      invBatchQueue.clear();
+      const paths = Array.from(loteActual.keys());
+      resolverUrlsFotoInventarioEnLote(paths).then((mapaUrls) => {
+        loteActual.forEach((elementos, path) => {
+          const url = mapaUrls.get(path) || '';
+          elementos.forEach((imgEl) => aplicarUrlAImagenInventario(imgEl, url));
+        });
+      });
+    }
+
+    function encolarImagenInventarioParaLote(imgEl) {
+      if (!imgEl || imgEl.dataset.invLoaded === '1') return;
+      const path = imgEl.dataset.invPath;
+      if (!path) return;
+      imgEl.dataset.invLoaded = '1';
+      if (!invBatchQueue.has(path)) invBatchQueue.set(path, []);
+      invBatchQueue.get(path).push(imgEl);
+      if (!invBatchTimer) {
+        invBatchTimer = setTimeout(procesarLoteImagenesInventario, 30);
+      }
+    }
+
     function observarImagenesInventario() {
       const imgs = Array.from(document.querySelectorAll('img[data-inv-path]'));
       if (imgs.length === 0) return;
 
-      const cargarImg = async (imgEl) => {
-        if (!imgEl || imgEl.dataset.invLoaded === '1') return;
-        const path = imgEl.dataset.invPath;
-        if (!path) return;
-        imgEl.dataset.invLoaded = '1';
-        const url = await resolverUrlFotoInventario(path);
-        if (url) {
-          imgEl.src = url;
-          imgEl.classList.remove('opacity-0');
-        } else {
-          imgEl.classList.add('hidden');
-          const fallback = imgEl.parentElement && imgEl.parentElement.querySelector('[data-inv-fallback]');
-          if (fallback) fallback.classList.remove('hidden');
-        }
-      };
-
       if (typeof IntersectionObserver === 'undefined') {
-        imgs.forEach(cargarImg);
+        imgs.forEach(encolarImagenInventarioParaLote);
         return;
       }
 
@@ -12021,7 +12305,7 @@ function cambiarPestana(p) {
       invObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            cargarImg(entry.target);
+            encolarImagenInventarioParaLote(entry.target);
             invObserver.unobserve(entry.target);
           }
         });
@@ -12113,6 +12397,7 @@ function cambiarPestana(p) {
         await persistirReferenciaFotoProducto(prodId, nuevoPath);
         if (pathAnterior && pathAnterior !== nuevoPath) {
           await eliminarFotoProductoStorage(pathAnterior);
+          await eliminarFotoInventarioCacheLocal(pathAnterior);
         }
         if (prod) {
           prod.imagen_path = nuevoPath;
@@ -12144,7 +12429,7 @@ function cambiarPestana(p) {
           prod.imagen_path = null;
           prod.foto_path = null;
         }
-        invUrlCache.delete(pathAnterior);
+        await eliminarFotoInventarioCacheLocal(pathAnterior);
         guardarSnapshotOfflineLocal();
         renderizarInventario();
         mostrarMensaje("Fotografía eliminada.", "✅");
