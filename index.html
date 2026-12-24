@@ -1245,12 +1245,12 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
-                  <tr><td class="p-2 font-bold text-slate-700">$ 2,000</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b2000" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB2000">$ 0.00</td></tr>
-                  <tr><td class="p-2 font-bold text-slate-700">$ 1,000</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b1000" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB1000">$ 0.00</td></tr>
-                  <tr><td class="p-2 font-bold text-slate-700">$ 500</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b500" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB500">$ 0.00</td></tr>
-                  <tr><td class="p-2 font-bold text-slate-700">$ 200</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b200" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB200">$ 0.00</td></tr>
-                  <tr><td class="p-2 font-bold text-slate-700">$ 100</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b100" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB100">$ 0.00</td></tr>
-                  <tr><td class="p-2 font-bold text-slate-700">$ 50</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b50" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB50">$ 0.00</td></tr>
+                  <tr><td class="p-2 font-bold text-slate-700">$ 2,000</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b2000" oninput="alModificarArqueo('b2000')" onblur="alSalirCampoArqueo('b2000')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB2000">$ 0.00</td></tr>
+                  <tr><td class="p-2 font-bold text-slate-700">$ 1,000</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b1000" oninput="alModificarArqueo('b1000')" onblur="alSalirCampoArqueo('b1000')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB1000">$ 0.00</td></tr>
+                  <tr><td class="p-2 font-bold text-slate-700">$ 500</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b500" oninput="alModificarArqueo('b500')" onblur="alSalirCampoArqueo('b500')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB500">$ 0.00</td></tr>
+                  <tr><td class="p-2 font-bold text-slate-700">$ 200</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b200" oninput="alModificarArqueo('b200')" onblur="alSalirCampoArqueo('b200')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB200">$ 0.00</td></tr>
+                  <tr><td class="p-2 font-bold text-slate-700">$ 100</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b100" oninput="alModificarArqueo('b100')" onblur="alSalirCampoArqueo('b100')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB100">$ 0.00</td></tr>
+                  <tr><td class="p-2 font-bold text-slate-700">$ 50</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="b50" oninput="alModificarArqueo('b50')" onblur="alSalirCampoArqueo('b50')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subB50">$ 0.00</td></tr>
                 </tbody>
                 <tfoot class="bg-blue-50 border-t border-blue-200">
                   <tr>
@@ -1276,10 +1276,10 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 bg-white">
-                    <tr><td class="p-2 font-bold text-slate-700">$ 25</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m25" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM25">$ 0.00</td></tr>
-                    <tr><td class="p-2 font-bold text-slate-700">$ 10</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m10" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM10">$ 0.00</td></tr>
-                    <tr><td class="p-2 font-bold text-slate-700">$ 5</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m5" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM5">$ 0.00</td></tr>
-                    <tr><td class="p-2 font-bold text-slate-700">$ 1</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m1" oninput="alModificarArqueo()" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM1">$ 0.00</td></tr>
+                    <tr><td class="p-2 font-bold text-slate-700">$ 25</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m25" oninput="alModificarArqueo('m25')" onblur="alSalirCampoArqueo('m25')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM25">$ 0.00</td></tr>
+                    <tr><td class="p-2 font-bold text-slate-700">$ 10</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m10" oninput="alModificarArqueo('m10')" onblur="alSalirCampoArqueo('m10')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM10">$ 0.00</td></tr>
+                    <tr><td class="p-2 font-bold text-slate-700">$ 5</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m5" oninput="alModificarArqueo('m5')" onblur="alSalirCampoArqueo('m5')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM5">$ 0.00</td></tr>
+                    <tr><td class="p-2 font-bold text-slate-700">$ 1</td><td class="p-1.5"><input type="number" min="0" placeholder="0" id="m1" oninput="alModificarArqueo('m1')" onblur="alSalirCampoArqueo('m1')" class="w-full text-center p-1.5 border rounded-lg font-black text-sm bg-slate-50 outline-none"></td><td class="p-2 text-right font-black text-slate-800" id="subM1">$ 0.00</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -1497,8 +1497,20 @@
         <form onsubmit="agregarClienteCatalogo(event)" class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
           <div>
             <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Nombre del Negocio / Cliente</label>
-            <input type="text" id="nuevoClienteNombre" placeholder="Ej: Colmado El Progreso" required class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
+            <input type="text" id="nuevoClienteNombre" placeholder="Ej: Colmado El Progreso" oninput="alEscribirNombreNuevoCliente()" required class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
           </div>
+
+          <!-- SELECTOR DE CLIENTE EXISTENTE -->
+          <div id="contenedorSelectorClienteExistenteRutas" class="relative bg-white p-2.5 rounded-xl border border-blue-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="buscadorClienteExistenteRutas" class="text-[11px] font-black text-blue-900 uppercase">🔎 Seleccionar cliente existente</label>
+              <button type="button" id="btnLimpiarClienteExistenteRutas" onclick="limpiarSeleccionClienteExistenteRutas()" class="hidden text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">✕ Usar establecimiento nuevo</button>
+            </div>
+            <input type="text" id="buscadorClienteExistenteRutas" placeholder="Buscar establecimiento registrado para agregar otra máquina..." autocomplete="off" onfocus="abrirDropdownClienteExistenteRutas()" oninput="filtrarDropdownClienteExistenteRutas()" class="w-full p-2 border rounded-lg text-xs font-bold bg-slate-50 border-slate-300 focus:bg-white focus:border-blue-600 outline-none">
+            <div id="dropdownClienteExistenteRutas" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+            <p id="badgeClienteExistenteSeleccionado" class="hidden text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"></p>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Concepto / Máquina</label>
@@ -1513,6 +1525,10 @@
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">% Comisión Acordado</label>
               <input type="number" id="nuevoClientePorcentaje" min="0" max="100" value="25" required class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
             </div>
+            <div class="sm:col-span-2">
+              <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Identificación de la máquina (opcional)</label>
+              <input type="text" id="nuevoClienteEtiquetaMaquina" placeholder="Ej: Primer nivel, Segundo nivel, Entrada..." class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+            </div>
             <div id="grupoNuevoClienteCubosGrandes">
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Cubos grandes (opcional)</label>
               <input type="number" id="nuevoClienteCubosGrandes" min="0" step="1" inputmode="numeric" placeholder="Sin registrar" oninput="actualizarTotalCubosForm('nuevo')" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
@@ -1523,6 +1539,74 @@
             </div>
           </div>
           <p id="nuevoClienteCubosTotalPreview" class="text-[11px] font-bold text-slate-500 hidden"></p>
+
+          <!-- INFORMACIÓN ADICIONAL DEL CLIENTE (CERRADA INICIALMENTE) -->
+          <details id="detallesInfoAdicionalCliente" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <summary class="px-3 py-2.5 text-xs font-black uppercase text-slate-700 bg-slate-100/80 hover:bg-slate-100 cursor-pointer flex items-center justify-between select-none">
+              <span>📋 Información adicional del cliente</span>
+              <span class="text-[10px] font-bold text-slate-400">Opcional ▾</span>
+            </summary>
+            <div class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-t border-slate-200">
+              <div class="sm:col-span-2">
+                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Dirección o referencia</label>
+                <input type="text" id="nuevoClienteDireccion" placeholder="Calle, número o referencia..." class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Sector</label>
+                <input type="text" id="nuevoClienteSector" placeholder="Ej: Los Jardines" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Provincia</label>
+                <input type="text" id="nuevoClienteProvincia" placeholder="Ej: Santiago" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Representante</label>
+                <input type="text" id="nuevoClienteRepresentante" placeholder="Nombre del encargado" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Teléfono</label>
+                <input type="text" id="nuevoClienteTelefono" placeholder="809-000-0000" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Código oficial (opcional)</label>
+                <input type="text" id="nuevoClienteCodigoOficial" placeholder="Sin asignar" class="w-full p-2 border rounded-lg text-xs font-mono bg-slate-50 border-slate-300 focus:bg-white outline-none">
+              </div>
+            </div>
+          </details>
+
+          <!-- FOTOGRAFÍA DE LA MÁQUINA -->
+          <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-black text-slate-700 uppercase flex items-center gap-1">
+                <span>📷</span> Fotografía de la máquina
+              </span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="document.getElementById('nuevoClienteFotoCamara').click()" class="text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                  📷 Cámara
+                </button>
+                <button type="button" onclick="document.getElementById('nuevoClienteFotoGaleria').click()" class="text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                  🖼️ Galería
+                </button>
+                <button type="button" id="btnQuitarFotoNuevoCliente" onclick="limpiarFotoNuevoCliente()" class="hidden text-[11px] font-bold text-rose-600 hover:underline px-1 cursor-pointer">
+                  Quitar
+                </button>
+              </div>
+            </div>
+            <input type="file" id="nuevoClienteFotoCamara" accept="image/*" capture="environment" onchange="alSeleccionarFotoNuevoCliente(this)" class="hidden">
+            <input type="file" id="nuevoClienteFotoGaleria" accept="image/*" onchange="alSeleccionarFotoNuevoCliente(this)" class="hidden">
+            <div id="placeholderFotoNuevoCliente" onclick="document.getElementById('nuevoClienteFotoCamara').click()" class="border border-dashed border-slate-300 rounded-xl p-3 text-center text-xs text-slate-500 hover:bg-slate-50 cursor-pointer flex items-center justify-center gap-2">
+              <span class="text-base">📷</span>
+              <span class="font-bold">Agregar fotografía</span>
+            </div>
+            <div id="previewFotoNuevoClienteWrap" class="hidden flex items-center gap-3 bg-slate-50 p-2 rounded-xl border border-slate-200">
+              <img id="previewFotoNuevoClienteImg" alt="Vista previa máquina" class="w-16 h-16 rounded-lg object-cover border border-slate-300 bg-white shrink-0">
+              <div class="min-w-0 flex-1 text-[11px]">
+                <p id="previewFotoNuevoClienteInfo" class="font-bold text-emerald-800 truncate">Fotografía lista</p>
+                <p class="text-slate-500">Se vinculará a esta máquina individual.</p>
+              </div>
+            </div>
+          </div>
+
           <button type="submit" class="w-full py-2.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold uppercase rounded-lg shadow transition">
             + Guardar Cliente en Catálogo
           </button>
@@ -1643,6 +1727,60 @@
           <div id="detalleCubosContenido" class="space-y-2 text-xs"></div>
           <div class="flex justify-end pt-2 border-t border-slate-100">
             <button type="button" onclick="cerrarModalDetalleCubos()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase cursor-pointer">Cerrar</button>
+          </div>
+        </div>
+      </div>
+      <!-- MODAL VISOR Y GESTIÓN DE FOTOGRAFÍA DE MÁQUINA -->
+      <div id="modalVisorFotoMaquina" class="hidden fixed inset-0 bg-slate-950/90 z-[75] p-3 sm:p-5 backdrop-blur-sm flex items-center justify-center" onclick="if(event.target === this) cerrarVisorFotoMaquina()">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94dvh]">
+          <div class="px-4 py-3 bg-blue-950 text-white flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h3 id="visorFotoMaquinaTitulo" class="text-xs sm:text-sm font-black uppercase tracking-wide truncate">📷 Fotografía de Máquina</h3>
+              <p id="visorFotoMaquinaSubtitulo" class="text-[11px] text-blue-200 truncate"></p>
+            </div>
+            <button type="button" onclick="cerrarVisorFotoMaquina()" aria-label="Cerrar visor" class="w-8 h-8 rounded-lg bg-blue-900 hover:bg-rose-600 text-white font-black text-sm flex items-center justify-center transition cursor-pointer">✕</button>
+          </div>
+
+          <!-- Selector rápido si el establecimiento tiene varias máquinas -->
+          <div id="visorFotoMaquinaTabs" class="hidden px-3 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap gap-1.5"></div>
+
+          <!-- Controles de Zoom -->
+          <div class="px-3 py-1.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-slate-600">Zoom: <span id="visorFotoMaquinaZoomLbl" class="font-mono font-black text-blue-950">100%</span></span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="ajustarZoomVisorFotoMaquina(-0.25)" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-black rounded-lg border border-slate-300 cursor-pointer">−</button>
+              <button type="button" onclick="resetZoomVisorFotoMaquina()" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-bold rounded-lg border border-slate-300 text-[11px] cursor-pointer">100%</button>
+              <button type="button" onclick="ajustarZoomVisorFotoMaquina(0.25)" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 font-black rounded-lg border border-slate-300 cursor-pointer">+</button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-auto bg-slate-900 p-3 flex items-center justify-center min-h-[260px]">
+            <div id="visorFotoMaquinaCargando" class="hidden text-xs font-bold text-blue-200">☁️ Cargando fotografía...</div>
+            <div id="visorFotoMaquinaVacio" class="hidden text-center space-y-3 py-6">
+              <div class="text-4xl">📷</div>
+              <p class="text-xs font-bold text-slate-300">Esta máquina aún no tiene fotografía registrada.</p>
+            </div>
+            <img id="visorFotoMaquinaImg" alt="Fotografía de máquina" style="transform: scale(1); transform-origin: center center; transition: transform 0.15s ease;" class="hidden max-w-full max-h-[60dvh] rounded-lg object-contain bg-white shadow-lg">
+          </div>
+
+          <input type="file" id="visorFotoMaquinaCamara" accept="image/*" capture="environment" onchange="alSeleccionarFotoDesdeVisorMaquina(this)" class="hidden">
+          <input type="file" id="visorFotoMaquinaGaleria" accept="image/*" onchange="alSeleccionarFotoDesdeVisorMaquina(this)" class="hidden">
+
+          <div class="p-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div id="visorFotoMaquinaAccionesEdicion" class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="document.getElementById('visorFotoMaquinaCamara').click()" class="px-3 py-2 bg-blue-900 hover:bg-blue-800 text-white font-black rounded-xl text-xs uppercase transition cursor-pointer">
+                📷 Cámara
+              </button>
+              <button type="button" onclick="document.getElementById('visorFotoMaquinaGaleria').click()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-300 text-xs uppercase transition cursor-pointer">
+                🖼️ Galería
+              </button>
+              <button type="button" id="btnEliminarFotoVisorMaquina" onclick="eliminarFotoMaquinaDesdeVisor()" class="hidden px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 text-xs uppercase transition cursor-pointer">
+                🗑️ Quitar
+              </button>
+            </div>
+            <button type="button" onclick="cerrarVisorFotoMaquina()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-xs uppercase transition cursor-pointer ml-auto">
+              Cerrar
+            </button>
           </div>
         </div>
       </div>
@@ -2592,7 +2730,7 @@
 
 // ================= MOTOR OFFLINE-FIRST (INDEXEDDB + IDEMPOTENCIA + SYNC) =================
     const PB_IDB_NAME = 'PlanetBrandsOfflineDB';
-    const PB_IDB_VERSION = 2;
+    const PB_IDB_VERSION = 3;
     let pbIdbInstance = null;
     let estadoSyncVisual = 'sincronizado'; // 'guardado_local' | 'pendiente' | 'sincronizando' | 'sincronizado'
     let timerReintentoSync = null;
@@ -2640,6 +2778,10 @@
           if (!db.objectStoreNames.contains('inventario_fotos_cache')) {
             const storeInv = db.createObjectStore('inventario_fotos_cache', { keyPath: 'path' });
             storeInv.createIndex('ultimoAcceso', 'ultimoAcceso', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('clientes_fotos_blobs')) {
+            const storeCliFoto = db.createObjectStore('clientes_fotos_blobs', { keyPath: 'clave' });
+            storeCliFoto.createIndex('creadoEn', 'creadoEn', { unique: false });
           }
         };
         req.onsuccess = (event) => {
@@ -3119,6 +3261,7 @@
       setEstadoSyncVisual('sincronizando', opsPendientes.length);
 
       let sincronizadas = 0;
+      let sincronizadasArqueo = 0;
       let huboFalloRed = false;
       let erroresSupabase = 0;
       ultimoErrorSyncResumen = '';
@@ -3479,9 +3622,13 @@
               arqueosSemanalesGuardados[claveArqSync]._versionBase = nuevaVersion;
               try { localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados)); } catch (_) {}
             }
+            if (typeof registrarArqueoSincronizadoLocal === 'function') {
+              registrarArqueoSincronizadoLocal(claveArqSync, op.idOperacion, op.actualizadoEn || op.creadoEn);
+            }
 
             await idbDelete('operaciones_pendientes', op.idOperacion);
             sincronizadas++;
+            sincronizadasArqueo++;
           } else if (op.tipo === 'INSERT_RUTA') {
             const payloadRutaClean = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
             let yaExisteRuta = false;
@@ -3503,28 +3650,48 @@
             sincronizadas++;
           } else if (op.tipo === 'INSERT_CLIENTE') {
             const payloadCliClean = limpiarCamposOpcionalesPayload(op.payload, ['id_operacion']);
-            let yaExisteCli = false;
+            const etiquetaOp = normalizarTextoBusqueda(payloadCliClean.etiqueta_maquina || '');
+            let cliRemotoId = null;
             try {
               const { data: clisExist } = await ejecutarConTimeout(
                 () => sbClient
                   .from('pb_clientes')
-                  .select('id, ruta_nombre, nombre, concepto')
+                  .select('id, ruta_nombre, nombre, concepto, etiqueta_maquina')
                   .eq('eliminado', false)
                   .eq('zona_id', payloadCliClean.zona_id || zonaOp),
                 8000
               );
               if (Array.isArray(clisExist)) {
-                yaExisteCli = clisExist.some(c =>
+                const match = clisExist.find(c =>
                   normalizarTextoBusqueda(c.ruta_nombre) === normalizarTextoBusqueda(payloadCliClean.ruta_nombre) &&
                   normalizarTextoBusqueda(c.nombre) === normalizarTextoBusqueda(payloadCliClean.nombre) &&
-                  c.concepto === payloadCliClean.concepto
+                  c.concepto === payloadCliClean.concepto &&
+                  normalizarTextoBusqueda(c.etiqueta_maquina || '') === etiquetaOp
                 );
+                if (match && match.id) cliRemotoId = match.id;
               }
             } catch (_) {}
 
-            if (!yaExisteCli) {
-              const { error: errC } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadCliClean), 10000);
-              if (errC && errC.code !== '23505') throw errC;
+            if (!cliRemotoId) {
+              let resInsC = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadCliClean).select('id').maybeSingle(), 10000);
+              if (resInsC.error && /foto_maquina_path|etiqueta_maquina/i.test(String(resInsC.error.message || ''))) {
+                const payloadMin = limpiarCamposOpcionalesPayload(payloadCliClean, ['foto_maquina_path', 'etiqueta_maquina']);
+                resInsC = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadMin).select('id').maybeSingle(), 10000);
+              }
+              if (resInsC.error && resInsC.error.code !== '23505') throw resInsC.error;
+              if (resInsC.data && resInsC.data.id) cliRemotoId = resInsC.data.id;
+            }
+
+            if (cliRemotoId && typeof sincronizarFotoPendienteMaquina === 'function') {
+              await sincronizarFotoPendienteMaquina(op.idOperacion, cliRemotoId, payloadCliClean.zona_id || zonaOp, payloadCliClean.etiqueta_maquina || '');
+            }
+            await idbDelete('operaciones_pendientes', op.idOperacion);
+            sincronizadas++;
+          } else if (op.tipo === 'ACTUALIZAR_FOTO_MAQUINA') {
+            const pFm = op.payload || {};
+            if (pFm.cliente_id && typeof sincronizarFotoPendienteMaquina === 'function') {
+              const okFm = await sincronizarFotoPendienteMaquina(op.idOperacion, pFm.cliente_id, pFm.zona_id || zonaOp, pFm.etiqueta_maquina || '');
+              if (!okFm) throw new Error('No se pudo subir la fotografía de la máquina a Supabase Storage.');
             }
             await idbDelete('operaciones_pendientes', op.idOperacion);
             sincronizadas++;
@@ -3597,7 +3764,8 @@
 
       if (sincronizadas > 0 && pendientesRestantes === 0) {
         backoffMsActual = 3000;
-        if (typeof cargarDatosZonaActiva === 'function') {
+        const soloArqueos = (sincronizadas === sincronizadasArqueo);
+        if (!soloArqueos && typeof cargarDatosZonaActiva === 'function') {
           await cargarDatosZonaActiva({ preservarFormulario: true, silencioso: true });
         }
         setEstadoSyncVisual('sincronizado', 0);
@@ -4019,6 +4187,10 @@
         tablasPendientesRealtime.clear();
 
         if (sincronizandoCola || actualizacionDatosEnCurso || !navigator.onLine) return;
+        const soloDepositos = tablas.length === 1 && tablas[0] === 'pb_depositos_semanales';
+        if (soloDepositos && typeof esEcoPropioArqueoReciente === 'function' && esEcoPropioArqueoReciente()) {
+          return;
+        }
         try {
           const soloInventario = tablas.length === 1 && tablas[0] === 'pb_inventario';
           if (!soloInventario && typeof cargarDatosZonaActiva === 'function') {
@@ -4266,6 +4438,10 @@ function formatearFechaDMY(fechaStr) {
         const cont = document.getElementById('contenedorSelectorCliente');
         if (cont && !cont.contains(event.target)) {
           cerrarDropdownClientes();
+        }
+        const contRutas = document.getElementById('contenedorSelectorClienteExistenteRutas');
+        if (contRutas && !contRutas.contains(event.target)) {
+          document.getElementById('dropdownClienteExistenteRutas')?.classList.add('hidden');
         }
       });
 
@@ -4797,7 +4973,9 @@ function formatearFechaDMY(fechaStr) {
               cubos_pequenos: normalizarEnteroCuboNullable(c.cubos_pequenos),
               codigo_cliente: (c.codigo_cliente !== undefined && c.codigo_cliente !== null && String(c.codigo_cliente).trim() !== '') ? String(c.codigo_cliente).trim() : null,
               estado_maquina: (c.estado_maquina && String(c.estado_maquina).trim().toLowerCase() === 'retirada') ? 'retirada' : 'activa',
-              fecha_retiro: c.fecha_retiro ? String(c.fecha_retiro).split('T')[0] : null
+              fecha_retiro: c.fecha_retiro ? String(c.fecha_retiro).split('T')[0] : null,
+              foto_maquina_path: c.foto_maquina_path || (typeof obtenerMetaFotoClienteLocal === 'function' ? obtenerMetaFotoClienteLocal(c.id)?.foto_maquina_path : null) || null,
+              etiqueta_maquina: (c.etiqueta_maquina && String(c.etiqueta_maquina).trim()) || (typeof obtenerMetaFotoClienteLocal === 'function' ? obtenerMetaFotoClienteLocal(c.id)?.etiqueta_maquina : '') || ''
             });
           }
         });
@@ -4960,7 +5138,7 @@ function formatearFechaDMY(fechaStr) {
           });
         });
 
-        // Integrar arqueos remotos desde pb_depositos_semanales sin sobrescribir arqueos pendientes locales
+        // Integrar arqueos remotos desde pb_depositos_semanales sin sobrescribir arqueos o campos pendientes locales
         if (resDepositos && Array.isArray(resDepositos.data) && resDepositos.data.length > 0) {
           try {
             const opsPendArq = (await idbGetAll('operaciones_pendientes'))
@@ -4972,16 +5150,30 @@ function formatearFechaDMY(fechaStr) {
               if (!dep || !dep.zona_id || !dep.semana_desde || !dep.semana_hasta) return;
               const claveDep = `${dep.zona_id}_${dep.semana_desde}_${dep.semana_hasta}`;
               if (clavesPendArq.has(claveDep)) return;
+              if (typeof tieneEdicionLocalPendienteArqueo === 'function' && tieneEdicionLocalPendienteArqueo(claveDep)) return;
+              if (dep.id_operacion && typeof esIdOperacionArqueoPropia === 'function' && esIdOperacionArqueoPropia(claveDep, dep.id_operacion)) {
+                const vSrvPropio = Number(dep.version) || 1;
+                if (arqueosSemanalesGuardados[claveDep] && vSrvPropio > (Number(arqueosSemanalesGuardados[claveDep]._versionBase) || 0)) {
+                  arqueosSemanalesGuardados[claveDep]._versionBase = vSrvPropio;
+                }
+                return;
+              }
               const billetes = dep.arqueo_billetes || {};
               const monedas = dep.arqueo_monedas || {};
-              const conteoRemoto = {
-                ...billetes,
-                ...monedas,
-                _versionBase: Number(dep.version) || 1
-              };
-              const versionActualLocal = Number(arqueosSemanalesGuardados[claveDep]?._versionBase) || 0;
-              if (conteoRemoto._versionBase >= versionActualLocal) {
-                arqueosSemanalesGuardados[claveDep] = conteoRemoto;
+              const versionRemota = Number(dep.version) || 1;
+              const localPrev = arqueosSemanalesGuardados[claveDep] || {};
+              const versionActualLocal = Number(localPrev._versionBase) || 0;
+              if (versionRemota >= versionActualLocal) {
+                const fusionado = { ...localPrev, _versionBase: versionRemota };
+                const camposArq = ['b2000','b1000','b500','b200','b100','b50','m25','m10','m5','m1'];
+                camposArq.forEach(fid => {
+                  if (typeof estaCampoArqueoProtegido === 'function' && estaCampoArqueoProtegido(claveDep, fid)) {
+                    return;
+                  }
+                  const valRem = (fid.startsWith('b') ? billetes[fid] : monedas[fid]);
+                  fusionado[fid] = (valRem !== undefined && valRem !== null && Number(valRem) !== 0) ? String(valRem) : '';
+                });
+                arqueosSemanalesGuardados[claveDep] = fusionado;
               }
             });
             localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados));
@@ -9605,37 +9797,152 @@ function fijarEstaSemanaDeposito() {
       }
     }
 
-    function cargarArqueoSemanaActual() {
+    const ARQUEO_CAMPOS_IDS = ['b2000','b1000','b500','b200','b100','b50','m25','m10','m5','m1'];
+    const ARQUEO_DEBOUNCE_MS = 1200;
+    const arqueoCamposSuciosPorClave = {};
+    const arqueoUltimaEdicionMsPorClave = {};
+    const arqueoOpsPropiasPorClave = {};
+    let ultimoSyncArqueoPropioMs = 0;
+
+    function obtenerClaveArqueoActual() {
       const zonaStr = zonaActiva === 'todas' ? 'general' : zonaActiva;
-      const clave = `${zonaStr}_${document.getElementById('depositoFechaDesde').value}_${document.getElementById('depositoFechaHasta').value}`;
-      const guardado = arqueosSemanalesGuardados[clave] || {};
-      ['b2000','b1000','b500','b200','b100','b50','m25','m10','m5','m1'].forEach(id => {
+      const desdeVal = document.getElementById('depositoFechaDesde')?.value || '';
+      const hastaVal = document.getElementById('depositoFechaHasta')?.value || '';
+      return `${zonaStr}_${desdeVal}_${hastaVal}`;
+    }
+
+    function marcarCampoArqueoSucio(clave, fieldId) {
+      if (!clave) return;
+      if (!arqueoCamposSuciosPorClave[clave]) arqueoCamposSuciosPorClave[clave] = new Set();
+      if (fieldId) {
+        arqueoCamposSuciosPorClave[clave].add(fieldId);
+      } else {
+        ARQUEO_CAMPOS_IDS.forEach(id => arqueoCamposSuciosPorClave[clave].add(id));
+      }
+      arqueoUltimaEdicionMsPorClave[clave] = Date.now();
+    }
+
+    function tieneEdicionLocalPendienteArqueo(clave) {
+      if (!clave) return false;
+      if (debounceTimerArqueo && clave === obtenerClaveArqueoActual()) return true;
+      const sucios = arqueoCamposSuciosPorClave[clave];
+      return Boolean(sucios && sucios.size > 0);
+    }
+
+    function estaCampoArqueoProtegido(clave, fieldId) {
+      const el = document.getElementById(fieldId);
+      if (el && document.activeElement === el && clave === obtenerClaveArqueoActual()) {
+        return true;
+      }
+      if (debounceTimerArqueo && clave === obtenerClaveArqueoActual()) {
+        const sucios = arqueoCamposSuciosPorClave[clave];
+        if (sucios && sucios.has(fieldId)) return true;
+      }
+      const sucios = arqueoCamposSuciosPorClave[clave];
+      if (sucios && sucios.has(fieldId)) return true;
+      return false;
+    }
+
+    function registrarArqueoSincronizadoLocal(clave, idOperacion, opTsIso) {
+      ultimoSyncArqueoPropioMs = Date.now();
+      if (!clave) return;
+      if (!arqueoOpsPropiasPorClave[clave]) arqueoOpsPropiasPorClave[clave] = new Set();
+      if (idOperacion) arqueoOpsPropiasPorClave[clave].add(String(idOperacion));
+      const ultimaEd = arqueoUltimaEdicionMsPorClave[clave] || 0;
+      const opMs = opTsIso ? Date.parse(opTsIso) : Date.now();
+      // Solo limpiar marcas sucias si el usuario NO siguió editando después de que esta operación fue creada
+      if (!debounceTimerArqueo && (!ultimaEd || ultimaEd <= (opMs + 50))) {
+        delete arqueoCamposSuciosPorClave[clave];
+      }
+    }
+
+    function esIdOperacionArqueoPropia(clave, idOp) {
+      if (!clave || !idOp) return false;
+      const setOps = arqueoOpsPropiasPorClave[clave];
+      return Boolean(setOps && setOps.has(String(idOp)));
+    }
+
+    function esEcoPropioArqueoReciente() {
+      return (Date.now() - ultimoSyncArqueoPropioMs) < 3500;
+    }
+
+    function guardarArqueoSoloLocal() {
+      const clave = obtenerClaveArqueoActual();
+      const previo = arqueosSemanalesGuardados[clave] || {};
+      const conteo = {
+        _versionBase: Number(previo._versionBase) || 0
+      };
+      ARQUEO_CAMPOS_IDS.forEach(id => {
         const el = document.getElementById(id);
-        if(el) el.value = guardado[id] || '';
+        conteo[id] = el ? el.value : '';
+      });
+      arqueosSemanalesGuardados[clave] = conteo;
+      try {
+        localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados));
+      } catch (_) {}
+      return { clave, conteo };
+    }
+
+    function cargarArqueoSemanaActual() {
+      const clave = obtenerClaveArqueoActual();
+      const guardado = arqueosSemanalesGuardados[clave] || {};
+      ARQUEO_CAMPOS_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (estaCampoArqueoProtegido(clave, id)) return;
+        const nuevoVal = guardado[id] !== undefined && guardado[id] !== null ? String(guardado[id]) : '';
+        if (el.value !== nuevoVal) {
+          el.value = nuevoVal;
+        }
       });
       calcularArqueoFisico();
     }
 
-    function alModificarArqueo() {
+    function alModificarArqueo(fieldId = null) {
+      const clave = obtenerClaveArqueoActual();
+      marcarCampoArqueoSucio(clave, fieldId);
+      guardarArqueoSoloLocal();
       calcularArqueoFisico();
       clearTimeout(debounceTimerArqueo);
-      debounceTimerArqueo = setTimeout(() => { guardarArqueoSemanaActual(false); }, 700);
+      debounceTimerArqueo = setTimeout(() => {
+        debounceTimerArqueo = null;
+        guardarArqueoSemanaActual(false);
+      }, ARQUEO_DEBOUNCE_MS);
+    }
+
+    function alSalirCampoArqueo(fieldId = null) {
+      if (debounceTimerArqueo) {
+        clearTimeout(debounceTimerArqueo);
+        debounceTimerArqueo = null;
+        guardarArqueoSemanaActual(false);
+      }
     }
 
     function limpiarArqueoFisico() {
-       ['b2000','b1000','b500','b200','b100','b50','m25','m10','m5','m1'].forEach(id => {
-          document.getElementById(id).value = '';
-       });
-       guardarArqueoSemanaActual(false);
-       calcularArqueoFisico();
+      const clave = obtenerClaveArqueoActual();
+      ARQUEO_CAMPOS_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+        marcarCampoArqueoSucio(clave, id);
+      });
+      clearTimeout(debounceTimerArqueo);
+      debounceTimerArqueo = null;
+      guardarArqueoSemanaActual(false);
+      calcularArqueoFisico();
     }
 
     async function guardarArqueoSemanaActual(alerta = false) {
+      if (debounceTimerArqueo) {
+        clearTimeout(debounceTimerArqueo);
+        debounceTimerArqueo = null;
+      }
       const zonaStr = zonaActiva === 'todas' ? 'general' : zonaActiva;
       const desdeVal = document.getElementById('depositoFechaDesde').value;
       const hastaVal = document.getElementById('depositoFechaHasta').value;
       const clave = `${zonaStr}_${desdeVal}_${hastaVal}`;
-      const conteo = {};
+      const previo = arqueosSemanalesGuardados[clave] || {};
+      const versionBaseConservada = Number(previo._versionBase) || 0;
+      const conteo = { _versionBase: versionBaseConservada };
       const billetesObj = {};
       const monedasObj = {};
       let totalFis = 0;
@@ -9661,10 +9968,14 @@ function fijarEstaSemanaDeposito() {
       });
 
       arqueosSemanalesGuardados[clave] = conteo;
-      localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados));
+      try {
+        localStorage.setItem('pb_arqueos_local', JSON.stringify(arqueosSemanalesGuardados));
+      } catch (_) {}
 
       if (usuarioActual && usuarioActual.id && (zonaStr === 'cibao' || zonaStr === 'sur') && desdeVal && hastaVal) {
         const idOpArq = generarIdOperacion();
+        if (!arqueoOpsPropiasPorClave[clave]) arqueoOpsPropiasPorClave[clave] = new Set();
+        arqueoOpsPropiasPorClave[clave].add(String(idOpArq));
         await encolarOperacionOffline({
           idOperacion: idOpArq,
           tipo: 'GUARDAR_ARQUEO_SEMANAL',
@@ -9679,7 +9990,7 @@ function fijarEstaSemanaDeposito() {
             arqueo_monedas: monedasObj,
             total_fisico_contado: totalFis,
             diferencia: totalFis - totalNetoDepositoCalculado,
-            version_esperada: Number(conteo._versionBase) || 0
+            version_esperada: versionBaseConservada
           }
         });
         programarReintentoSync(400);
@@ -10001,6 +10312,521 @@ function fijarEstaSemanaDeposito() {
       }
     }
 
+    // ==========================================
+    // GESTIÓN DE ESTABLECIMIENTOS EXISTENTES, INFO ADICIONAL Y FOTOGRAFÍAS DE MÁQUINAS
+    // ==========================================
+    const CLAVE_META_FOTOS_CLIENTES = 'pb_clientes_fotos_v1';
+    const cliFotoUrlCache = new Map();
+    let clienteExistenteSeleccionadoRutas = null;
+    let fotoPendienteNuevoCliente = null;
+    let visorFotoMaquinaClienteIdActual = null;
+    let visorFotoMaquinaZoom = 1;
+
+    function leerMapaMetaFotosClientes() {
+      try {
+        const raw = localStorage.getItem(CLAVE_META_FOTOS_CLIENTES);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function obtenerMetaFotoClienteLocal(clienteId) {
+      if (!clienteId) return null;
+      const mapa = leerMapaMetaFotosClientes();
+      return mapa[String(clienteId)] || null;
+    }
+
+    function guardarMetaFotoClienteLocal(clienteId, patch) {
+      if (!clienteId) return;
+      const mapa = leerMapaMetaFotosClientes();
+      mapa[String(clienteId)] = {
+        ...(mapa[String(clienteId)] || {}),
+        ...(patch || {})
+      };
+      try { localStorage.setItem(CLAVE_META_FOTOS_CLIENTES, JSON.stringify(mapa)); } catch (_) {}
+    }
+
+    async function generarFotoMaquinaOptimizada(file, maxDim = 1600, quality = 0.88) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer la fotografía.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Imagen no válida.'));
+          img.onload = () => {
+            const w = img.naturalWidth || img.width || 1;
+            const h = img.naturalHeight || img.height || 1;
+            const scale = Math.min(1, maxDim / Math.max(w, h));
+            const cw = Math.max(1, Math.round(w * scale));
+            const ch = Math.max(1, Math.round(h * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, cw, ch);
+
+            const fallbackJpeg = () => {
+              canvas.toBlob((jpgBlob) => {
+                if (!jpgBlob) { reject(new Error('No se pudo procesar la fotografía.')); return; }
+                resolve({ blob: jpgBlob, ext: 'jpg', mime: 'image/jpeg', width: cw, height: ch, previewUrl: URL.createObjectURL(jpgBlob) });
+              }, 'image/jpeg', quality);
+            };
+
+            canvas.toBlob((webpBlob) => {
+              if (webpBlob && webpBlob.type === 'image/webp' && webpBlob.size > 0) {
+                resolve({ blob: webpBlob, ext: 'webp', mime: 'image/webp', width: cw, height: ch, previewUrl: URL.createObjectURL(webpBlob) });
+              } else {
+                fallbackJpeg();
+              }
+            }, 'image/webp', quality);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function guardarFotoMaquinaBlobLocal(clave, blob, meta = {}) {
+      if (!clave || !(blob instanceof Blob)) return false;
+      try {
+        await idbPut('clientes_fotos_blobs', {
+          clave: String(clave),
+          blob,
+          ext: meta.ext || (blob.type === 'image/webp' ? 'webp' : 'jpg'),
+          mime: meta.mime || blob.type || 'image/jpeg',
+          creadoEn: new Date().toISOString()
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function obtenerFotoMaquinaBlobLocal(clave) {
+      if (!clave) return null;
+      try {
+        const reg = await idbGet('clientes_fotos_blobs', String(clave));
+        return (reg && reg.blob instanceof Blob) ? reg : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function eliminarFotoMaquinaBlobLocal(clave) {
+      if (!clave) return;
+      try { await idbDelete('clientes_fotos_blobs', String(clave)); } catch (_) {}
+    }
+
+    async function subirFotoMaquinaASupabase(clienteId, zonaId, blob, ext = 'webp', mime = 'image/webp') {
+      if (!clienteId || !(blob instanceof Blob) || !navigator.onLine) return null;
+      const safeExt = (ext || 'webp').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'webp';
+      const path = `maquinas-clientes/${zonaId || 'cibao'}/cliente_${String(clienteId)}_${Date.now()}.${safeExt}`;
+      try {
+        const { error } = await ejecutarConTimeout(
+          () => sbClient.storage.from(BUCKET_FACTURAS_PB).upload(path, blob, { contentType: mime || 'image/webp', upsert: true }),
+          15000
+        );
+        if (error) return null;
+        return path;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function vincularFotoMaquinaEnBd(clienteId, pathOrNull, etiqueta = null) {
+      if (!clienteId || String(clienteId).startsWith('op_')) return false;
+      guardarMetaFotoClienteLocal(clienteId, {
+        foto_maquina_path: pathOrNull,
+        ...(etiqueta !== null ? { etiqueta_maquina: etiqueta } : {})
+      });
+      if (!navigator.onLine) return false;
+      try {
+        const patch = { foto_maquina_path: pathOrNull };
+        if (etiqueta !== null) patch.etiqueta_maquina = etiqueta;
+        const { error } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').update(patch).eq('id', clienteId), 10000);
+        if (error && /foto_maquina_path|etiqueta_maquina/i.test(String(error.message || ''))) {
+          return true; // Respaldo local activo mientras se agrega la columna opcional en Supabase
+        }
+        return !error;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function sincronizarFotoPendienteMaquina(claveBlob, clienteIdReal, zonaId, etiqueta = '') {
+      const reg = await obtenerFotoMaquinaBlobLocal(claveBlob);
+      if (!reg || !reg.blob) return true;
+      const pathSubido = await subirFotoMaquinaASupabase(clienteIdReal, zonaId, reg.blob, reg.ext, reg.mime);
+      if (!pathSubido) return false;
+      const okLink = await vincularFotoMaquinaEnBd(clienteIdReal, pathSubido, etiqueta || null);
+      if (!okLink) return false;
+      await eliminarFotoMaquinaBlobLocal(claveBlob);
+      return true;
+    }
+
+    function obtenerEstablecimientosUnicosParaRutas() {
+      const rutaSel = document.getElementById('selectRutaParaCliente')?.value || '';
+      const rutaNorm = normalizarTextoBusqueda(rutaSel);
+      const mapa = new Map();
+      (catalogoClientes || []).forEach(c => {
+        if (!c || !c.nombre) return;
+        const clave = `${normalizarTextoBusqueda(c.ruta)}__${normalizarTextoBusqueda(c.nombre)}`;
+        if (!mapa.has(clave)) {
+          mapa.set(clave, {
+            nombre: c.nombre,
+            ruta: c.ruta,
+            zona_id: c.zona_id,
+            direccion: c.direccion || '',
+            sector: c.sector || '',
+            provincia: c.provincia || '',
+            representante: c.representante || '',
+            telefono: c.telefono || '',
+            codigo_cliente: c.codigo_cliente || '',
+            latitud: c.latitud ?? null,
+            longitud: c.longitud ?? null,
+            enRutaActual: normalizarTextoBusqueda(c.ruta) === rutaNorm,
+            maquinasCount: 1
+          });
+        } else {
+          const ex = mapa.get(clave);
+          ex.maquinasCount += 1;
+          if (!ex.direccion && c.direccion) ex.direccion = c.direccion;
+          if (!ex.sector && c.sector) ex.sector = c.sector;
+          if (!ex.provincia && c.provincia) ex.provincia = c.provincia;
+          if (!ex.representante && c.representante) ex.representante = c.representante;
+          if (!ex.telefono && c.telefono) ex.telefono = c.telefono;
+          if (!ex.codigo_cliente && c.codigo_cliente) ex.codigo_cliente = c.codigo_cliente;
+        }
+      });
+      return Array.from(mapa.values()).sort((a, b) => {
+        if (a.enRutaActual !== b.enRutaActual) return a.enRutaActual ? -1 : 1;
+        return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+      });
+    }
+
+    function abrirDropdownClienteExistenteRutas() {
+      filtrarDropdownClienteExistenteRutas();
+      const dd = document.getElementById('dropdownClienteExistenteRutas');
+      if (dd) dd.classList.remove('hidden');
+    }
+
+    function filtrarDropdownClienteExistenteRutas() {
+      const dd = document.getElementById('dropdownClienteExistenteRutas');
+      const inp = document.getElementById('buscadorClienteExistenteRutas');
+      if (!dd || !inp) return;
+      const q = normalizarTextoBusqueda(inp.value);
+      const lista = obtenerEstablecimientosUnicosParaRutas().filter(est =>
+        !q || normalizarTextoBusqueda(est.nombre).includes(q) || normalizarTextoBusqueda(est.ruta).includes(q)
+      ).slice(0, 40);
+
+      if (lista.length === 0) {
+        dd.innerHTML = '<div class="p-3 text-xs text-slate-400 text-center">No se encontraron establecimientos registrados.</div>';
+        return;
+      }
+      dd.innerHTML = lista.map((est, idx) => `
+        <button type="button" onpointerdown="event.preventDefault()" onclick="seleccionarClienteExistenteRutas('${escaparHtmlCliente(est.ruta)}', '${escaparHtmlCliente(est.nombre)}')" class="w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between gap-2 text-xs cursor-pointer">
+          <div class="min-w-0">
+            <strong class="text-slate-800 block truncate">${escaparHtmlCliente(est.nombre)}</strong>
+            <span class="text-[10px] text-slate-500">${escaparHtmlCliente(est.ruta)}${est.sector ? ' · ' + escaparHtmlCliente(est.sector) : ''}</span>
+          </div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 shrink-0">${est.maquinasCount} máq.</span>
+        </button>
+      `).join('');
+    }
+
+    function seleccionarClienteExistenteRutas(rutaEst, nombreEst) {
+      const est = obtenerEstablecimientosUnicosParaRutas().find(
+        x => normalizarTextoBusqueda(x.ruta) === normalizarTextoBusqueda(rutaEst) && normalizarTextoBusqueda(x.nombre) === normalizarTextoBusqueda(nombreEst)
+      );
+      if (!est) return;
+      clienteExistenteSeleccionadoRutas = est;
+      const selRuta = document.getElementById('selectRutaParaCliente');
+      if (selRuta && Array.from(selRuta.options).some(o => o.value === est.ruta)) {
+        selRuta.value = est.ruta;
+        renderizarListaClientesConfig();
+      }
+      document.getElementById('nuevoClienteNombre').value = est.nombre;
+      document.getElementById('nuevoClienteNombre').readOnly = true;
+      document.getElementById('nuevoClienteNombre').classList.add('bg-blue-50/60');
+      document.getElementById('buscadorClienteExistenteRutas').value = est.nombre;
+      if (document.getElementById('nuevoClienteDireccion')) document.getElementById('nuevoClienteDireccion').value = est.direccion || '';
+      if (document.getElementById('nuevoClienteSector')) document.getElementById('nuevoClienteSector').value = est.sector || '';
+      if (document.getElementById('nuevoClienteProvincia')) document.getElementById('nuevoClienteProvincia').value = est.provincia || '';
+      if (document.getElementById('nuevoClienteRepresentante')) document.getElementById('nuevoClienteRepresentante').value = est.representante || '';
+      if (document.getElementById('nuevoClienteTelefono')) document.getElementById('nuevoClienteTelefono').value = est.telefono || '';
+      if (document.getElementById('nuevoClienteCodigoOficial')) document.getElementById('nuevoClienteCodigoOficial').value = est.codigo_cliente || '';
+
+      const badge = document.getElementById('badgeClienteExistenteSeleccionado');
+      if (badge) {
+        badge.textContent = `✓ Agregando máquina a establecimiento existente: ${est.nombre} (${est.maquinasCount} máq. actual${est.maquinasCount === 1 ? '' : 'es'})`;
+        badge.classList.remove('hidden');
+      }
+      const btnLimpiar = document.getElementById('btnLimpiarClienteExistenteRutas');
+      if (btnLimpiar) btnLimpiar.classList.remove('hidden');
+      const dd = document.getElementById('dropdownClienteExistenteRutas');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function limpiarSeleccionClienteExistenteRutas() {
+      clienteExistenteSeleccionadoRutas = null;
+      const inpNom = document.getElementById('nuevoClienteNombre');
+      if (inpNom) {
+        inpNom.readOnly = false;
+        inpNom.classList.remove('bg-blue-50/60');
+        inpNom.value = '';
+      }
+      const inpBusq = document.getElementById('buscadorClienteExistenteRutas');
+      if (inpBusq) inpBusq.value = '';
+      ['nuevoClienteDireccion','nuevoClienteSector','nuevoClienteProvincia','nuevoClienteRepresentante','nuevoClienteTelefono','nuevoClienteCodigoOficial','nuevoClienteEtiquetaMaquina'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const badge = document.getElementById('badgeClienteExistenteSeleccionado');
+      if (badge) badge.classList.add('hidden');
+      const btnLimpiar = document.getElementById('btnLimpiarClienteExistenteRutas');
+      if (btnLimpiar) btnLimpiar.classList.add('hidden');
+    }
+
+    function alEscribirNombreNuevoCliente() {
+      if (clienteExistenteSeleccionadoRutas) return;
+    }
+
+    async function alSeleccionarFotoNuevoCliente(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      try {
+        mostrarMensaje("Optimizando fotografía de la máquina...", "⏳", 2000);
+        const opt = await generarFotoMaquinaOptimizada(file, 1600, 0.88);
+        if (fotoPendienteNuevoCliente && fotoPendienteNuevoCliente.previewUrl) {
+          try { URL.revokeObjectURL(fotoPendienteNuevoCliente.previewUrl); } catch (_) {}
+        }
+        fotoPendienteNuevoCliente = opt;
+        document.getElementById('placeholderFotoNuevoCliente')?.classList.add('hidden');
+        document.getElementById('previewFotoNuevoClienteWrap')?.classList.remove('hidden');
+        document.getElementById('btnQuitarFotoNuevoCliente')?.classList.remove('hidden');
+        const imgPrev = document.getElementById('previewFotoNuevoClienteImg');
+        if (imgPrev) imgPrev.src = opt.previewUrl;
+        const lblInfo = document.getElementById('previewFotoNuevoClienteInfo');
+        if (lblInfo) lblInfo.textContent = `${opt.width}×${opt.height}px · ${(opt.blob.size / 1024).toFixed(0)} KB (${opt.ext.toUpperCase()})`;
+      } catch (err) {
+        mostrarMensaje("No se pudo procesar la fotografía: " + (err.message || err), "❌", 3500);
+      } finally {
+        if (input) input.value = '';
+      }
+    }
+
+    function limpiarFotoNuevoCliente() {
+      if (fotoPendienteNuevoCliente && fotoPendienteNuevoCliente.previewUrl) {
+        try { URL.revokeObjectURL(fotoPendienteNuevoCliente.previewUrl); } catch (_) {}
+      }
+      fotoPendienteNuevoCliente = null;
+      document.getElementById('placeholderFotoNuevoCliente')?.classList.remove('hidden');
+      document.getElementById('previewFotoNuevoClienteWrap')?.classList.add('hidden');
+      document.getElementById('btnQuitarFotoNuevoCliente')?.classList.add('hidden');
+    }
+
+    async function abrirVisorFotoMaquina(clienteId) {
+      const cli = catalogoClientes.find(c => String(c.id) === String(clienteId));
+      if (!cli) {
+        mostrarMensaje("No se encontró la máquina seleccionada.", "⚠️", 2500);
+        return;
+      }
+      visorFotoMaquinaClienteIdActual = cli.id;
+      visorFotoMaquinaZoom = 1;
+      resetZoomVisorFotoMaquina();
+
+      const titulo = document.getElementById('visorFotoMaquinaTitulo');
+      const sub = document.getElementById('visorFotoMaquinaSubtitulo');
+      const etq = cli.etiqueta_maquina ? ` – ${cli.etiqueta_maquina}` : '';
+      if (titulo) titulo.textContent = `📷 ${cli.nombre}`;
+      if (sub) sub.textContent = `${cli.concepto}${etq} · ${cli.ruta} (#${cli.id})`;
+
+      // Tabs para cambiar entre máquinas del mismo establecimiento
+      const tabsCont = document.getElementById('visorFotoMaquinaTabs');
+      const mismasMaq = catalogoClientes.filter(m =>
+        normalizarTextoBusqueda(m.ruta) === normalizarTextoBusqueda(cli.ruta) &&
+        normalizarTextoBusqueda(m.nombre) === normalizarTextoBusqueda(cli.nombre)
+      );
+      if (tabsCont) {
+        if (mismasMaq.length > 1) {
+          tabsCont.classList.remove('hidden');
+          tabsCont.innerHTML = mismasMaq.map(m => {
+            const active = String(m.id) === String(cli.id);
+            const labelM = `${m.concepto}${m.etiqueta_maquina ? ' – ' + m.etiqueta_maquina : ''}`;
+            return `<button type="button" onclick="abrirVisorFotoMaquina('${escaparHtmlCliente(String(m.id))}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${active ? 'bg-blue-900 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-300 hover:bg-blue-50'}">${escaparHtmlCliente(labelM)}</button>`;
+          }).join('');
+        } else {
+          tabsCont.classList.add('hidden');
+          tabsCont.innerHTML = '';
+        }
+      }
+
+      // Permisos de edición de foto
+      const puedeGestionarFoto = esSuperAdmin || tienePermiso('editar', cli.zona_id) || tienePermiso('crear', cli.zona_id);
+      const puedeQuitarFoto = esSuperAdmin || tienePermiso('editar', cli.zona_id);
+      const accionesDiv = document.getElementById('visorFotoMaquinaAccionesEdicion');
+      if (accionesDiv) accionesDiv.classList.toggle('hidden', !puedeGestionarFoto);
+
+      const imgEl = document.getElementById('visorFotoMaquinaImg');
+      const vacioEl = document.getElementById('visorFotoMaquinaVacio');
+      const cargandoEl = document.getElementById('visorFotoMaquinaCargando');
+      const btnDel = document.getElementById('btnEliminarFotoVisorMaquina');
+
+      imgEl.classList.add('hidden');
+      vacioEl.classList.add('hidden');
+      cargandoEl.classList.remove('hidden');
+      if (btnDel) btnDel.classList.add('hidden');
+
+      document.getElementById('modalVisorFotoMaquina').classList.remove('hidden');
+
+      // 1. Intentar Blob local en IndexedDB primero (si está pendiente offline)
+      let urlMostrar = '';
+      const blobLoc = await obtenerFotoMaquinaBlobLocal(cli.id);
+      if (blobLoc && blobLoc.blob) {
+        urlMostrar = URL.createObjectURL(blobLoc.blob);
+      } else if (cli.foto_maquina_path) {
+        const path = cli.foto_maquina_path;
+        const cached = cliFotoUrlCache.get(path);
+        if (cached && cached.exp > Date.now()) {
+          urlMostrar = cached.url;
+        } else if (navigator.onLine) {
+          try {
+            const { data: signed, error } = await ejecutarConTimeout(
+              () => sbClient.storage.from(BUCKET_FACTURAS_PB).createSignedUrl(path, 3600),
+              10000
+            );
+            if (!error && signed && signed.signedUrl) {
+              urlMostrar = signed.signedUrl;
+              cliFotoUrlCache.set(path, { url: urlMostrar, exp: Date.now() + 50 * 60 * 1000 });
+            }
+          } catch (_) {}
+        }
+      }
+
+      cargandoEl.classList.add('hidden');
+      if (urlMostrar) {
+        imgEl.src = urlMostrar;
+        imgEl.classList.remove('hidden');
+        if (btnDel && puedeQuitarFoto) btnDel.classList.remove('hidden');
+      } else {
+        vacioEl.classList.remove('hidden');
+      }
+    }
+
+    function cerrarVisorFotoMaquina() {
+      document.getElementById('modalVisorFotoMaquina')?.classList.add('hidden');
+      visorFotoMaquinaClienteIdActual = null;
+    }
+
+    function ajustarZoomVisorFotoMaquina(delta) {
+      visorFotoMaquinaZoom = Math.min(3, Math.max(0.5, Number((visorFotoMaquinaZoom + delta).toFixed(2))));
+      const img = document.getElementById('visorFotoMaquinaImg');
+      const lbl = document.getElementById('visorFotoMaquinaZoomLbl');
+      if (img) img.style.transform = `scale(${visorFotoMaquinaZoom})`;
+      if (lbl) lbl.textContent = `${Math.round(visorFotoMaquinaZoom * 100)}%`;
+    }
+
+    function resetZoomVisorFotoMaquina() {
+      visorFotoMaquinaZoom = 1;
+      const img = document.getElementById('visorFotoMaquinaImg');
+      const lbl = document.getElementById('visorFotoMaquinaZoomLbl');
+      if (img) img.style.transform = 'scale(1)';
+      if (lbl) lbl.textContent = '100%';
+    }
+
+    async function alSeleccionarFotoDesdeVisorMaquina(input) {
+      const file = input && input.files && input.files[0];
+      const cliId = visorFotoMaquinaClienteIdActual;
+      if (!file || !cliId) return;
+      const cli = catalogoClientes.find(c => String(c.id) === String(cliId));
+      if (!cli) return;
+
+      if (!esSuperAdmin && !tienePermiso('editar', cli.zona_id) && !tienePermiso('crear', cli.zona_id)) {
+        mostrarMensaje("No tienes permiso para modificar fotografías en esta zona.", "⛔", 3500);
+        return;
+      }
+
+      try {
+        mostrarMensaje("Procesando y guardando fotografía...", "⏳", 2500);
+        const opt = await generarFotoMaquinaOptimizada(file, 1600, 0.88);
+        const pathAnterior = cli.foto_maquina_path || null;
+
+        if (navigator.onLine && !String(cli.id).startsWith('op_')) {
+          const nuevoPath = await subirFotoMaquinaASupabase(cli.id, cli.zona_id, opt.blob, opt.ext, opt.mime);
+          if (nuevoPath) {
+            await vincularFotoMaquinaEnBd(cli.id, nuevoPath, cli.etiqueta_maquina || null);
+            if (pathAnterior && pathAnterior !== nuevoPath) {
+              cliFotoUrlCache.delete(pathAnterior);
+              try { await sbClient.storage.from(BUCKET_FACTURAS_PB).remove([pathAnterior]); } catch (_) {}
+            }
+            cli.foto_maquina_path = nuevoPath;
+            cliFotoUrlCache.set(nuevoPath, { url: opt.previewUrl, exp: Date.now() + 50 * 60 * 1000 });
+            guardarSnapshotOfflineLocal();
+            renderizarListaClientesConfig();
+            if (!document.getElementById('vistaClientesGeneral')?.classList.contains('seccion-oculta')) {
+              renderizarListaGlobalClientes();
+            }
+            abrirVisorFotoMaquina(cli.id);
+            mostrarMensaje("Fotografía de la máquina guardada.", "✅", 2500);
+            return;
+          }
+        }
+
+        // Respaldo offline en IndexedDB
+        const idOpFoto = generarIdOperacion();
+        await guardarFotoMaquinaBlobLocal(idOpFoto, opt.blob, opt);
+        await guardarFotoMaquinaBlobLocal(cli.id, opt.blob, opt);
+        await encolarOperacionOffline({
+          idOperacion: idOpFoto,
+          tipo: 'ACTUALIZAR_FOTO_MAQUINA',
+          ownerUserId: usuarioActual.id,
+          ownerEmail: usuarioActual.email || window.nombreMostrar,
+          zonaId: cli.zona_id || zonaActiva,
+          payload: {
+            cliente_id: cli.id,
+            zona_id: cli.zona_id || zonaActiva,
+            etiqueta_maquina: cli.etiqueta_maquina || ''
+          }
+        });
+        abrirVisorFotoMaquina(cli.id);
+        mostrarMensaje("Sin señal: fotografía guardada localmente para sincronizar luego.", "💾", 3500);
+      } catch (err) {
+        mostrarMensaje("Error al guardar fotografía: " + (err.message || err), "❌", 3500);
+      } finally {
+        if (input) input.value = '';
+      }
+    }
+
+    async function eliminarFotoMaquinaDesdeVisor() {
+      const cliId = visorFotoMaquinaClienteIdActual;
+      const cli = catalogoClientes.find(c => String(c.id) === String(cliId));
+      if (!cli) return;
+      if (!esSuperAdmin && !tienePermiso('editar', cli.zona_id)) {
+        mostrarMensaje("No tienes permiso para eliminar fotografías.", "⛔", 3500);
+        return;
+      }
+      const ok = await pedirConfirmacion("¿Deseas quitar la fotografía de esta máquina?", "QUITAR FOTOGRAFÍA", "🗑️");
+      if (!ok) return;
+
+      const pathAnt = cli.foto_maquina_path;
+      await vincularFotoMaquinaEnBd(cli.id, null, null);
+      await eliminarFotoMaquinaBlobLocal(cli.id);
+      if (pathAnt && navigator.onLine) {
+        cliFotoUrlCache.delete(pathAnt);
+        try { await sbClient.storage.from(BUCKET_FACTURAS_PB).remove([pathAnt]); } catch (_) {}
+      }
+      cli.foto_maquina_path = null;
+      guardarSnapshotOfflineLocal();
+      renderizarListaClientesConfig();
+      if (!document.getElementById('vistaClientesGeneral')?.classList.contains('seccion-oculta')) {
+        renderizarListaGlobalClientes();
+      }
+      abrirVisorFotoMaquina(cli.id);
+      mostrarMensaje("Fotografía eliminada.", "✅", 2500);
+    }
+
     async function agregarClienteCatalogo(e) {
       e.preventDefault();
       const zonaDestinoCheck = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
@@ -10013,6 +10839,14 @@ function fijarEstaSemanaDeposito() {
       const concepto = document.getElementById('nuevoClienteConcepto').value;
       const porcVal = document.getElementById('nuevoClientePorcentaje').value;
       const porcentaje = porcVal === '' ? 25 : Number(porcVal);
+      const etiquetaMaquina = (document.getElementById('nuevoClienteEtiquetaMaquina')?.value || '').trim();
+      const direccion = (document.getElementById('nuevoClienteDireccion')?.value || '').trim();
+      const sector = (document.getElementById('nuevoClienteSector')?.value || '').trim();
+      const provincia = (document.getElementById('nuevoClienteProvincia')?.value || '').trim();
+      const representante = (document.getElementById('nuevoClienteRepresentante')?.value || '').trim();
+      const telefono = (document.getElementById('nuevoClienteTelefono')?.value || '').trim();
+      const codigoOficial = (document.getElementById('nuevoClienteCodigoOficial')?.value || '').trim() || null;
+
       const esDulces = concepto === 'Dulces';
       const cubosGrandes = esDulces ? leerEnteroCuboInput('nuevoClienteCubosGrandes') : null;
       if (esDulces && cubosGrandes === 'INVALID') {
@@ -10024,6 +10858,7 @@ function fijarEstaSemanaDeposito() {
         mostrarMensaje("La cantidad de cubos pequeños debe ser un número entero igual o mayor que 0.", "⚠️", 3500);
         return;
       }
+
       const zonaDestino = (zonaActiva === 'todas' || zonaActiva === 'personal') ? 'cibao' : zonaActiva;
       const payloadCliente = {
         zona_id: zonaDestino,
@@ -10033,18 +10868,54 @@ function fijarEstaSemanaDeposito() {
         porcentaje: porcentaje,
         cubos_grandes: cubosGrandes,
         cubos_pequenos: cubosPequenos,
+        direccion,
+        sector,
+        provincia,
+        representante,
+        telefono,
+        codigo_cliente: codigoOficial,
+        etiqueta_maquina: etiquetaMaquina || null,
         creado_por: usuarioActual.id,
         creado_por_email: window.nombreMostrar
       };
 
+      const fotoCopia = fotoPendienteNuevoCliente ? { ...fotoPendienteNuevoCliente } : null;
+      const idOpCli = generarIdOperacion();
+      if (fotoCopia && fotoCopia.blob) {
+        await guardarFotoMaquinaBlobLocal(idOpCli, fotoCopia.blob, fotoCopia);
+      }
+
       let clienteGuardadoDirecto = false;
+      let nuevoClienteIdSrv = null;
+
       if (navigator.onLine) {
         try {
-          const { error } = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadCliente), 10000);
-          if (!error) {
+          let resIns = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadCliente).select('id').maybeSingle(), 10000);
+          if (resIns.error && /etiqueta_maquina|foto_maquina_path|codigo_cliente/i.test(String(resIns.error.message || ''))) {
+            const payloadMin = limpiarCamposOpcionalesPayload(payloadCliente, ['etiqueta_maquina', 'foto_maquina_path']);
+            resIns = await ejecutarConTimeout(() => sbClient.from('pb_clientes').insert(payloadMin).select('id').maybeSingle(), 10000);
+          }
+          if (!resIns.error) {
             clienteGuardadoDirecto = true;
+            nuevoClienteIdSrv = resIns.data && resIns.data.id ? resIns.data.id : null;
+            if (nuevoClienteIdSrv) {
+              if (etiquetaMaquina) guardarMetaFotoClienteLocal(nuevoClienteIdSrv, { etiqueta_maquina: etiquetaMaquina });
+              if (fotoCopia && fotoCopia.blob) {
+                const okFoto = await sincronizarFotoPendienteMaquina(idOpCli, nuevoClienteIdSrv, zonaDestino, etiquetaMaquina);
+                if (!okFoto) {
+                  await encolarOperacionOffline({
+                    idOperacion: idOpCli,
+                    tipo: 'ACTUALIZAR_FOTO_MAQUINA',
+                    ownerUserId: usuarioActual.id,
+                    ownerEmail: usuarioActual.email || window.nombreMostrar,
+                    zonaId: zonaDestino,
+                    payload: { cliente_id: nuevoClienteIdSrv, zona_id: zonaDestino, etiqueta_maquina: etiquetaMaquina }
+                  });
+                }
+              }
+            }
           } else {
-            mostrarMensaje("Error: " + error.message, "❌");
+            mostrarMensaje("Error: " + resIns.error.message, "❌");
             return;
           }
         } catch (_) {
@@ -10053,7 +10924,6 @@ function fijarEstaSemanaDeposito() {
       }
 
       if (!clienteGuardadoDirecto) {
-        const idOpCli = generarIdOperacion();
         await encolarOperacionOffline({
           idOperacion: idOpCli,
           tipo: 'INSERT_CLIENTE',
@@ -10069,23 +10939,27 @@ function fijarEstaSemanaDeposito() {
           concepto: concepto,
           porcentaje: porcentaje,
           zona_id: zonaDestino,
-          direccion: '', sector: '', provincia: '', representante: '', telefono: '',
+          direccion, sector, provincia, representante, telefono,
+          codigo_cliente: codigoOficial,
+          etiqueta_maquina: etiquetaMaquina,
           cubos_grandes: cubosGrandes,
           cubos_pequenos: cubosPequenos,
           pendienteSync: true
         });
-        document.getElementById('nuevoClienteNombre').value = '';
+        limpiarSeleccionClienteExistenteRutas();
+        limpiarFotoNuevoCliente();
         if (document.getElementById('nuevoClienteCubosGrandes')) document.getElementById('nuevoClienteCubosGrandes').value = '';
         if (document.getElementById('nuevoClienteCubosPequenos')) document.getElementById('nuevoClienteCubosPequenos').value = '';
         actualizarTotalCubosForm('nuevo');
         actualizarClientesSegunRuta({ preservarFormulario: true });
         renderizarListaClientesConfig();
         guardarSnapshotOfflineLocal();
-        mostrarMensaje("Sin señal estable: cliente guardado localmente para sincronizar luego.", "💾", 3500);
+        mostrarMensaje("Sin señal estable: cliente y fotografía guardados localmente para sincronizar luego.", "💾", 3500);
         return;
       }
 
-      document.getElementById('nuevoClienteNombre').value = '';
+      limpiarSeleccionClienteExistenteRutas();
+      limpiarFotoNuevoCliente();
       if (document.getElementById('nuevoClienteCubosGrandes')) document.getElementById('nuevoClienteCubosGrandes').value = '';
       if (document.getElementById('nuevoClienteCubosPequenos')) document.getElementById('nuevoClienteCubosPequenos').value = '';
       actualizarTotalCubosForm('nuevo');
@@ -10208,16 +11082,20 @@ function fijarEstaSemanaDeposito() {
           const btnDelCli = tienePermiso('eliminar', zCli)
             ? `<button onclick="eliminarClienteCatalogo(${c.id})" class="text-rose-500 font-bold text-xs">Eliminar</button>`
             : '';
-          cont.innerHTML += `<li class="p-3 flex justify-between items-center hover:bg-slate-50 border-b border-slate-100"><div><strong class="text-slate-800 text-xs block">${c.nombre}</strong>${renderizarIndicadorUltimaVisita(c.nombre, ruta)}<span class="text-[11px] text-slate-500 font-semibold block mt-0.5">${c.concepto} - ${c.porcentaje}%</span></div>${btnDelCli}</li>`;
+          const etq1 = c.etiqueta_maquina ? ` – ${escaparHtmlCliente(c.etiqueta_maquina)}` : '';
+          const btnFoto1 = `<button type="button" onclick="abrirVisorFotoMaquina('${escaparHtmlCliente(String(c.id))}')" title="${c.foto_maquina_path ? 'Ver fotografía de la máquina' : 'Agregar fotografía'}" class="text-xs px-2 py-1 rounded ${c.foto_maquina_path ? 'bg-blue-50 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-500'} hover:bg-blue-100 cursor-pointer">📷</button>`;
+          cont.innerHTML += `<li class="p-3 flex justify-between items-center gap-2 hover:bg-slate-50 border-b border-slate-100"><div><strong class="text-slate-800 text-xs block">${c.nombre}</strong>${renderizarIndicadorUltimaVisita(c.nombre, ruta)}<span class="text-[11px] text-slate-500 font-semibold block mt-0.5">${c.concepto}${etq1} - ${c.porcentaje}%</span></div><div class="flex items-center gap-2">${btnFoto1}${btnDelCli}</div></li>`;
         } else {
           const detalleMaquinasHtml = maquinas.map(m => {
             const zCli = m.zona_id || zonaActiva;
             const btnDel = tienePermiso('eliminar', zCli)
               ? `<button onclick="eliminarClienteCatalogo(${m.id})" class="text-rose-500 hover:text-rose-700 font-bold text-[11px]">Eliminar</button>`
               : '';
+            const etqM = m.etiqueta_maquina ? ` – ${escaparHtmlCliente(m.etiqueta_maquina)}` : '';
+            const btnFotoM = `<button type="button" onclick="abrirVisorFotoMaquina('${escaparHtmlCliente(String(m.id))}')" title="${m.foto_maquina_path ? 'Ver fotografía' : 'Agregar fotografía'}" class="text-[11px] px-1.5 py-0.5 rounded ${m.foto_maquina_path ? 'bg-blue-50 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-500'} hover:bg-blue-100 cursor-pointer">📷</button>`;
             return `<div class="flex justify-between items-center gap-3 py-1 border-t border-slate-100 first:border-t-0">
-              <span class="text-[11px] text-slate-600 font-semibold"><span class="font-mono text-slate-400 mr-1">#${m.id}</span>${m.concepto} - ${m.porcentaje}%</span>
-              ${btnDel}
+              <span class="text-[11px] text-slate-600 font-semibold"><span class="font-mono text-slate-400 mr-1">#${m.id}</span>${m.concepto}${etqM} - ${m.porcentaje}%</span>
+              <div class="flex items-center gap-2">${btnFotoM}${btnDel}</div>
             </div>`;
           }).join('');
           cont.innerHTML += `<li class="p-3 hover:bg-slate-50 border-b border-slate-100">
@@ -11548,7 +12426,9 @@ function cambiarPestana(p) {
                  const badgeRet = esRet
                    ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-black uppercase">Retirada${m.fecha_retiro ? ' · ' + escaparHtmlCliente(formatearFechaDMY(m.fecha_retiro)) : ''}</span>`
                    : '';
-                 return `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0">${escaparHtmlCliente(m.concepto || '-')}${badgeRet}</div>`;
+                 const etqTxt = m.etiqueta_maquina ? ` – ${escaparHtmlCliente(m.etiqueta_maquina)}` : '';
+                 const camDot = m.foto_maquina_path ? ' 📷' : '';
+                 return `<div class="leading-tight py-0.5 border-b border-slate-100 last:border-b-0"><button type="button" onclick="abrirVisorFotoMaquina('${escaparHtmlCliente(String(m.id))}')" title="Ver o gestionar fotografía de ${escaparHtmlCliente(m.concepto || 'máquina')}" class="hover:text-blue-800 hover:underline cursor-pointer uppercase font-bold">${escaparHtmlCliente(m.concepto || '-')}${etqTxt}${camDot}</button>${badgeRet}</div>`;
               }).join('');
 
               const porcHtml = maquinas.length === 1
@@ -11568,8 +12448,12 @@ function cambiarPestana(p) {
               const rutaEnc = encodeURIComponent(normalizarTextoBusqueda(c.ruta));
               const nombreEnc = encodeURIComponent(normalizarTextoBusqueda(c.nombre));
               const zonaEnc = encodeURIComponent(String(c.zona_id || zonaSel || ''));
-              const cubosHtml = tieneCubosDulces
-                 ? `<button type="button" onclick="abrirModalDetalleCubos('${rutaEnc}', '${nombreEnc}', '${zonaEnc}')" class="px-1.5 py-0.5 rounded font-black text-blue-900 hover:bg-blue-50 cursor-pointer">${totalCubosDulces}</button>`
+              const maqDulcesFoto = (grupo.todasMaquinas || []).find(m => esMaquinaDulcesCubos(m));
+              const btnFotoCubos = maqDulcesFoto
+                 ? `<button type="button" onclick="abrirVisorFotoMaquina('${escaparHtmlCliente(String(maqDulcesFoto.id))}')" title="${maqDulcesFoto.foto_maquina_path ? 'Ver fotografía de máquina de Dulces' : 'Agregar fotografía'}" class="ml-0.5 px-1 py-0.5 rounded text-[11px] ${maqDulcesFoto.foto_maquina_path ? 'text-blue-700 hover:bg-blue-50' : 'text-slate-400 hover:text-blue-700 hover:bg-slate-100'} cursor-pointer">📷</button>`
+                 : '';
+              const cubosHtml = (tieneCubosDulces || maqDulcesFoto)
+                 ? `<div class="inline-flex items-center justify-center gap-0.5">${tieneCubosDulces ? `<button type="button" onclick="abrirModalDetalleCubos('${rutaEnc}', '${nombreEnc}', '${zonaEnc}')" class="px-1.5 py-0.5 rounded font-black text-blue-900 hover:bg-blue-50 cursor-pointer">${totalCubosDulces}</button>` : ''}${btnFotoCubos}</div>`
                  : '';
 
               let ubicacionBadgeHtml = `<span class="inline-block text-[10px] font-medium text-slate-400 mt-0.5">Sin ubicación</span>`;
