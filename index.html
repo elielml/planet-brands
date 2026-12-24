@@ -13048,7 +13048,7 @@ function cambiarPestana(p) {
     async function persistirReferenciaFotoProducto(prodId, pathOrNull) {
       guardarFotoMetaInventarioLocal(prodId, pathOrNull);
       if (!navigator.onLine) return true;
-      const camposPosibles = ['imagen_path', 'foto_path'];
+      const camposPosibles = ['imagen_path'];
       for (const col of camposPosibles) {
         const upd = {};
         upd[col] = pathOrNull;
@@ -13426,7 +13426,7 @@ function cambiarPestana(p) {
         const { data, error } = await ejecutarConTimeout(
           () => sbClient
             .from('pb_inventario')
-            .select('id,nombre,codigo,categoria,unidad_medida,stock,stock_minimo,observaciones,imagen_path,foto_path,creado_por_email')
+            .select('id,nombre,codigo,categoria,unidad_medida,stock,stock_minimo,observaciones,imagen_path,creado_por_email')
             .eq('eliminado', false),
           10000
         );
