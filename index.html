@@ -1501,12 +1501,12 @@
           </div>
 
           <!-- SELECTOR DE CLIENTE EXISTENTE -->
-          <div id="contenedorSelectorClienteExistenteRutas" class="relative bg-white p-2.5 rounded-xl border border-blue-200 space-y-1.5">
+          <div id="contenedorSelectorClienteExistenteRutas" class="relative space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <label for="buscadorClienteExistenteRutas" class="text-[11px] font-black text-blue-900 uppercase">🔎 Seleccionar cliente existente</label>
+              <label for="buscadorClienteExistenteRutas" class="text-[11px] font-bold text-slate-500 uppercase block">🔎 Seleccionar cliente existente</label>
               <button type="button" id="btnLimpiarClienteExistenteRutas" onclick="limpiarSeleccionClienteExistenteRutas()" class="hidden text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">✕ Usar establecimiento nuevo</button>
             </div>
-            <input type="text" id="buscadorClienteExistenteRutas" placeholder="Buscar establecimiento registrado para agregar otra máquina..." autocomplete="off" onfocus="abrirDropdownClienteExistenteRutas()" oninput="filtrarDropdownClienteExistenteRutas()" class="w-full p-2 border rounded-lg text-xs font-bold bg-slate-50 border-slate-300 focus:bg-white focus:border-blue-600 outline-none">
+            <input type="text" id="buscadorClienteExistenteRutas" placeholder="Buscar establecimiento registrado para agregar otra máquina..." autocomplete="off" onfocus="abrirDropdownClienteExistenteRutas()" oninput="filtrarDropdownClienteExistenteRutas()" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 focus:border-blue-600 outline-none">
             <div id="dropdownClienteExistenteRutas" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-300 rounded-xl shadow-xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
             <p id="badgeClienteExistenteSeleccionado" class="hidden text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg"></p>
           </div>
@@ -1527,7 +1527,7 @@
             </div>
             <div class="sm:col-span-2">
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Identificación de la máquina (opcional)</label>
-              <input type="text" id="nuevoClienteEtiquetaMaquina" placeholder="Ej: Primer nivel, Segundo nivel, Entrada..." class="w-full p-2.5 border rounded-lg text-xs font-bold bg-white border-slate-300 outline-none">
+              <input type="text" id="nuevoClienteEtiquetaMaquina" placeholder="Ej: Primer nivel, Segundo nivel, Entrada..." class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
             </div>
             <div id="grupoNuevoClienteCubosGrandes">
               <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Cubos grandes (opcional)</label>
@@ -1541,35 +1541,31 @@
           <p id="nuevoClienteCubosTotalPreview" class="text-[11px] font-bold text-slate-500 hidden"></p>
 
           <!-- INFORMACIÓN ADICIONAL DEL CLIENTE (CERRADA INICIALMENTE) -->
-          <details id="detallesInfoAdicionalCliente" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <details id="detallesInfoAdicionalCliente" class="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
             <summary class="px-3 py-2.5 text-xs font-black uppercase text-slate-700 bg-slate-100/80 hover:bg-slate-100 cursor-pointer flex items-center justify-between select-none">
               <span>📋 Información adicional del cliente</span>
               <span class="text-[10px] font-bold text-slate-400">Opcional ▾</span>
             </summary>
-            <div class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-t border-slate-200">
+            <div class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50">
               <div class="sm:col-span-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Dirección o referencia</label>
-                <input type="text" id="nuevoClienteDireccion" placeholder="Calle, número o referencia..." class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Dirección o referencia</label>
+                <input type="text" id="nuevoClienteDireccion" placeholder="Calle, número o referencia..." class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Sector</label>
-                <input type="text" id="nuevoClienteSector" placeholder="Ej: Los Jardines" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Sector</label>
+                <input type="text" id="nuevoClienteSector" placeholder="Ej: Los Jardines" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Provincia</label>
-                <input type="text" id="nuevoClienteProvincia" placeholder="Ej: Santiago" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Provincia</label>
+                <input type="text" id="nuevoClienteProvincia" placeholder="Ej: Santiago" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Representante</label>
-                <input type="text" id="nuevoClienteRepresentante" placeholder="Nombre del encargado" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Representante</label>
+                <input type="text" id="nuevoClienteRepresentante" placeholder="Nombre del encargado" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
               </div>
               <div>
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Teléfono</label>
-                <input type="text" id="nuevoClienteTelefono" placeholder="809-000-0000" class="w-full p-2 border rounded-lg text-xs bg-slate-50 border-slate-300 focus:bg-white outline-none">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Código oficial (opcional)</label>
-                <input type="text" id="nuevoClienteCodigoOficial" placeholder="Sin asignar" class="w-full p-2 border rounded-lg text-xs font-mono bg-slate-50 border-slate-300 focus:bg-white outline-none">
+                <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Teléfono</label>
+                <input type="text" id="nuevoClienteTelefono" placeholder="809-000-0000" class="w-full p-2.5 border rounded-lg text-sm font-bold bg-white border-slate-300 outline-none">
               </div>
             </div>
           </details>
@@ -10641,7 +10637,7 @@ function fijarEstaSemanaDeposito() {
       const sub = document.getElementById('visorFotoMaquinaSubtitulo');
       const etq = cli.etiqueta_maquina ? ` – ${cli.etiqueta_maquina}` : '';
       if (titulo) titulo.textContent = `📷 ${cli.nombre}`;
-      if (sub) sub.textContent = `${cli.concepto}${etq} · ${cli.ruta} (#${cli.id})`;
+      if (sub) sub.textContent = `${cli.concepto}${etq} · ${cli.ruta}`;
 
       // Tabs para cambiar entre máquinas del mismo establecimiento
       const tabsCont = document.getElementById('visorFotoMaquinaTabs');
@@ -10845,7 +10841,7 @@ function fijarEstaSemanaDeposito() {
       const provincia = (document.getElementById('nuevoClienteProvincia')?.value || '').trim();
       const representante = (document.getElementById('nuevoClienteRepresentante')?.value || '').trim();
       const telefono = (document.getElementById('nuevoClienteTelefono')?.value || '').trim();
-      const codigoOficial = (document.getElementById('nuevoClienteCodigoOficial')?.value || '').trim() || null;
+      const codigoOficial = (clienteExistenteSeleccionadoRutas && clienteExistenteSeleccionadoRutas.codigo_cliente) ? clienteExistenteSeleccionadoRutas.codigo_cliente : null;
 
       const esDulces = concepto === 'Dulces';
       const cubosGrandes = esDulces ? leerEnteroCuboInput('nuevoClienteCubosGrandes') : null;
